@@ -1,0 +1,173 @@
+plugins {
+    id 'java'
+    id 'maven-publish'
+    id 'com.gradleup.shadow' version '9.4.1'
+}
+
+group = project.property('project-group')
+version = project.property('project-version')
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = "MCEngine"
+        url = "https://maven.pkg.github.com/MCEngine/mcextension"
+        credentials {
+            username = System.getenv('GITHUB_ACTOR')
+            password = System.getenv('GITHUB_TOKEN')
+        }
+    }
+    maven {
+        name = "papermc-repo"
+        url = "https://repo.papermc.io/repository/maven-public/"
+    }
+}
+
+dependencies {
+    // Sibling modules resolved from this build
+    implementation project(':api')
+    implementation project(':common')
+    // MCEngine artifacts use static published versions
+    implementation 'io.github.mcengine:manager:2026.0.6-5'
+    implementation 'io.github.mcengine:foliamc:2026.0.6-5'
+
+    compileOnly 'com.zaxxer:HikariCP:7.0.2'
+    compileOnly 'org.mongodb:mongodb-driver-sync:5.7.0'
+    compileOnly 'org.xerial:sqlite-jdbc:3.53.0.0'
+
+    compileOnly 'dev.folia:folia-api:1.20.4-R0.1-SNAPSHOT'
+}
+
+jar {
+    enabled = false
+}
+
+// Disable Gradle Module Metadata generation to ensure Maven clients pull the shadow jar
+tasks.withType(GenerateModuleMetadata).configureEach {
+    enabled = false
+}
+
+shadowJar {
+    archiveClassifier.set('')
+    mergeServiceFiles()
+
+    // Ensure all implementation dependencies are shadowed
+    configurations = [project.configurations.runtimeClasspath]
+
+    relocate "io.github.mcengine", "io.github.mcpaimon"
+}
+
+processResources {
+    def props = [
+        version: project.version,
+        group: project.group,
+        name: 'MCAgents'
+    ]
+    inputs.properties props
+    filteringCharset 'UTF-8'
+    filesMatching('plugin.yml') {
+        expand props
+    }
+}
+
+base {
+    archivesName = "MCAgentsFoliamc"
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "GitHubPackages"
+            url = "https://maven.pkg.github.com/MCPaimon/mcagents"
+            credentials {
+                username = System.getenv('GITHUB_ACTOR')
+                password = System.getenv('GITHUB_TOKEN')
+            }
+        }
+    }
+
+    publications {
+        shadow(MavenPublication) {
+            artifact shadowJar
+
+            // Keep the artifact id stable: io.github.mcpaimon:foliamc
+            artifactId = 'foliamc'
+
+            pom {
+                name = "foliamc"
+                description = "MCPaimon Plugin FoliaMC"
+                url = "https://mcpaimon.github.io/website"
+                developers {
+                    developer {
+                        id = "jetsadawijit"
+                        name = "jetsadawijit"
+                        url = "https://github.com/jetsadawijit"
+                    }
+                }
+            }
+        }
+    }
+}
+
+build.dependsOn shadowJar
+
+tasks.register('exportJar') {
+    dependsOn shadowJar
+
+    // Capture values at configuration time to support Configuration Cache
+    def exportPath = System.getenv("FOLIAMC_PLUGIN_JAR_PATH")
+    def projectName = rootProject.name
+    def shadowJarFile = shadowJar.archiveFile
+    def rootBuildDir = rootProject.layout.buildDirectory.get().asFile
+
+    doLast {
+        // Export to root build directory
+        if (!rootBuildDir.exists()) {
+            rootBuildDir.mkdirs()
+        }
+        def sourceFile = shadowJarFile.get().asFile
+        def rootTargetFile = new File(rootBuildDir, sourceFile.name)
+
+        java.nio.file.Files.copy(
+            sourceFile.toPath(),
+            rootTargetFile.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING
+        )
+        println "Exported ${sourceFile.name} to root build directory"
+
+        // Export to local test server path if environment variable is provided
+        if (exportPath != null && !exportPath.isEmpty()) {
+            def destDir = new File(exportPath)
+            if (destDir.exists() && destDir.isDirectory()) {
+                // Delete existing jars starting with projectName
+                destDir.listFiles().each { f ->
+                    if (f.name.startsWith(projectName) && f.name.endsWith(".jar")) {
+                        println "Deleting existing plugin jar: ${f.name}"
+                        f.delete()
+                    }
+                }
+
+                // Copy the new jar using Java NIO for Configuration Cache compatibility
+                def targetFile = new File(destDir, sourceFile.name)
+
+                java.nio.file.Files.copy(
+                    sourceFile.toPath(),
+                    targetFile.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
+
+                println "Exported ${sourceFile.name} to ${exportPath}"
+            } else {
+                println "Export path does not exist or is not a directory: ${exportPath}"
+            }
+        }
+    }
+}
+
+build.finalizedBy exportJar

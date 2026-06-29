@@ -1,0 +1,394 @@
+package io.github.mcpaimon.common.client;
+
+import com.google.gson.Gson;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.google.gson.reflect.TypeToken;
+import io.github.mcpaimon.api.model.AIAccount;
+import io.github.mcpaimon.api.model.AIPlatform;
+import io.github.mcpaimon.api.tools.AITool;
+import io.github.mcpaimon.common.MCAgentsProvider;
+
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Universal Pure Java HTTP Client.
+ * Uses the OpenAI standard JSON schema but fetches the API URL dynamically from the AIPlatform database.
+ */
+public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
+
+    /** Maximum attempts for a single AI call before giving up. */
+    private static final int MAX_RETRIES = 3;
+    /** Base back-off (ms); the delay grows linearly per attempt. */
+    private static final long RETRY_BACKOFF_MILLIS = 300L;
+
+    private final HttpClient httpClient;
+    private final Gson gson;
+
+    public MCAgentsAPIClient() {
+        this.httpClient = HttpClient.newBuilder().build();
+        this.gson = new Gson();
+    }
+
+    /** Signals an error that retrying cannot fix (e.g. auth/config 4xx), so the retry loop stops immediately. */
+    private static class NonRetryableApiException extends RuntimeException {
+        NonRetryableApiException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * Helper method to ensure the URL has the correct endpoint path for OpenAI-compatible APIs.
+     */
+    private String formatUrl(String url) {
+        if (url == null || url.isBlank()) return url;
+        if (!url.endsWith("/chat/completions") && !url.endsWith("/v1/completions")) {
+            if (url.endsWith("/")) {
+                return url + "chat/completions";
+            } else {
+                return url + "/chat/completions";
+            }
+        }
+        return url;
+    }
+
+    /**
+     * Runs an AI call attempt, retrying on transient failures (network errors, 5xx, and
+     * truncated/malformed JSON bodies) which are the common cause of intermittent parse errors.
+     * 4xx responses are surfaced immediately since retrying cannot fix them.
+     */
+    private <T> T withRetry(String context, Callable<T> attempt) {
+        RuntimeException lastError = null;
+        for (int attemptNo = 1; attemptNo <= MAX_RETRIES; attemptNo++) {
+            try {
+                return attempt.call();
+            } catch (NonRetryableApiException e) {
+                throw new RuntimeException(context + ": " + e.getMessage(), e);
+            } catch (Exception e) {
+                lastError = new RuntimeException(e.getMessage(), e);
+                if (attemptNo < MAX_RETRIES) {
+                    try {
+                        Thread.sleep(RETRY_BACKOFF_MILLIS * attemptNo);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        break;
+                    }
+                }
+            }
+        }
+        throw new RuntimeException(context + " after " + MAX_RETRIES + " attempts: "
+                + (lastError != null ? lastError.getMessage() : "unknown error"), lastError);
+    }
+
+    /**
+     * Sends the request and parses the body into a JSON object. Tolerates gateway keep-alive noise
+     * (e.g. OpenRouter's ": OPENROUTER PROCESSING" lines) prepended to non-streaming bodies, and
+     * throws on truncated/malformed bodies so the caller's retry loop can re-issue the request.
+     */
+    private JsonObject sendForJsonObject(HttpRequest request) throws Exception {
+        HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+        int status = response.statusCode();
+        String body = response.body();
+
+        if (status >= 400 && status < 500) {
+            throw new NonRetryableApiException("HTTP Error " + status + " | Raw Response: " + body);
+        }
+        if (status >= 500) {
+            throw new RuntimeException("HTTP Error " + status + " | Raw Response: " + body);
+        }
+
+        JsonElement parsed = JsonParser.parseString(extractJsonObject(body));
+        if (!parsed.isJsonObject()) {
+            throw new RuntimeException("Invalid response format (not JSON object) | Raw Response: " + body);
+        }
+        return parsed.getAsJsonObject();
+    }
+
+    /** Strips any non-JSON prefix (such as SSE keep-alive comment lines) preceding the JSON object body. */
+    private static String extractJsonObject(String body) {
+        if (body == null) return "";
+        int start = body.indexOf('{');
+        return start > 0 ? body.substring(start) : body;
+    }
+
+    @Override
+    public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<String>>> decideCategories(AIPlatform platform, String modelId, AIAccount account, String prompt, Map<String, String> categories) {
+        if (categories == null || categories.isEmpty()) {
+            return CompletableFuture.completedFuture(new MCAgentsProvider.AIWorkflowResult<>(Collections.emptyList(), 0, 0, 0));
+        }
+
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                JsonObject requestBody = new JsonObject();
+                requestBody.addProperty("model", modelId);
+
+                JsonArray messages = new JsonArray();
+                JsonObject systemMsg = new JsonObject();
+                systemMsg.addProperty("role", "system");
+                systemMsg.addProperty("content", "You are an AI assistant. Your task is to review the user prompt and the available tool categories, then select the relevant category IDs to handle the user's request. You MUST use the 'select_categories' tool.");
+                messages.add(systemMsg);
+
+                JsonObject userMsg = new JsonObject();
+                userMsg.addProperty("role", "user");
+                StringBuilder contentBuilder = new StringBuilder("Available Categories:\n");
+                categories.forEach((id, desc) -> contentBuilder.append("- ").append(id).append(": ").append(desc).append("\n"));
+                contentBuilder.append("\nUser Prompt: ").append(prompt);
+                userMsg.addProperty("content", contentBuilder.toString());
+                messages.add(userMsg);
+
+                requestBody.add("messages", messages);
+
+                // Inject a forced tool call to guarantee strict JSON array output
+                JsonArray toolsArray = new JsonArray();
+                JsonObject toolObj = new JsonObject();
+                toolObj.addProperty("type", "function");
+                
+                JsonObject functionObj = new JsonObject();
+                functionObj.addProperty("name", "select_categories");
+                functionObj.addProperty("description", "Selects the appropriate categories needed.");
+                functionObj.add("parameters", JsonParser.parseString("{ \"type\": \"object\", \"properties\": { \"categories\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } } }, \"required\": [\"categories\"] }"));
+                toolObj.add("function", functionObj);
+                toolsArray.add(toolObj);
+
+                requestBody.add("tools", toolsArray);
+
+                // Force the AI to use the specific tool
+                JsonObject toolChoice = new JsonObject();
+                toolChoice.addProperty("type", "function");
+                JsonObject toolChoiceFunc = new JsonObject();
+                toolChoiceFunc.addProperty("name", "select_categories");
+                toolChoice.add("function", toolChoiceFunc);
+                requestBody.add("tool_choice", toolChoice);
+
+                String targetUrl = formatUrl(platform.url());
+
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(targetUrl))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + account.token())
+                        .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody), StandardCharsets.UTF_8))
+                        .build();
+
+                return withRetry("Failed to call AI to decide categories", () -> {
+                    JsonObject jsonResponse = sendForJsonObject(request);
+
+                    int promptTokens = 0, completionTokens = 0, totalTokens = 0;
+                    if (jsonResponse.has("usage")) {
+                        JsonObject usage = jsonResponse.getAsJsonObject("usage");
+                        promptTokens = usage.has("prompt_tokens") ? usage.get("prompt_tokens").getAsInt() : 0;
+                        completionTokens = usage.has("completion_tokens") ? usage.get("completion_tokens").getAsInt() : 0;
+                        totalTokens = usage.has("total_tokens") ? usage.get("total_tokens").getAsInt() : 0;
+                    }
+
+                    List<String> selectedCategories = new ArrayList<>();
+
+                    if (jsonResponse.has("choices")) {
+                        JsonArray choices = jsonResponse.getAsJsonArray("choices");
+                        if (!choices.isEmpty() && choices.get(0).isJsonObject()) {
+                            JsonObject messageObj = choices.get(0).getAsJsonObject().getAsJsonObject("message");
+                            if (messageObj != null && messageObj.has("tool_calls") && !messageObj.get("tool_calls").isJsonNull()) {
+                                JsonArray toolCalls = messageObj.getAsJsonArray("tool_calls");
+                                for (JsonElement callElement : toolCalls) {
+                                    JsonObject functionCall = callElement.getAsJsonObject().getAsJsonObject("function");
+                                    if ("select_categories".equals(functionCall.get("name").getAsString())) {
+                                        String argumentsStr = functionCall.get("arguments").getAsString();
+                                        JsonObject argsObj = JsonParser.parseString(argumentsStr).getAsJsonObject();
+                                        if (argsObj.has("categories") && argsObj.get("categories").isJsonArray()) {
+                                            for (JsonElement catElem : argsObj.getAsJsonArray("categories")) {
+                                                selectedCategories.add(catElem.getAsString());
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    return new MCAgentsProvider.AIWorkflowResult<>(selectedCategories, promptTokens, completionTokens, totalTokens);
+                });
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new RuntimeException("Failed to call AI to decide categories: " + e.getMessage(), e);
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<MCAgentsProvider.ToolCall>>> decideTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                JsonObject requestBody = new JsonObject();
+                requestBody.addProperty("model", modelId);
+
+                JsonArray messages = new JsonArray();
+                
+                JsonObject systemMsg = new JsonObject();
+                systemMsg.addProperty("role", "system");
+                systemMsg.addProperty("content", "You are a Minecraft AI assistant. CRITICAL INSTRUCTION: If the user asks for multiple distinct pieces of information (e.g., name AND UUID, or date AND time), you MUST invoke ALL necessary tools simultaneously in parallel. Do not wait for one tool's response to call another.");
+                messages.add(systemMsg);
+
+                JsonObject userMsg = new JsonObject();
+                userMsg.addProperty("role", "user");
+                userMsg.addProperty("content", prompt);
+                messages.add(userMsg);
+                requestBody.add("messages", messages);
+
+                if (tools != null && !tools.isEmpty()) {
+                    JsonArray toolsArray = new JsonArray();
+                    for (AITool tool : tools) {
+                        JsonObject toolObj = new JsonObject();
+                        toolObj.addProperty("type", "function");
+                        
+                        JsonObject functionObj = new JsonObject();
+                        functionObj.addProperty("name", tool.getName());
+                        functionObj.addProperty("description", tool.getDescription());
+                        functionObj.add("parameters", JsonParser.parseString(tool.getParametersJsonSchema()));
+                        
+                        toolObj.add("function", functionObj);
+                        toolsArray.add(toolObj);
+                    }
+                    requestBody.add("tools", toolsArray);
+                    requestBody.addProperty("tool_choice", "auto");
+                }
+
+                String targetUrl = formatUrl(platform.url());
+
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(targetUrl))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + account.token())
+                        .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody), StandardCharsets.UTF_8))
+                        .build();
+
+                return withRetry("Failed to call AI to decide tools", () -> {
+                    JsonObject jsonResponse = sendForJsonObject(request);
+
+                    int promptTokens = 0, completionTokens = 0, totalTokens = 0;
+                    if (jsonResponse.has("usage")) {
+                        JsonObject usage = jsonResponse.getAsJsonObject("usage");
+                        promptTokens = usage.has("prompt_tokens") ? usage.get("prompt_tokens").getAsInt() : 0;
+                        completionTokens = usage.has("completion_tokens") ? usage.get("completion_tokens").getAsInt() : 0;
+                        totalTokens = usage.has("total_tokens") ? usage.get("total_tokens").getAsInt() : 0;
+                    }
+
+                    List<MCAgentsProvider.ToolCall> toolCallsList = new ArrayList<>();
+
+                    if (jsonResponse.has("choices")) {
+                        JsonArray choices = jsonResponse.getAsJsonArray("choices");
+                        if (!choices.isEmpty() && choices.get(0).isJsonObject()) {
+                            JsonObject messageObj = choices.get(0).getAsJsonObject().getAsJsonObject("message");
+
+                            if (messageObj != null && messageObj.has("tool_calls") && !messageObj.get("tool_calls").isJsonNull()) {
+                                JsonArray toolCalls = messageObj.getAsJsonArray("tool_calls");
+                                for (JsonElement callElement : toolCalls) {
+                                    JsonObject functionCall = callElement.getAsJsonObject().getAsJsonObject("function");
+                                    String name = functionCall.get("name").getAsString();
+                                    String argumentsStr = functionCall.get("arguments").getAsString();
+
+                                    if (argumentsStr == null || argumentsStr.isBlank()) {
+                                        argumentsStr = "{}";
+                                    }
+
+                                    Map<String, Object> args = gson.fromJson(argumentsStr, new TypeToken<Map<String, Object>>(){}.getType());
+                                    toolCallsList.add(new MCAgentsProvider.ToolCall(name, args));
+                                }
+                            }
+                        }
+                    }
+                    return new MCAgentsProvider.AIWorkflowResult<>(toolCallsList, promptTokens, completionTokens, totalTokens);
+                });
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new RuntimeException("Failed to call AI to decide tools: " + e.getMessage(), e);
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<MCAgentsProvider.AIResponse> generateFinalSummary(AIPlatform platform, String modelId, AIAccount account, String originalPrompt, String toolResults) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                JsonObject requestBody = new JsonObject();
+                requestBody.addProperty("model", modelId);
+
+                JsonArray messages = new JsonArray();
+                
+                JsonObject systemMsg = new JsonObject();
+                systemMsg.addProperty("role", "system");
+                systemMsg.addProperty("content", "You are a helpful Minecraft AI assistant. Answer the user based on the tool results provided. Keep it concise and natural.\n\n[System Tool Results]:\n" + toolResults);
+                messages.add(systemMsg);
+
+                JsonObject userMsg = new JsonObject();
+                userMsg.addProperty("role", "user");
+                userMsg.addProperty("content", originalPrompt);
+                messages.add(userMsg);
+
+                requestBody.add("messages", messages);
+
+                String targetUrl = formatUrl(platform.url());
+
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(targetUrl))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + account.token())
+                        .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody), StandardCharsets.UTF_8))
+                        .build();
+
+                HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+
+                if (response.statusCode() >= 400) {
+                    return new MCAgentsProvider.AIResponse("API Error (HTTP " + response.statusCode() + "): " + response.body(), 0, 0, 0);
+                }
+
+                JsonElement parsedElement = JsonParser.parseString(response.body());
+                if (!parsedElement.isJsonObject()) {
+                    return new MCAgentsProvider.AIResponse("Error parsing AI response. Not a JSON object. Raw Response: " + response.body(), 0, 0, 0);
+                }
+
+                JsonObject jsonResponse = parsedElement.getAsJsonObject();
+                
+                int promptTokens = 0;
+                int completionTokens = 0;
+                int totalTokens = 0;
+                
+                if (jsonResponse.has("usage")) {
+                    JsonObject usage = jsonResponse.getAsJsonObject("usage");
+                    promptTokens = usage.has("prompt_tokens") ? usage.get("prompt_tokens").getAsInt() : 0;
+                    completionTokens = usage.has("completion_tokens") ? usage.get("completion_tokens").getAsInt() : 0;
+                    totalTokens = usage.has("total_tokens") ? usage.get("total_tokens").getAsInt() : 0;
+                }
+
+                if (jsonResponse.has("choices")) {
+                    JsonArray choices = jsonResponse.getAsJsonArray("choices");
+                    if (!choices.isEmpty() && choices.get(0).isJsonObject()) {
+                        JsonObject messageObj = choices.get(0).getAsJsonObject().getAsJsonObject("message");
+                        if (messageObj != null && messageObj.has("content") && !messageObj.get("content").isJsonNull()) {
+                            return new MCAgentsProvider.AIResponse(messageObj.get("content").getAsString(), promptTokens, completionTokens, totalTokens);
+                        }
+                    }
+                }
+                
+                if (jsonResponse.has("error")) {
+                    return new MCAgentsProvider.AIResponse("API Error: " + jsonResponse.getAsJsonObject("error").get("message").getAsString(), 0, 0, 0);
+                }
+                
+                return new MCAgentsProvider.AIResponse("Error: Unexpected response format from AI. Raw: " + response.body(), 0, 0, 0);
+            } catch (Exception e) {
+                throw new RuntimeException("Failed to generate final summary: " + e.getMessage(), e);
+            }
+        });
+    }
+}

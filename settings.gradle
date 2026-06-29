@@ -1,0 +1,18 @@
+/*
+ * Multi project build for the MCPaimon MCAgents Minecraft plugin.
+ * https://docs.gradle.org/current/userguide/multi_project_builds.html
+ */
+
+plugins {
+    // Apply the foojay-resolver plugin to allow automatic download of JDKs
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
+rootProject.name = 'mcagents'
+
+include ':api'
+include ':common'
+include ':bukkit'
+include ':platforms:spigotmc'
+include ':platforms:papermc'
+include ':platforms:foliamc'
