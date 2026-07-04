@@ -25,6 +25,35 @@ Each `platforms/<target>` module produces a runnable plugin jar through the
 Shadow plugin. Publishing targets the `MCPaimon/mcagents` GitHub Packages
 repository and requires `GITHUB_ACTOR` and `GITHUB_TOKEN`.
 
+## Central API Server
+
+MCAgents is the main plugin of the MCPaimon ecosystem and can store its data on
+the central API server ([`MCEngine/server-expressjs`](https://github.com/MCEngine/server-expressjs))
+so that multiple Minecraft servers share one platform, account, session, and log
+store. Set the database type to `api` in the plugin's `config.yml`:
+
+```yaml
+database:
+  type: "api"
+  api:
+    url: "http://localhost:3000"
+    token: "your-api-token"
+```
+
+The client (`io.github.mcpaimon.common.database.api.MCAgentsAPI`) talks to the
+server under the `/api/mcagents` route using a Bearer token. Extensions (Core,
+PlayerTools, ServerTools, and others) only add tools to this plugin — they do
+not need their own routes on the central server.
+
+## Extensions
+
+| Repository | Purpose |
+|---|---|
+| [`extension-core`](https://github.com/MCPaimon/extension-core) | Core commands, listeners, and account/token tools. |
+| [`extension-playertools`](https://github.com/MCPaimon/extension-playertools) | Player information and administration tools. |
+| [`extension-servertools`](https://github.com/MCPaimon/extension-servertools) | Server status and performance tools. |
+| [`extension-template`](https://github.com/MCPaimon/extension-template) | Boilerplate for building new extensions. |
+
 See [`AGENTS.md`](AGENTS.md), [`SKILLS.md`](SKILLS.md), and the [`.agents/`](.agents)
 folder for contributor instructions.
 
