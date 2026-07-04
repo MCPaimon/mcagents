@@ -74,11 +74,11 @@ public class MCAgentsAPI implements IAIDatabase {
     /**
      * Builds the absolute endpoint URL for an agents resource path.
      *
-     * @param path The path relative to {@code /api/agents}, starting with a slash.
+     * @param path The path relative to {@code /api/mcagents}, starting with a slash.
      * @return The fully qualified URL.
      */
     private String endpoint(String path) {
-        return baseUrl + "/api/agents" + path;
+        return baseUrl + "/api/mcagents" + path;
     }
 
     /**
