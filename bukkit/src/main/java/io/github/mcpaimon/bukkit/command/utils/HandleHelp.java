@@ -21,6 +21,6 @@ public class HandleHelp {
         if (sender instanceof Player) sender.sendMessage(ChatColor.WHITE + "/ai chat - Toggle AI chat mode");
         sender.sendMessage(ChatColor.WHITE + "/ai active set <platform> <model> - Set active AI model");
         sender.sendMessage(ChatColor.WHITE + "/ai token set <platform> <token> - Set API token for platform");
-        if (sender.isOp()) sender.sendMessage(ChatColor.WHITE + "/ai reload test prompts - Reload test prompts cache");
+        if (sender.isOp()) sender.sendMessage(ChatColor.WHITE + "/ai reload prompts - Reload prompts from prompts.json");
     }
 }

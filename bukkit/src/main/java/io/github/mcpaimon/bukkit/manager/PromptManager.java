@@ -9,12 +9,12 @@ import io.github.mcpaimon.common.MCAgentsProvider.PromptEntry;
  * {@code plugins/MCAgents/prompts.json} file. Entries that name tools are
  * limited to those tools when run; entries without tools are free-form prompts.
  */
-public class PromptTestManager {
+public class PromptManager {
 
     private final MCAgentsProvider provider;
     private final FileStorageBackend storageBackend;
 
-    public PromptTestManager(MCAgentsProvider provider, FileStorageBackend storageBackend) {
+    public PromptManager(MCAgentsProvider provider, FileStorageBackend storageBackend) {
         this.provider = provider;
         this.storageBackend = storageBackend;
     }

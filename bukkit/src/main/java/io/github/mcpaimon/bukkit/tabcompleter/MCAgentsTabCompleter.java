@@ -38,14 +38,12 @@ public class MCAgentsTabCompleter implements TabCompleter {
             } else if (args[0].equalsIgnoreCase("prompt") && sender.isOp()) {
                 rawCompletions.addAll(command.getProvider().getPromptIds());
             } else if (args[0].equalsIgnoreCase("reload") && sender.isOp()) {
-                rawCompletions.add("test");
+                rawCompletions.add("prompts");
             }
         } else if (args.length == 3) {
             if ((args[0].equalsIgnoreCase("active") || args[0].equalsIgnoreCase("token")) && args[1].equalsIgnoreCase("set")) {
                 // Suggest platform names
                 command.getPlatformCache().forEach(p -> rawCompletions.add(p.displayName()));
-            } else if (args[0].equalsIgnoreCase("reload") && args[1].equalsIgnoreCase("test") && sender.isOp()) {
-                rawCompletions.add("prompts");
             }
         } else if (args.length == 4 && args[0].equalsIgnoreCase("active") && args[1].equalsIgnoreCase("set")) {
             // Suggest model names based on the selected platform

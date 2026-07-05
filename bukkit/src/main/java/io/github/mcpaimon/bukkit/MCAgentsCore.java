@@ -2,7 +2,7 @@ package io.github.mcpaimon.bukkit;
 
 import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
 import io.github.mcpaimon.bukkit.listener.MCAgentsListener;
-import io.github.mcpaimon.bukkit.manager.PromptTestManager;
+import io.github.mcpaimon.bukkit.manager.PromptManager;
 import io.github.mcpaimon.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.bukkit.tabcompleter.MCAgentsTabCompleter;
 import io.github.mcpaimon.bukkit.tools.ChangeTokenTool;
@@ -48,13 +48,13 @@ public final class MCAgentsCore {
         // API client used by the command handlers and the chat listener
         MCAgentsAPIClient aiClient = new MCAgentsAPIClient();
 
-        // Persist categories, prompts, and test tools under plugins/MCAgents
+        // Persist categories and prompts under plugins/MCAgents
         File mcagentsDir = plugin.getDataFolder();
         FileStorageBackend storageBackend = new FileStorageBackend(mcagentsDir, plugin.getLogger());
         provider.setStorageBackend(storageBackend);
 
-        // Manager exposing the prompt and test tool registries
-        PromptTestManager promptManager = new PromptTestManager(provider, storageBackend);
+        // Manager exposing the prompt registry
+        PromptManager promptManager = new PromptManager(provider, storageBackend);
 
         // 1. Wire the /ai command declared in plugin.yml
         MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, aiClient, promptManager);
