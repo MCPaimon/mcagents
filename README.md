@@ -26,6 +26,18 @@ Each `platforms/<target>` module produces a runnable plugin jar through the
 Shadow plugin. Publishing targets the `MCPaimon/mcagents` GitHub Packages
 repository and requires `GITHUB_ACTOR` and `GITHUB_TOKEN`.
 
+## Databases
+
+The plugin stores platforms, models, accounts, sessions, player prompts, and
+logs in the backend selected by `database.type` in `config.yml`:
+
+| Type | Backend |
+|---|---|
+| `sqlite` (default) | Local file database (`database.sqlite.file`). |
+| `postgresql` | PostgreSQL server (`database.postgresql.*`). |
+| `mongodb` | MongoDB server (`database.mongodb.uri`, `database.mongodb.database`). |
+| `api` | The central API server (see below). |
+
 ## Central API Server
 
 MCAgents is the main plugin of the MCPaimon ecosystem and can store its data on
