@@ -9,6 +9,7 @@ build. Every module shares one semantic version (`project-version`, currently
 | Module | Path | Artifact | Description |
 |---|---|---|---|
 | api | `api/` | `io.github.mcpaimon:api` | Pure Java interfaces and immutable data models. |
+| tools | `tools/` | `io.github.mcpaimon:mcagents-tools` | Pure Java tool creation contracts (the `AITool` interface). |
 | common | `common/` | `io.github.mcpaimon:common` | Cross platform data layer and remote API client. |
 | bukkit | `bukkit/` | `io.github.mcpaimon:bukkit` | Shared Bukkit platform core: the `/ai` command, chat listener, and built-in AI tools. |
 | spigotmc | `platforms/spigotmc/` | `io.github.mcpaimon:spigotmc` | SpigotMC plugin (`MCAgentsSpigotMC`). |
