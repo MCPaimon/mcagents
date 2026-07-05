@@ -14,7 +14,7 @@ build. Every module shares one semantic version (`project-version`, currently
 | bukkit | `bukkit/` | `io.github.mcpaimon:bukkit` | Shared Bukkit platform core: the `/ai` command, chat listener, and built-in AI tools. |
 | spigotmc | `platforms/spigotmc/` | `io.github.mcpaimon:spigotmc` | SpigotMC plugin (`MCAgentsSpigotMC`). |
 | papermc | `platforms/papermc/` | `io.github.mcpaimon:papermc` | PaperMC plugin (`MCAgentsPaperMC`). |
-| foliamc | `platforms/foliamc/` | `io.github.mcpaimon:foliamc` | FoliaMC plugin (`MCAgentsFoliamc`). |
+| foliamc | `platforms/foliamc/` | `io.github.mcpaimon:foliamc` | FoliaMC plugin (`MCAgentsFoliaMC`). |
 
 ## Build
 
