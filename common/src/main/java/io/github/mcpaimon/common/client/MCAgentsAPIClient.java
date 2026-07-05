@@ -203,6 +203,32 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         messages.add(systemMsg);
     }
 
+    /**
+     * Adds one conversation turn to the request. When {@code cacheBreakpoint} is set the content
+     * is sent as a content part carrying a {@code cache_control} marker, telling OpenRouter to
+     * cache the entire message prefix up to this turn. Placing the breakpoint on the last prior
+     * turn lets every follow-up request reuse the previous turn's cached prefix, since the older
+     * conversation never changes.
+     */
+    private static void addChatTurn(JsonArray messages, MCAgentsProvider.ChatMessage turn, boolean cacheBreakpoint) {
+        JsonObject messageObj = new JsonObject();
+        messageObj.addProperty("role", turn.role());
+        if (cacheBreakpoint) {
+            JsonObject textPart = new JsonObject();
+            textPart.addProperty("type", "text");
+            textPart.addProperty("text", turn.content());
+            JsonObject cacheControl = new JsonObject();
+            cacheControl.addProperty("type", "ephemeral");
+            textPart.add("cache_control", cacheControl);
+            JsonArray contentArr = new JsonArray();
+            contentArr.add(textPart);
+            messageObj.add("content", contentArr);
+        } else {
+            messageObj.addProperty("content", turn.content());
+        }
+        messages.add(messageObj);
+    }
+
     /** Reads the prompt/completion/total token counts from a response's {@code usage} object. */
     private static int[] readUsage(JsonObject jsonResponse) {
         int promptTokens = 0, completionTokens = 0, totalTokens = 0;
@@ -491,6 +517,70 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
                 throw e;
             } catch (Exception e) {
                 throw new RuntimeException("Failed to call AI to decide tools: " + e.getMessage(), e);
+            }
+        });
+    }
+
+    /**
+     * Continues a multi-turn conversation by sending the full turn history as an OpenAI-style
+     * message list. The system message and the prior turns form a stable, append-only prefix,
+     * which is exactly what OpenRouter's prompt cache reuses: models with automatic caching
+     * (OpenAI, DeepSeek, Grok, and others) match the identical prefix on their own, while models
+     * needing explicit breakpoints (Anthropic Claude, Google Gemini) get {@code cache_control}
+     * markers on the system message and on the last prior turn.
+     */
+    @Override
+    public CompletableFuture<MCAgentsProvider.AIResponse> continueChat(AIPlatform platform, String modelId, AIAccount account, List<MCAgentsProvider.ChatMessage> history, String message) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                JsonObject requestBody = new JsonObject();
+                requestBody.addProperty("model", modelId);
+
+                JsonArray messages = new JsonArray();
+                addSystemMessage(messages, "You are a helpful Minecraft AI assistant in an ongoing conversation. Use the previous messages as context and answer naturally and concisely.", modelId);
+
+                if (history != null) {
+                    for (int i = 0; i < history.size(); i++) {
+                        boolean lastPriorTurn = (i == history.size() - 1);
+                        addChatTurn(messages, history.get(i), lastPriorTurn && supportsExplicitCaching(modelId));
+                    }
+                }
+
+                JsonObject userMsg = new JsonObject();
+                userMsg.addProperty("role", "user");
+                userMsg.addProperty("content", message);
+                messages.add(userMsg);
+
+                requestBody.add("messages", messages);
+
+                String targetUrl = formatUrl(platform.url());
+
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(targetUrl))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + account.token())
+                        .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody), StandardCharsets.UTF_8))
+                        .build();
+
+                return withRetry("Failed to continue the AI chat", () -> {
+                    JsonObject jsonResponse = sendForJsonObject(request);
+                    int[] usage = readUsage(jsonResponse);
+
+                    if (jsonResponse.has("choices")) {
+                        JsonArray choices = jsonResponse.getAsJsonArray("choices");
+                        if (!choices.isEmpty() && choices.get(0).isJsonObject()) {
+                            JsonObject messageObj = choices.get(0).getAsJsonObject().getAsJsonObject("message");
+                            if (messageObj != null && messageObj.has("content") && !messageObj.get("content").isJsonNull()) {
+                                return new MCAgentsProvider.AIResponse(messageObj.get("content").getAsString(), usage[0], usage[1], usage[2]);
+                            }
+                        }
+                    }
+                    throw new RuntimeException("Unexpected response format from AI (no message content in choices).");
+                });
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new RuntimeException("Failed to continue the AI chat: " + e.getMessage(), e);
             }
         });
     }
