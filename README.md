@@ -82,6 +82,25 @@ Core extension are built into the plugin:
 See [`TOOL_CREATOR.md`](TOOL_CREATOR.md) for the rules and template for
 creating new tools.
 
+### Tool Workflow
+
+To keep token usage low, a prompt is resolved through a staged funnel instead
+of sending every tool definition on every call:
+
+1. **Categories** — the AI selects every relevant category in a single call.
+2. **Tool shortlist** — the AI is shown only the *names and descriptions* of the
+   tools in those categories (never their JSON schemas) and picks the relevant ones.
+3. **Loop** — after any tools run, the workflow loops so the AI can request more
+   categories or tools until it has enough to answer.
+4. **Tool call** — only the shortlisted tools are sent with their full bodies
+   (name, description, and JSON schema), so the model produces concrete calls;
+   the results are then summarised for the player.
+
+When the active model supports prompt caching, the workflow uses it: providers
+with automatic caching (OpenAI, DeepSeek, Grok, and others) benefit with no
+configuration, and providers that need an explicit breakpoint (Anthropic Claude,
+Google Gemini) receive a `cache_control` marker on the reused system prompt.
+
 ### Data Files (`plugins/MCAgents/`)
 
 The plugin manages three registry files in its data folder, creating each with
