@@ -50,6 +50,43 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
     }
 
     /**
+     * Extracts the human readable error message from an OpenAI-compatible error body
+     * (<code>{"error":{"message":"..."}}</code>), falling back to a trimmed raw body.
+     */
+    private static String extractProviderError(String body) {
+        if (body == null || body.isBlank()) return "";
+        try {
+            JsonElement parsed = JsonParser.parseString(extractJsonObject(body));
+            if (parsed.isJsonObject() && parsed.getAsJsonObject().has("error")) {
+                JsonElement error = parsed.getAsJsonObject().get("error");
+                if (error.isJsonObject() && error.getAsJsonObject().has("message")) {
+                    return error.getAsJsonObject().get("message").getAsString();
+                }
+                if (error.isJsonPrimitive()) {
+                    return error.getAsString();
+                }
+            }
+        } catch (RuntimeException ignored) {
+            // Body was not JSON; fall through to the raw text below.
+        }
+        String trimmed = body.strip();
+        return trimmed.length() > 300 ? trimmed.substring(0, 300) + "…" : trimmed;
+    }
+
+    /**
+     * Builds a clear, actionable message for an authentication failure (HTTP 401/403), where the
+     * AI provider rejected the API token. This replaces the raw provider response (such as
+     * OpenRouter's "User not found.") so players and operators know exactly what to do.
+     */
+    private static String authErrorMessage(int status, String body) {
+        String detail = extractProviderError(body);
+        return "Authentication failed (HTTP " + status + "): the AI provider rejected the API token"
+                + (detail.isBlank() ? "" : " (\"" + detail + "\")")
+                + ". The token is missing, invalid, or expired. Set a valid one with"
+                + " '/ai token set <platform> <token>', or update 'console.token' in config.yml for the console account.";
+    }
+
+    /**
      * Helper method to ensure the URL has the correct endpoint path for OpenAI-compatible APIs.
      */
     private String formatUrl(String url) {
@@ -75,7 +112,9 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
             try {
                 return attempt.call();
             } catch (NonRetryableApiException e) {
-                throw new RuntimeException(context + ": " + e.getMessage(), e);
+                // The message is already user facing and complete (e.g. an auth failure),
+                // so surface it as-is instead of burying it behind the internal step name.
+                throw new RuntimeException(e.getMessage(), e);
             } catch (Exception e) {
                 lastError = new RuntimeException(e.getMessage(), e);
                 if (attemptNo < MAX_RETRIES) {
@@ -102,11 +141,14 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         int status = response.statusCode();
         String body = response.body();
 
+        if (status == 401 || status == 403) {
+            throw new NonRetryableApiException(authErrorMessage(status, body));
+        }
         if (status >= 400 && status < 500) {
-            throw new NonRetryableApiException("HTTP Error " + status + " | Raw Response: " + body);
+            throw new NonRetryableApiException("The AI provider rejected the request (HTTP " + status + "): " + extractProviderError(body));
         }
         if (status >= 500) {
-            throw new RuntimeException("HTTP Error " + status + " | Raw Response: " + body);
+            throw new RuntimeException("The AI provider is unavailable (HTTP " + status + "): " + extractProviderError(body));
         }
 
         JsonElement parsed = JsonParser.parseString(extractJsonObject(body));
@@ -349,8 +391,12 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
 
                 HttpResponse<String> response = httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 
-                if (response.statusCode() >= 400) {
-                    return new MCAgentsProvider.AIResponse("API Error (HTTP " + response.statusCode() + "): " + response.body(), 0, 0, 0);
+                int statusCode = response.statusCode();
+                if (statusCode == 401 || statusCode == 403) {
+                    return new MCAgentsProvider.AIResponse(authErrorMessage(statusCode, response.body()), 0, 0, 0);
+                }
+                if (statusCode >= 400) {
+                    return new MCAgentsProvider.AIResponse("API Error (HTTP " + statusCode + "): " + extractProviderError(response.body()), 0, 0, 0);
                 }
 
                 JsonElement parsedElement = JsonParser.parseString(response.body());
