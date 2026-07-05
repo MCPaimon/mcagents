@@ -23,6 +23,12 @@ public class HandleChat {
         }
         
         if (command.getAiChatSessions().contains(player.getUniqueId())) {
+            // Normal players cannot leave chat mode while the AI is still responding.
+            if (!player.isOp() && command.getPendingRequests().isPending(player.getUniqueId())) {
+                player.sendMessage(ChatColor.RED + "[MCAgents] You cannot quit AI chat mode while the AI is still responding. Please wait up to "
+                        + command.getPendingRequests().remainingSeconds(player.getUniqueId()) + "s.");
+                return;
+            }
             command.getAiChatSessions().remove(player.getUniqueId());
             player.sendMessage(ChatColor.RED + "[MCAgents] AI Chat Mode: OFF");
         } else {

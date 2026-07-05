@@ -67,6 +67,7 @@ Core extension are built into the plugin:
 - **Account Management Tools**: Tools for setting, changing, getting, and deleting AI API tokens for different account types.
 - **System Configuration Tools**: Tools for registering new AI platforms and models dynamically.
 - **Interactive AI Chat Mode**: A high-priority chat listener that enables a dedicated chat mode for players.
+- **Response Countdown**: Normal players have one AI request in flight at a time — until the AI answers they cannot send another prompt or quit chat mode, and a countdown (`ai_response_timeout`, default 60s) unlocks them if the request hangs. Console and OPs are exempt.
 - **Dynamic Categories**: Automatically creates management categories for tools from `categories.json`.
 - **Custom External Tools**: Dynamically loads and executes external scripts (`.py`, `.sh`, `.bat`) mapped via Markdown definitions.
 - **Reusable Prompt System**: Load, run, and reload JSON-based prompts, optionally limited to specific tools.

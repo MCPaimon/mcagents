@@ -3,16 +3,19 @@ package io.github.mcpaimon.bukkit.command.utils;
 import io.github.mcpaimon.api.model.AIActiveSession;
 import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
 import io.github.mcpaimon.bukkit.event.PreGenerateSummaryEvent;
+import io.github.mcpaimon.bukkit.manager.PendingRequestManager;
 import io.github.mcpaimon.bukkit.util.AIErrors;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import io.github.mcpaimon.tools.AITool;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -90,6 +93,15 @@ public class HandleAsk {
      * otherwise it may only choose from the supplied tools.
      */
     private static void dispatch(MCAgentsCommand command, CommandSender sender, String type, String uuid, String promptText, List<AITool> tools) {
+        // Normal players may only have one AI request in flight; console and OPs are exempt.
+        final PendingRequestManager guard = command.getPendingRequests();
+        final UUID guardedUuid = (sender instanceof Player player && !player.isOp()) ? player.getUniqueId() : null;
+        if (guardedUuid != null && !guard.tryBegin(guardedUuid)) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] The AI is still working on your previous request. Please wait up to "
+                    + guard.remainingSeconds(guardedUuid) + "s before sending another prompt.");
+            return;
+        }
+
         sender.sendMessage(ChatColor.GRAY + "[MCAgents] Thinking...");
 
         command.getProvider().getActiveSession(type, uuid).thenCompose(sessionOpt -> {
@@ -128,6 +140,11 @@ public class HandleAsk {
         }).exceptionally(e -> {
             sender.sendMessage(ChatColor.RED + "[MCAgents] Error: " + AIErrors.rootMessage(e));
             return null;
+        }).whenComplete((v, t) -> {
+            // Release the pending request on every outcome: answer, error, or missing session.
+            if (guardedUuid != null) {
+                guard.finish(guardedUuid);
+            }
         });
     }
 }

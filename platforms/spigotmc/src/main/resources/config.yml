@@ -8,6 +8,11 @@ token:
 # Maximum number of tool iterations per prompt to prevent infinite loops
 max_workflow_iterations: 5
 
+# Seconds a normal player's AI request stays pending before the countdown
+# expires and they may send again. While pending they cannot send another
+# prompt or quit chat mode. Console and OPs are exempt.
+ai_response_timeout: 60
+
 database:
   type: "sqlite"
   sqlite:
