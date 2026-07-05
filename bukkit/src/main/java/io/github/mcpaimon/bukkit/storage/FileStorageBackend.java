@@ -11,10 +11,7 @@ import java.io.File;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 
@@ -120,7 +117,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
             PromptJson value = e.getValue();
             provider.loadPrompt(new PromptEntry(e.getKey(),
                     value.prompt == null ? "" : value.prompt,
-                    parseTools(value.tools)));
+                    MCAgentsProvider.parseToolList(value.tools)));
         }
     }
 
@@ -177,17 +174,6 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         } catch (Exception e) {
             logger.warning("Failed to write prompts.json: " + e.getMessage());
         }
-    }
-
-    /** Splits a comma-separated tool list into trimmed, non-empty tool names. */
-    private static List<String> parseTools(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return List.of();
-        }
-        List<String> tools = new ArrayList<>(Arrays.asList(raw.split(",")));
-        tools.replaceAll(String::trim);
-        tools.removeIf(String::isBlank);
-        return tools;
     }
 
     private void ensureDir() {
