@@ -5,35 +5,42 @@ import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import java.util.UUID;
+
 /**
- * Utility class to handle toggling the AI Chat Mode.
+ * Utility class to handle toggling the continued AI Chat Mode for players and the console.
  */
 public class HandleChat {
 
     /**
-     * Invokes the toggling of interactive AI chat mode for a player.
+     * Toggles the continued AI chat mode for the sender. While enabled, every chat message
+     * (or console input line) continues the same conversation until the sender types
+     * quit or exit.
      *
      * @param command The main MCAgentsCommand instance.
-     * @param sender  The sender of the command (must be a player).
+     * @param sender  The sender of the command (player or console).
+     * @param type    The account type resolved for the sender.
+     * @param uuid    The session UUID resolved for the sender.
      */
-    public static void invoke(MCAgentsCommand command, CommandSender sender) {
-        if (!(sender instanceof Player player)) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] The /ai chat command is only for players. Use '/ai ask <prompt>' instead.");
-            return;
-        }
-        
-        if (command.getAiChatSessions().contains(player.getUniqueId())) {
+    public static void invoke(MCAgentsCommand command, CommandSender sender, String type, String uuid) {
+        UUID sessionId = UUID.fromString(uuid);
+
+        if (command.getAiChatSessions().contains(sessionId)) {
             // Normal players cannot leave chat mode while the AI is still responding.
-            if (!player.isOp() && command.getPendingRequests().isPending(player.getUniqueId())) {
-                player.sendMessage(ChatColor.RED + "[MCAgents] You cannot quit AI chat mode while the AI is still responding. Please wait up to "
-                        + command.getPendingRequests().remainingSeconds(player.getUniqueId()) + "s.");
+            if (sender instanceof Player player && !player.isOp() && command.getPendingRequests().isPending(sessionId)) {
+                sender.sendMessage(ChatColor.RED + "[MCAgents] You cannot quit AI chat mode while the AI is still responding. Please wait up to "
+                        + command.getPendingRequests().remainingSeconds(sessionId) + "s.");
                 return;
             }
-            command.getAiChatSessions().remove(player.getUniqueId());
-            player.sendMessage(ChatColor.RED + "[MCAgents] AI Chat Mode: OFF");
+            command.getAiChatSessions().remove(sessionId);
+            sender.sendMessage(ChatColor.RED + "[MCAgents] AI Chat Mode: OFF. Session ended.");
+            command.getChatMemory().endSession(type, sessionId);
         } else {
-            command.getAiChatSessions().add(player.getUniqueId());
-            player.sendMessage(ChatColor.GREEN + "[MCAgents] AI Chat Mode: ON. Type 'quit' or 'exit' to stop.");
+            command.getAiChatSessions().add(sessionId);
+            sender.sendMessage(ChatColor.GREEN + "[MCAgents] AI Chat Mode: ON. The AI remembers this session's conversation. Type 'quit' or 'exit' to stop.");
+            if (!(sender instanceof Player)) {
+                sender.sendMessage(ChatColor.YELLOW + "[MCAgents] Every console line is now sent to the AI; other console commands are paused until you type 'quit' or 'exit'.");
+            }
         }
     }
 }
