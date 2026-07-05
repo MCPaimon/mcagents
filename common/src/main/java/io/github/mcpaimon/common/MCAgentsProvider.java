@@ -639,6 +639,39 @@ public class MCAgentsProvider {
     }
 
     /**
+     * Continues a multi-turn AI conversation, sending the prior turns alongside the new message
+     * so the AI answers with full context. Unlike {@link #sendPrompt} this performs a single
+     * conversational call without the tool workflow, which keeps the message list a stable,
+     * growing prefix that OpenRouter's prompt cache can reuse on every turn.
+     *
+     * @param accountType The type of account (for example {@code player} or {@code console}).
+     * @param accountUuid The UUID of the account.
+     * @param platformId  The ID of the AI platform.
+     * @param modelId     The ID of the AI model.
+     * @param history     The prior conversation turns, oldest first; may be empty for a new chat.
+     * @param message     The new user message continuing the conversation.
+     * @param aiClient    The client used to communicate with the AI API.
+     * @return A CompletableFuture containing the AI's reply.
+     */
+    public CompletableFuture<AIResponse> continueChat(String accountType, String accountUuid, int platformId, String modelId, List<ChatMessage> history, String message, IAIWorkflowClient aiClient) {
+        String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
+        List<ChatMessage> priorTurns = (history == null) ? Collections.emptyList() : List.copyOf(history);
+
+        return this.fetchAccount(type, accountUuid, platformId).thenCompose(accountOpt -> {
+            if (accountOpt.isEmpty() || accountOpt.get().token().isBlank()) {
+                return CompletableFuture.completedFuture(new AIResponse("Error: No API token found. Please register your token first.", 0, 0, 0));
+            }
+            AIAccount account = accountOpt.get();
+
+            return this.database.getPlatform(platformId).thenCompose(platformOpt -> {
+                if (platformOpt.isEmpty()) return CompletableFuture.completedFuture(new AIResponse("Error: Platform not found.", 0, 0, 0));
+
+                return aiClient.continueChat(platformOpt.get(), modelId, account, priorTurns, message);
+            });
+        });
+    }
+
+    /**
      * Sends a prompt to the AI restricted to a specific set of tools, using a dynamic account provider.
      * This is a convenience overload that delegates to the full implementation without an interceptor.
      *
@@ -941,6 +974,12 @@ public class MCAgentsProvider {
     public record AIResponse(String content, int promptTokens, int completionTokens, int totalTokens) {}
 
     /**
+     * Record representing a single turn of an ongoing conversation. The role is either
+     * {@code user} (the account's message) or {@code assistant} (the AI's reply).
+     */
+    public record ChatMessage(String role, String content) {}
+
+    /**
      * Record representing the result of an AI workflow step, generic over its data type.
      */
     public record AIWorkflowResult<T>(T data, int promptTokens, int completionTokens, int totalTokens) {}
@@ -998,6 +1037,36 @@ public class MCAgentsProvider {
                 names.add(tool.getName());
             }
             return CompletableFuture.completedFuture(new AIWorkflowResult<>(names, 0, 0, 0));
+        }
+
+        /**
+         * Continues a multi-turn conversation with the AI, answering the new message in the
+         * context of the prior turns.
+         *
+         * <p>The default implementation folds the prior turns into a plain transcript and reuses
+         * {@link #generateFinalSummary}, so existing custom clients keep working;
+         * {@code MCAgentsAPIClient} overrides it with a real multi-turn message list carrying
+         * OpenRouter prompt-cache breakpoints.</p>
+         *
+         * @param platform The AI platform.
+         * @param modelId  The AI model id.
+         * @param account  The account making the request.
+         * @param history  The prior conversation turns, oldest first; may be empty.
+         * @param message  The new user message continuing the conversation.
+         * @return The AI's reply with token usage.
+         */
+        default CompletableFuture<AIResponse> continueChat(AIPlatform platform, String modelId, AIAccount account, List<ChatMessage> history, String message) {
+            StringBuilder transcript = new StringBuilder();
+            if (history != null) {
+                for (ChatMessage turn : history) {
+                    transcript.append("assistant".equalsIgnoreCase(turn.role()) ? "AI: " : "User: ")
+                            .append(turn.content()).append("\n");
+                }
+            }
+            String context = transcript.isEmpty()
+                    ? "This is the start of the conversation."
+                    : "Previous conversation:\n" + transcript;
+            return generateFinalSummary(platform, modelId, account, message, context);
         }
     }
 }

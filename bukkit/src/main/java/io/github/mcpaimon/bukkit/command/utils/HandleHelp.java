@@ -17,9 +17,9 @@ public class HandleHelp {
     public static void invoke(CommandSender sender) {
         sender.sendMessage(ChatColor.YELLOW + "--- MCAgents Help ---");
         sender.sendMessage(ChatColor.WHITE + "/ai ask <prompt> - Ask AI a question directly");
+        sender.sendMessage(ChatColor.WHITE + "/ai chat - Toggle continued AI chat mode (type 'quit' or 'exit' to end)");
         if (sender instanceof Player) {
             sender.sendMessage(ChatColor.WHITE + "/ai prompt [id] - Run one of your saved prompts");
-            sender.sendMessage(ChatColor.WHITE + "/ai chat - Toggle AI chat mode");
         } else {
             sender.sendMessage(ChatColor.WHITE + "/ai prompt [id] - Run a server prompt from prompts.json (console only)");
         }

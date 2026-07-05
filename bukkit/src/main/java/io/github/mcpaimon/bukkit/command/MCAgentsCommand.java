@@ -3,6 +3,7 @@ package io.github.mcpaimon.bukkit.command;
 import io.github.mcpaimon.api.model.AIModel;
 import io.github.mcpaimon.api.model.AIPlatform;
 import io.github.mcpaimon.bukkit.command.utils.*;
+import io.github.mcpaimon.bukkit.manager.ChatMemoryManager;
 import io.github.mcpaimon.bukkit.manager.PendingRequestManager;
 import io.github.mcpaimon.bukkit.manager.PromptManager;
 import io.github.mcpaimon.common.MCAgentsProvider;
@@ -24,6 +25,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * and future custom account types without duplicating code.
  */
 public class MCAgentsCommand implements CommandExecutor {
+
+    /**
+     * The fixed session UUID representing the console account.
+     */
+    public static final UUID CONSOLE_UUID = UUID.fromString("00000000-0000-0000-0000-000000000000");
 
     /**
      * The main plugin instance for accessing server and data folder context.
@@ -57,6 +63,11 @@ public class MCAgentsCommand implements CommandExecutor {
     private final PendingRequestManager pendingRequests;
 
     /**
+     * The conversation memory letting every chat session continue across messages.
+     */
+    private final ChatMemoryManager chatMemory;
+
+    /**
      * A local memory cache storing the list of available AI platforms.
      * Uses volatile and immutable list for thread safety during async refreshes.
      */
@@ -67,13 +78,14 @@ public class MCAgentsCommand implements CommandExecutor {
      */
     private final ConcurrentHashMap<Integer, List<AIModel>> modelCache = new ConcurrentHashMap<>();
 
-    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsAPIClient aiClient, PromptManager promptManager, PendingRequestManager pendingRequests) {
+    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsAPIClient aiClient, PromptManager promptManager, PendingRequestManager pendingRequests, ChatMemoryManager chatMemory) {
         this.plugin = plugin;
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
         this.aiClient = aiClient;
         this.promptManager = promptManager;
         this.pendingRequests = pendingRequests;
+        this.chatMemory = chatMemory;
         refreshCache();
     }
 
@@ -97,6 +109,7 @@ public class MCAgentsCommand implements CommandExecutor {
     public MCAgentsAPIClient getAiClient() { return aiClient; }
     public PromptManager getPromptManager() { return promptManager; }
     public PendingRequestManager getPendingRequests() { return pendingRequests; }
+    public ChatMemoryManager getChatMemory() { return chatMemory; }
     public List<AIPlatform> getPlatformCache() { return platformCache; }
     public ConcurrentHashMap<Integer, List<AIModel>> getModelCache() { return modelCache; }
 
@@ -104,9 +117,9 @@ public class MCAgentsCommand implements CommandExecutor {
      * Resolves the account details based on the CommandSender type.
      */
     private String[] resolveAccount(CommandSender sender) {
-        return (sender instanceof Player p) 
-            ? new String[]{"player", p.getUniqueId().toString()} 
-            : new String[]{"console", "00000000-0000-0000-0000-000000000000"};
+        return (sender instanceof Player p)
+            ? new String[]{"player", p.getUniqueId().toString()}
+            : new String[]{"console", CONSOLE_UUID.toString()};
     }
 
     @Override
@@ -131,7 +144,7 @@ public class MCAgentsCommand implements CommandExecutor {
                 HandlePrompt.invoke(this, sender, type, uuid, args);
                 break;
             case "chat":
-                HandleChat.invoke(this, sender);
+                HandleChat.invoke(this, sender, type, uuid);
                 break;
             case "active":
                 HandleActiveSet.invoke(this, sender, type, uuid, args);

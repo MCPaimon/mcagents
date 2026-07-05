@@ -28,8 +28,7 @@ public class MCAgentsTabCompleter implements TabCompleter {
         List<String> rawCompletions = new ArrayList<>();
         
         if (args.length == 1) {
-            rawCompletions.addAll(List.of("ask", "active", "token", "prompt", "help"));
-            if (sender instanceof Player) rawCompletions.add("chat");
+            rawCompletions.addAll(List.of("ask", "chat", "active", "token", "prompt", "help"));
             // OP-only sub-commands, resolved with a single permission lookup
             if (sender.isOp()) rawCompletions.add("reload");
         } else if (args.length == 2) {

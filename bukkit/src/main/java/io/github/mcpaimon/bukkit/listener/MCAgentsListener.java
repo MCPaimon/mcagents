@@ -1,31 +1,32 @@
 package io.github.mcpaimon.bukkit.listener;
 
 import io.github.mcpaimon.api.model.AIActiveSession;
-import io.github.mcpaimon.bukkit.event.PreGenerateSummaryEvent;
+import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
+import io.github.mcpaimon.bukkit.manager.ChatMemoryManager;
 import io.github.mcpaimon.bukkit.manager.PendingRequestManager;
 import io.github.mcpaimon.bukkit.util.AIErrors;
 import io.github.mcpaimon.common.MCAgentsProvider;
-import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.command.ConsoleCommandSender;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
-import org.bukkit.plugin.Plugin;
+import org.bukkit.event.server.ServerCommandEvent;
 
-import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Handles Bukkit/Spigot events related to the MCAgents system, specifically processing chat AI interactions.
+ * Handles Bukkit/Spigot events related to the MCAgents system, feeding player chat messages and
+ * console input lines into their continued AI chat sessions.
  */
 public class MCAgentsListener implements Listener {
 
-    private final Plugin plugin;
     private final MCAgentsProvider provider;
     private final Set<UUID> aiChatSessions;
     private final MCAgentsProvider.IAIWorkflowClient aiClient;
@@ -37,16 +38,16 @@ public class MCAgentsListener implements Listener {
     private final PendingRequestManager requestGuard;
 
     /**
-     * Temporarily stores the accumulated chat history and token usage for players currently in an AI chat session.
+     * The conversation memory letting every chat session continue across messages.
      */
-    private final Map<UUID, ChatLogSession> sessionLogMap = new ConcurrentHashMap<>();
+    private final ChatMemoryManager chatMemory;
 
-    public MCAgentsListener(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsProvider.IAIWorkflowClient aiClient, PendingRequestManager requestGuard) {
-        this.plugin = plugin;
+    public MCAgentsListener(MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsProvider.IAIWorkflowClient aiClient, PendingRequestManager requestGuard, ChatMemoryManager chatMemory) {
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
         this.aiClient = aiClient;
         this.requestGuard = requestGuard;
+        this.chatMemory = chatMemory;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -54,168 +55,132 @@ public class MCAgentsListener implements Listener {
         Player player = event.getPlayer();
         UUID playerUuid = player.getUniqueId();
 
-        if (this.aiChatSessions.contains(playerUuid)) {
-            event.setCancelled(true);
-            String message = event.getMessage().trim();
-            // Only normal players are held to the pending request countdown.
-            boolean guarded = !player.isOp();
-
-            // When the player decides to end the session
-            if (message.equalsIgnoreCase("quit") || message.equalsIgnoreCase("exit")) {
-                if (guarded && this.requestGuard.isPending(playerUuid)) {
-                    player.sendMessage(ChatColor.RED + "[MCAgents] You cannot quit while the AI is still responding. Please wait up to "
-                            + this.requestGuard.remainingSeconds(playerUuid) + "s.");
-                    return;
-                }
-                this.aiChatSessions.remove(playerUuid);
-                player.sendMessage(ChatColor.RED + "[MCAgents] AI Chat Mode: OFF. Session ended.");
-                saveAndClearSessionLog(playerUuid);
-                return;
-            }
-
-            if (guarded && !this.requestGuard.tryBegin(playerUuid)) {
-                player.sendMessage(ChatColor.RED + "[MCAgents] The AI is still working on your previous request. Please wait up to "
-                        + this.requestGuard.remainingSeconds(playerUuid) + "s before sending another prompt.");
-                return;
-            }
-
-            player.sendMessage(ChatColor.YELLOW + "[You -> AI]: " + ChatColor.WHITE + message);
-
-            if (this.aiClient == null) {
-                if (guarded) {
-                    this.requestGuard.finish(playerUuid);
-                }
-                player.sendMessage(ChatColor.RED + "[System Error]: AI Client is not configured. Cannot process request.");
-                return;
-            }
-
-            player.sendMessage(ChatColor.GRAY + "[System]: Processing your request...");
-
-            // Fetch dynamic Active Session from Database
-            this.provider.getActiveSession("player", playerUuid.toString()).thenAccept(sessionOpt -> {
-                if (sessionOpt.isEmpty()) {
-                    if (guarded) {
-                        this.requestGuard.finish(playerUuid);
-                    }
-                    player.sendMessage(ChatColor.RED + "[System Error]: No active AI session found. Please use /ai set active.");
-                    return;
-                }
-
-                AIActiveSession session = sessionOpt.get();
-
-                this.provider.sendPrompt("player", playerUuid.toString(), session.platformId(), session.modelId(), message, this.aiClient, (acc, results) -> {
-                    // Fire Bukkit event to allow modifications to tool results
-                    PreGenerateSummaryEvent preEvent = new PreGenerateSummaryEvent(acc, message, results);
-                    Bukkit.getPluginManager().callEvent(preEvent);
-                    return preEvent.getToolResults();
-                }).thenAccept(response -> {
-                    player.sendMessage(ChatColor.LIGHT_PURPLE + "[AI]: " + ChatColor.WHITE + response.content());
-
-                    if (response.totalTokens() > 0) {
-                        String usageText = String.format("[Usage]: %d Tokens (Prompt: %d, Completion: %d)",
-                                response.totalTokens(), response.promptTokens(), response.completionTokens());
-                        player.sendMessage(ChatColor.GRAY + usageText);
-                    }
-
-                    // Append the interaction to the player's active session log map
-                    ChatLogSession logData = sessionLogMap.computeIfAbsent(playerUuid, k -> new ChatLogSession(session.platformId(), session.modelId()));
-                    logData.appendHistory(message, response.content());
-                    logData.addTokens(response.totalTokens());
-
-                }).exceptionally(throwable -> {
-                    player.sendMessage(ChatColor.RED + "[System Error]: Failed to get response from AI. " + AIErrors.rootMessage(throwable));
-                    return null;
-                }).whenComplete((v, t) -> {
-                    // Release the countdown on every outcome: answer or error.
-                    if (guarded) {
-                        this.requestGuard.finish(playerUuid);
-                    }
-                });
-            }).exceptionally(e -> {
-                if (guarded) {
-                    this.requestGuard.finish(playerUuid);
-                }
-                player.sendMessage(ChatColor.RED + "[System Error]: " + AIErrors.rootMessage(e));
-                return null;
-            });
+        if (!this.aiChatSessions.contains(playerUuid)) {
+            return;
         }
+        event.setCancelled(true);
+        // Only normal players are held to the pending request countdown.
+        handleChatMessage(player, "player", playerUuid, event.getMessage().trim(), !player.isOp());
+    }
+
+    /**
+     * Feeds console input into the console's AI chat session. Bukkit delivers every console
+     * line as a command, so while the console session is active each line is captured as a
+     * chat message instead of being dispatched, until the console types quit or exit.
+     */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onServerCommand(ServerCommandEvent event) {
+        if (!this.aiChatSessions.contains(MCAgentsCommand.CONSOLE_UUID)) {
+            return;
+        }
+        // Only capture the real console; remote senders (RCON) keep normal command dispatch.
+        if (!(event.getSender() instanceof ConsoleCommandSender console)) {
+            return;
+        }
+
+        event.setCancelled(true);
+        String message = event.getCommand().trim();
+        if (message.startsWith("/")) {
+            message = message.substring(1).trim();
+        }
+        if (message.isEmpty()) {
+            return;
+        }
+        // The console is never held to the pending request countdown.
+        handleChatMessage(console, "console", MCAgentsCommand.CONSOLE_UUID, message, false);
     }
 
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         UUID playerUuid = event.getPlayer().getUniqueId();
-        // Clear chat mode and any pending request, and save logs if any exist
+        // Clear chat mode and any pending request, and save the conversation log if any exists
         this.aiChatSessions.remove(playerUuid);
         this.requestGuard.finish(playerUuid);
-        saveAndClearSessionLog(playerUuid);
+        this.chatMemory.endSession("player", playerUuid);
     }
 
     /**
-     * Saves the accumulated session chat log to the database and removes it from memory.
-     * * @param playerUuid The UUID of the player.
+     * Continues the sender's AI chat session with one message: quit/exit ends the session,
+     * anything else is answered by the AI with the full conversation history as context.
+     *
+     * @param sender      The player or console sender receiving the replies.
+     * @param accountType The account type owning the session ({@code player} or {@code console}).
+     * @param sessionId   The session UUID (the player's UUID or the console UUID).
+     * @param message     The message continuing the conversation.
+     * @param guarded     Whether the sender is held to the pending request countdown.
      */
-    private void saveAndClearSessionLog(UUID playerUuid) {
-        ChatLogSession logData = sessionLogMap.remove(playerUuid);
-        if (logData != null && logData.hasHistory()) {
-            this.provider.insertLog(
-                "player",
-                playerUuid.toString(),
-                logData.getPlatformId(),
-                logData.getModelId(),
-                logData.getFormattedHistory(),
-                logData.getTotalTokens()
-            ).thenAccept(savedLog -> {
-                // Successfully saved log to database
-            }).exceptionally(throwable -> {
-                this.plugin.getLogger().warning("Failed to save AI chat log for player " + playerUuid + ": " + throwable.getMessage());
-                return null;
-            });
-        }
-    }
-
-    /**
-     * Internal object to hold cumulative chat history and token usage for an ongoing session.
-     */
-    private static class ChatLogSession {
-        private final int platformId;
-        private final String modelId;
-        private final StringBuilder history;
-        private int totalTokens;
-
-        public ChatLogSession(int platformId, String modelId) {
-            this.platformId = platformId;
-            this.modelId = modelId;
-            this.history = new StringBuilder();
-            this.totalTokens = 0;
+    private void handleChatMessage(CommandSender sender, String accountType, UUID sessionId, String message, boolean guarded) {
+        // When the sender decides to end the session
+        if (message.equalsIgnoreCase("quit") || message.equalsIgnoreCase("exit")) {
+            if (guarded && this.requestGuard.isPending(sessionId)) {
+                sender.sendMessage(ChatColor.RED + "[MCAgents] You cannot quit while the AI is still responding. Please wait up to "
+                        + this.requestGuard.remainingSeconds(sessionId) + "s.");
+                return;
+            }
+            this.aiChatSessions.remove(sessionId);
+            sender.sendMessage(ChatColor.RED + "[MCAgents] AI Chat Mode: OFF. Session ended.");
+            this.chatMemory.endSession(accountType, sessionId);
+            return;
         }
 
-        public void appendHistory(String prompt, String response) {
-            this.history.append("User: ").append(prompt).append("\n");
-            this.history.append("AI: ").append(response).append("\n\n");
+        if (guarded && !this.requestGuard.tryBegin(sessionId)) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] The AI is still working on your previous request. Please wait up to "
+                    + this.requestGuard.remainingSeconds(sessionId) + "s before sending another prompt.");
+            return;
         }
 
-        public void addTokens(int tokens) {
-            this.totalTokens += tokens;
+        sender.sendMessage(ChatColor.YELLOW + "[You -> AI]: " + ChatColor.WHITE + message);
+
+        if (this.aiClient == null) {
+            if (guarded) {
+                this.requestGuard.finish(sessionId);
+            }
+            sender.sendMessage(ChatColor.RED + "[System Error]: AI Client is not configured. Cannot process request.");
+            return;
         }
 
-        public boolean hasHistory() {
-            return this.history.length() > 0;
-        }
+        sender.sendMessage(ChatColor.GRAY + "[System]: Processing your request...");
 
-        public String getFormattedHistory() {
-            return this.history.toString().trim();
-        }
+        // Fetch dynamic Active Session from Database
+        this.provider.getActiveSession(accountType, sessionId.toString()).thenAccept(sessionOpt -> {
+            if (sessionOpt.isEmpty()) {
+                if (guarded) {
+                    this.requestGuard.finish(sessionId);
+                }
+                sender.sendMessage(ChatColor.RED + "[System Error]: No active AI session found. Please use '/ai active set <platform> <model>' first.");
+                return;
+            }
 
-        public int getPlatformId() {
-            return platformId;
-        }
+            AIActiveSession session = sessionOpt.get();
+            List<MCAgentsProvider.ChatMessage> history = this.chatMemory.history(sessionId);
 
-        public String getModelId() {
-            return modelId;
-        }
+            this.provider.continueChat(accountType, sessionId.toString(), session.platformId(), session.modelId(), history, message, this.aiClient)
+                    .thenAccept(response -> {
+                        sender.sendMessage(ChatColor.LIGHT_PURPLE + "[AI]: " + ChatColor.WHITE + response.content());
 
-        public int getTotalTokens() {
-            return totalTokens;
-        }
+                        if (response.totalTokens() > 0) {
+                            String usageText = String.format("[Usage]: %d Tokens (Prompt: %d, Completion: %d)",
+                                    response.totalTokens(), response.promptTokens(), response.completionTokens());
+                            sender.sendMessage(ChatColor.GRAY + usageText);
+                        }
+
+                        // Remember the exchange so the next message continues the conversation
+                        this.chatMemory.recordExchange(sessionId, session.platformId(), session.modelId(), message, response.content(), response.totalTokens());
+                    }).exceptionally(throwable -> {
+                        sender.sendMessage(ChatColor.RED + "[System Error]: Failed to get response from AI. " + AIErrors.rootMessage(throwable));
+                        return null;
+                    }).whenComplete((v, t) -> {
+                        // Release the countdown on every outcome: answer or error.
+                        if (guarded) {
+                            this.requestGuard.finish(sessionId);
+                        }
+                    });
+        }).exceptionally(e -> {
+            if (guarded) {
+                this.requestGuard.finish(sessionId);
+            }
+            sender.sendMessage(ChatColor.RED + "[System Error]: " + AIErrors.rootMessage(e));
+            return null;
+        });
     }
 }
