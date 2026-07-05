@@ -1,4 +1,4 @@
-package io.github.mcpaimon.api.tools;
+package io.github.mcpaimon.tools;
 
 import io.github.mcpaimon.api.model.AIAccount;
 

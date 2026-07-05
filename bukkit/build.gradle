@@ -26,6 +26,7 @@ java {
 
 dependencies {
     compileOnly project(':api')
+    compileOnly project(':tools')
     compileOnly project(':common')
 
     compileOnly 'org.spigotmc:spigot-api:26.1.2-R0.1-SNAPSHOT'

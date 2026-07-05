@@ -32,6 +32,7 @@ repositories {
 dependencies {
     // Sibling modules resolved from this build
     implementation project(':api')
+    implementation project(':tools')
     implementation project(':bukkit')
     implementation project(':common')
     // MCEngine artifacts use static published versions

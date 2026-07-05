@@ -11,6 +11,7 @@ plugins {
 rootProject.name = 'mcagents'
 
 include ':api'
+include ':tools'
 include ':common'
 include ':bukkit'
 include ':platforms:spigotmc'
