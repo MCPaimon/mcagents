@@ -5,6 +5,7 @@ import io.github.mcpaimon.bukkit.listener.MCAgentsListener;
 import io.github.mcpaimon.bukkit.manager.PromptManager;
 import io.github.mcpaimon.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.bukkit.tabcompleter.MCAgentsTabCompleter;
+import io.github.mcpaimon.bukkit.tools.AddPromptToolsTool;
 import io.github.mcpaimon.bukkit.tools.ChangeTokenTool;
 import io.github.mcpaimon.bukkit.tools.CreateModel;
 import io.github.mcpaimon.bukkit.tools.CreatePlatform;
@@ -87,7 +88,8 @@ public final class MCAgentsCore {
         ));
         provider.registerTool(new DeleteTokenTool(provider));
         provider.registerTool(new GetTokenTool(provider));
-        provider.registerTool(new CreatePromptTool(provider));
+        provider.registerTool(new CreatePromptTool(provider, aiClient));
+        provider.registerTool(new AddPromptToolsTool(provider));
 
         // 5. Load custom script tools from the external directory
         File customToolsDir = new File(mcagentsDir, "tools");
