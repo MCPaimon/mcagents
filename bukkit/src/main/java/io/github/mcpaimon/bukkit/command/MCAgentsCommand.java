@@ -3,7 +3,7 @@ package io.github.mcpaimon.bukkit.command;
 import io.github.mcpaimon.api.model.AIModel;
 import io.github.mcpaimon.api.model.AIPlatform;
 import io.github.mcpaimon.bukkit.command.utils.*;
-import io.github.mcpaimon.bukkit.manager.PromptTestManager;
+import io.github.mcpaimon.bukkit.manager.PromptManager;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import io.github.mcpaimon.common.client.MCAgentsAPIClient;
 import org.bukkit.command.Command;
@@ -45,9 +45,9 @@ public class MCAgentsCommand implements CommandExecutor {
     private final MCAgentsAPIClient aiClient;
     
     /**
-     * Manager responsible for loading and supplying test prompts.
+     * Manager responsible for loading and supplying reusable prompts.
      */
-    private final PromptTestManager promptManager;
+    private final PromptManager promptManager;
     
     /**
      * A local memory cache storing the list of available AI platforms.
@@ -60,7 +60,7 @@ public class MCAgentsCommand implements CommandExecutor {
      */
     private final ConcurrentHashMap<Integer, List<AIModel>> modelCache = new ConcurrentHashMap<>();
 
-    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsAPIClient aiClient, PromptTestManager promptManager) {
+    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsAPIClient aiClient, PromptManager promptManager) {
         this.plugin = plugin;
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
@@ -87,7 +87,7 @@ public class MCAgentsCommand implements CommandExecutor {
     public MCAgentsProvider getProvider() { return provider; }
     public Set<UUID> getAiChatSessions() { return aiChatSessions; }
     public MCAgentsAPIClient getAiClient() { return aiClient; }
-    public PromptTestManager getPromptManager() { return promptManager; }
+    public PromptManager getPromptManager() { return promptManager; }
     public List<AIPlatform> getPlatformCache() { return platformCache; }
     public ConcurrentHashMap<Integer, List<AIModel>> getModelCache() { return modelCache; }
 
@@ -114,9 +114,6 @@ public class MCAgentsCommand implements CommandExecutor {
         switch (args[0].toLowerCase()) {
             case "reload":
                 HandleReload.invoke(this, sender, args);
-                break;
-            case "test":
-                HandleTest.invoke(this, sender, type, uuid, args);
                 break;
             case "ask":
                 HandleAsk.invokeCommand(this, sender, type, uuid, args);
