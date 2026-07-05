@@ -1,0 +1,143 @@
+package io.github.mcpaimon.bukkit.command;
+
+import io.github.mcpaimon.api.model.AIModel;
+import io.github.mcpaimon.api.model.AIPlatform;
+import io.github.mcpaimon.bukkit.command.utils.*;
+import io.github.mcpaimon.bukkit.manager.PromptTestManager;
+import io.github.mcpaimon.common.MCAgentsProvider;
+import io.github.mcpaimon.common.client.MCAgentsAPIClient;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandExecutor;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+import org.bukkit.plugin.Plugin;
+import org.jetbrains.annotations.NotNull;
+
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * Handles all /ai commands. Dynamic implementation allows support for Console, Players, 
+ * and future custom account types without duplicating code.
+ */
+public class MCAgentsCommand implements CommandExecutor {
+
+    /**
+     * The main plugin instance for accessing server and data folder context.
+     */
+    private final Plugin plugin;
+    
+    /**
+     * Provider responsible for sending prompts, database operations, and resolving AI platforms/models.
+     */
+    private final MCAgentsProvider provider;
+    
+    /**
+     * A memory set containing the UUIDs of players currently in AI chat mode.
+     */
+    private final Set<UUID> aiChatSessions;
+    
+    /**
+     * The HTTP client wrapper used to execute requests to the AI API.
+     */
+    private final MCAgentsAPIClient aiClient;
+    
+    /**
+     * Manager responsible for loading and supplying test prompts.
+     */
+    private final PromptTestManager promptManager;
+    
+    /**
+     * A local memory cache storing the list of available AI platforms.
+     * Uses volatile and immutable list for thread safety during async refreshes.
+     */
+    private volatile List<AIPlatform> platformCache = List.of();
+    
+    /**
+     * A local memory cache storing the available models mapped by their platform ID.
+     */
+    private final ConcurrentHashMap<Integer, List<AIModel>> modelCache = new ConcurrentHashMap<>();
+
+    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsAPIClient aiClient, PromptTestManager promptManager) {
+        this.plugin = plugin;
+        this.provider = provider;
+        this.aiChatSessions = aiChatSessions;
+        this.aiClient = aiClient;
+        this.promptManager = promptManager;
+        refreshCache();
+    }
+
+    /**
+     * Refreshes the local cache of platforms and models from the database asynchronously.
+     */
+    public void refreshCache() {
+        this.provider.getPlatforms().thenAccept(platforms -> {
+            this.platformCache = List.copyOf(platforms); // Thread-safe assignment
+            for (AIPlatform p : platforms) {
+                this.provider.getModels(p.id()).thenAccept(models -> modelCache.put(p.id(), models));
+            }
+        });
+    }
+
+    // Getters for utility classes to access dependencies
+
+    public Plugin getPlugin() { return plugin; }
+    public MCAgentsProvider getProvider() { return provider; }
+    public Set<UUID> getAiChatSessions() { return aiChatSessions; }
+    public MCAgentsAPIClient getAiClient() { return aiClient; }
+    public PromptTestManager getPromptManager() { return promptManager; }
+    public List<AIPlatform> getPlatformCache() { return platformCache; }
+    public ConcurrentHashMap<Integer, List<AIModel>> getModelCache() { return modelCache; }
+
+    /**
+     * Resolves the account details based on the CommandSender type.
+     */
+    private String[] resolveAccount(CommandSender sender) {
+        return (sender instanceof Player p) 
+            ? new String[]{"player", p.getUniqueId().toString()} 
+            : new String[]{"console", "00000000-0000-0000-0000-000000000000"};
+    }
+
+    @Override
+    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+        String[] accountData = resolveAccount(sender);
+        String type = accountData[0];
+        String uuid = accountData[1];
+
+        if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
+            HandleHelp.invoke(sender);
+            return true;
+        }
+
+        switch (args[0].toLowerCase()) {
+            case "reload":
+                HandleReload.invoke(this, sender, args);
+                break;
+            case "test":
+                HandleTest.invoke(this, sender, type, uuid, args);
+                break;
+            case "ask":
+                HandleAsk.invokeCommand(this, sender, type, uuid, args);
+                break;
+            case "prompt":
+                HandlePrompt.invoke(this, sender, type, uuid, args);
+                break;
+            case "chat":
+                HandleChat.invoke(this, sender);
+                break;
+            case "active":
+                HandleActiveSet.invoke(this, sender, type, uuid, args);
+                break;
+            case "token":
+                HandleTokenSet.invoke(this, sender, type, uuid, args);
+                break;
+            default:
+                HandleHelp.invoke(sender);
+                break;
+        }
+
+        return true;
+    }
+}

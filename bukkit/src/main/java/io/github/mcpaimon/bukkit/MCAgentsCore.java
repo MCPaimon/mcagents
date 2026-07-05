@@ -1,0 +1,91 @@
+package io.github.mcpaimon.bukkit;
+
+import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
+import io.github.mcpaimon.bukkit.listener.MCAgentsListener;
+import io.github.mcpaimon.bukkit.manager.PromptTestManager;
+import io.github.mcpaimon.bukkit.tabcompleter.MCAgentsTabCompleter;
+import io.github.mcpaimon.bukkit.tools.ChangeTokenTool;
+import io.github.mcpaimon.bukkit.tools.CreateModel;
+import io.github.mcpaimon.bukkit.tools.CreatePlatform;
+import io.github.mcpaimon.bukkit.tools.CustomToolLoader;
+import io.github.mcpaimon.bukkit.tools.DeleteTokenTool;
+import io.github.mcpaimon.bukkit.tools.GetTokenTool;
+import io.github.mcpaimon.bukkit.tools.SetTokenTool;
+import io.github.mcpaimon.common.MCAgentsProvider;
+import io.github.mcpaimon.common.client.MCAgentsAPIClient;
+import org.bukkit.command.PluginCommand;
+import org.bukkit.plugin.java.JavaPlugin;
+
+import java.io.File;
+import java.util.Set;
+import java.util.UUID;
+
+/**
+ * Shared bootstrap for the built-in core features of the MCAgents plugin.
+ *
+ * <p>Registers the {@code /ai} command, the chat listener, the dynamic tool
+ * categories, the built-in account and system management tools, and the
+ * custom script tools. Every platform entry point (PaperMC, SpigotMC,
+ * FoliaMC) calls {@link #register(JavaPlugin, MCAgentsProvider, Set)} once
+ * after the provider has been initialized.</p>
+ */
+public final class MCAgentsCore {
+
+    private MCAgentsCore() {
+    }
+
+    /**
+     * Wires the core commands, listeners, categories, and tools into the
+     * running plugin.
+     *
+     * @param plugin         The MCAgents plugin instance for the current platform.
+     * @param provider       The central provider for AI workflows and queries.
+     * @param aiChatSessions The shared set of players currently in AI chat mode.
+     */
+    public static void register(JavaPlugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions) {
+        // API client used by the command handlers and the chat listener
+        MCAgentsAPIClient aiClient = new MCAgentsAPIClient();
+
+        // Manager for JSON based test prompts
+        PromptTestManager promptManager = new PromptTestManager(plugin);
+
+        // 1. Wire the /ai command declared in plugin.yml
+        MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, aiClient, promptManager);
+        MCAgentsTabCompleter aiTabCompleter = new MCAgentsTabCompleter(aiCommandExecutor, promptManager);
+
+        PluginCommand aiCommand = plugin.getCommand("ai");
+        if (aiCommand != null) {
+            aiCommand.setExecutor(aiCommandExecutor);
+            aiCommand.setTabCompleter(aiTabCompleter);
+        } else {
+            plugin.getLogger().warning("Command 'ai' is not defined in plugin.yml. Skipped command registration.");
+        }
+
+        // 2. Register the chat listener
+        plugin.getServer().getPluginManager().registerEvents(
+                new MCAgentsListener(plugin, provider, aiChatSessions, aiClient), plugin);
+
+        // 3. Load and register categories dynamically from JSON
+        File mcagentsDir = plugin.getDataFolder();
+        File categoriesFile = new File(mcagentsDir, "categories.json");
+        CustomToolLoader.loadCategories(categoriesFile, provider, plugin.getLogger());
+
+        // 4. Register built-in tools
+        provider.registerTool(new ChangeTokenTool(provider));
+        provider.registerTool(new SetTokenTool(provider));
+        provider.registerTool(new CreatePlatform(provider));
+        provider.registerTool(new CreateModel(provider, pid ->
+                provider.getModels(pid).thenApply(models ->
+                        models.stream().map(m -> m.modelId()).toList()
+                )
+        ));
+        provider.registerTool(new DeleteTokenTool(provider));
+        provider.registerTool(new GetTokenTool(provider));
+
+        // 5. Load custom script tools from the external directory
+        File customToolsDir = new File(mcagentsDir, "tools");
+        CustomToolLoader.loadCustomTools(customToolsDir, provider, plugin.getLogger());
+
+        plugin.getLogger().info("Core features loaded. Tools, commands, categories, and listeners registered.");
+    }
+}

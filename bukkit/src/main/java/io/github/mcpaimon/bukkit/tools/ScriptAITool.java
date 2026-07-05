@@ -1,0 +1,100 @@
+package io.github.mcpaimon.bukkit.tools;
+
+import com.google.gson.Gson;
+import io.github.mcpaimon.api.model.AIAccount;
+import io.github.mcpaimon.api.tools.AITool;
+
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Dynamically executes external scripts (.py, .sh, .bat) as AI tools.
+ */
+public class ScriptAITool implements AITool {
+
+    private static final Gson GSON = new Gson();
+
+    private final String name;
+    private final String description;
+    private final String schema;
+    private final List<String> categories;
+    private final File scriptFile;
+
+    public ScriptAITool(String name, String description, String schema, List<String> categories, File scriptFile) {
+        this.name = name;
+        this.description = description;
+        this.schema = schema;
+        this.categories = categories;
+        this.scriptFile = scriptFile;
+    }
+
+    @Override
+    public String getName() {
+        return name;
+    }
+
+    @Override
+    public String getDescription() {
+        return description;
+    }
+
+    @Override
+    public String getParametersJsonSchema() {
+        return schema;
+    }
+
+    @Override
+    public List<String> getCategories() {
+        return categories;
+    }
+
+    @Override
+    public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                String argJson = GSON.toJson(arguments);
+                boolean isWindows = System.getProperty("os.name").toLowerCase().contains("win");
+
+                // Fix for Windows command-line parser stripping double quotes from JSON arguments
+                if (isWindows) {
+                    argJson = argJson.replace("\"", "\\\"");
+                }
+
+                ProcessBuilder pb;
+
+                // Determine execution command based on file extension
+                if (scriptFile.getName().endsWith(".py")) {
+                    String pythonCmd = isWindows ? "python" : "python3";
+                    pb = new ProcessBuilder(pythonCmd, scriptFile.getAbsolutePath(), argJson);
+                } else if (scriptFile.getName().endsWith(".sh")) {
+                    pb = new ProcessBuilder("bash", scriptFile.getAbsolutePath(), argJson);
+                } else if (scriptFile.getName().endsWith(".bat")) {
+                    pb = new ProcessBuilder("cmd.exe", "/c", scriptFile.getAbsolutePath(), argJson);
+                } else {
+                    return "Error: Unsupported script type for file " + scriptFile.getName();
+                }
+
+                pb.directory(scriptFile.getParentFile());
+                pb.redirectErrorStream(true); // Redirect stderr to stdout to prevent deadlock on large error outputs
+
+                Process process = pb.start();
+
+                // Read merged standard output and error stream
+                String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+
+                process.waitFor();
+
+                return output;
+
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return "Execution Interrupted: " + e.getMessage();
+            } catch (Exception e) {
+                return "Failed to execute external script tool: " + e.getMessage();
+            }
+        });
+    }
+}

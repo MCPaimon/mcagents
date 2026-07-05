@@ -8,6 +8,14 @@ version = project.property('project-version')
 
 repositories {
     mavenCentral()
+    maven {
+        url = 'https://hub.spigotmc.org/nexus/content/groups/public/'
+
+        content {
+            includeGroup 'org.bukkit'
+            includeGroup 'org.spigotmc'
+        }
+    }
 }
 
 java {
@@ -19,6 +27,8 @@ java {
 dependencies {
     compileOnly project(':api')
     compileOnly project(':common')
+
+    compileOnly 'org.spigotmc:spigot-api:26.1.2-R0.1-SNAPSHOT'
 }
 
 base {
