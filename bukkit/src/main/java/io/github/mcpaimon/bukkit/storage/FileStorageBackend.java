@@ -21,8 +21,8 @@ import java.util.logging.Logger;
 /**
  * File-backed {@link MCAgentsProvider.StorageBackend} for the {@code plugins/MCAgents} folder.
  *
- * <p>Categories are stored in {@code categories.json}. All prompts — free-form ones and
- * tool-specific tests alike — live in a single {@code prompts.json}, shaped as
+ * <p>Categories are stored in {@code categories.json}. All prompts — free-form and
+ * tool-limited alike — live in a single {@code prompts.json}, shaped as
  * {@code {"id": {"prompt": "...", "tools": "tool1, tool2"}}}. Entries whose {@code tools}
  * value is non-empty are limited to those tools when run. Keeping the concrete file formats
  * here lets the pure Java provider stay format agnostic.</p>
@@ -85,9 +85,9 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
 
     /**
      * Loads all prompts from {@code prompts.json} into the provider. On first run the file is
-     * created with default entries (a free-form example plus the built-in tool tests), and any
-     * entries found in the legacy {@code prompts.yml} and {@code test_tools.yml} files are
-     * migrated into it.
+     * created with default entries (a free-form example plus tool-limited examples covering
+     * one, two, and three tools), and any entries found in the legacy {@code prompts.yml} and
+     * {@code test_tools.yml} files are migrated into it.
      *
      * @param provider The provider to load prompts into.
      */
@@ -102,6 +102,12 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
                     "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1.", "create_platform"));
             entries.put("mcai_model_create", new PromptJson(
                     "Register the model gpt-4o under the OpenAI platform.", "create_model"));
+            entries.put("example_two_tools", new PromptJson(
+                    "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, then register the model gpt-4o under it.",
+                    "create_platform, create_model"));
+            entries.put("example_three_tools", new PromptJson(
+                    "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, register the model gpt-4o under it, then tell me my current AI token status.",
+                    "create_platform, create_model, get_token"));
 
             migrateLegacyYaml(entries, new File(dataDir, "prompts.yml"));
             migrateLegacyYaml(entries, new File(dataDir, "test_tools.yml"));
