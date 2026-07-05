@@ -3,6 +3,7 @@ package io.github.mcpaimon.bukkit.command;
 import io.github.mcpaimon.api.model.AIModel;
 import io.github.mcpaimon.api.model.AIPlatform;
 import io.github.mcpaimon.bukkit.command.utils.*;
+import io.github.mcpaimon.bukkit.manager.PendingRequestManager;
 import io.github.mcpaimon.bukkit.manager.PromptManager;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import io.github.mcpaimon.common.client.MCAgentsAPIClient;
@@ -48,7 +49,13 @@ public class MCAgentsCommand implements CommandExecutor {
      * Manager responsible for loading and supplying reusable prompts.
      */
     private final PromptManager promptManager;
-    
+
+    /**
+     * Tracker blocking normal players from overlapping AI requests until the
+     * previous one answered or its countdown expired.
+     */
+    private final PendingRequestManager pendingRequests;
+
     /**
      * A local memory cache storing the list of available AI platforms.
      * Uses volatile and immutable list for thread safety during async refreshes.
@@ -60,12 +67,13 @@ public class MCAgentsCommand implements CommandExecutor {
      */
     private final ConcurrentHashMap<Integer, List<AIModel>> modelCache = new ConcurrentHashMap<>();
 
-    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsAPIClient aiClient, PromptManager promptManager) {
+    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsAPIClient aiClient, PromptManager promptManager, PendingRequestManager pendingRequests) {
         this.plugin = plugin;
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
         this.aiClient = aiClient;
         this.promptManager = promptManager;
+        this.pendingRequests = pendingRequests;
         refreshCache();
     }
 
@@ -88,6 +96,7 @@ public class MCAgentsCommand implements CommandExecutor {
     public Set<UUID> getAiChatSessions() { return aiChatSessions; }
     public MCAgentsAPIClient getAiClient() { return aiClient; }
     public PromptManager getPromptManager() { return promptManager; }
+    public PendingRequestManager getPendingRequests() { return pendingRequests; }
     public List<AIPlatform> getPlatformCache() { return platformCache; }
     public ConcurrentHashMap<Integer, List<AIModel>> getModelCache() { return modelCache; }
 

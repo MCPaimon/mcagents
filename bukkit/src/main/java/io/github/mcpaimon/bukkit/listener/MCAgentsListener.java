@@ -2,6 +2,7 @@ package io.github.mcpaimon.bukkit.listener;
 
 import io.github.mcpaimon.api.model.AIActiveSession;
 import io.github.mcpaimon.bukkit.event.PreGenerateSummaryEvent;
+import io.github.mcpaimon.bukkit.manager.PendingRequestManager;
 import io.github.mcpaimon.bukkit.util.AIErrors;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import org.bukkit.Bukkit;
@@ -28,17 +29,24 @@ public class MCAgentsListener implements Listener {
     private final MCAgentsProvider provider;
     private final Set<UUID> aiChatSessions;
     private final MCAgentsProvider.IAIWorkflowClient aiClient;
-    
+
+    /**
+     * Tracker blocking normal players from overlapping AI requests until the
+     * previous one answered or its countdown expired.
+     */
+    private final PendingRequestManager requestGuard;
+
     /**
      * Temporarily stores the accumulated chat history and token usage for players currently in an AI chat session.
      */
     private final Map<UUID, ChatLogSession> sessionLogMap = new ConcurrentHashMap<>();
 
-    public MCAgentsListener(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsProvider.IAIWorkflowClient aiClient) {
+    public MCAgentsListener(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsProvider.IAIWorkflowClient aiClient, PendingRequestManager requestGuard) {
         this.plugin = plugin;
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
         this.aiClient = aiClient;
+        this.requestGuard = requestGuard;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -49,18 +57,34 @@ public class MCAgentsListener implements Listener {
         if (this.aiChatSessions.contains(playerUuid)) {
             event.setCancelled(true);
             String message = event.getMessage().trim();
+            // Only normal players are held to the pending request countdown.
+            boolean guarded = !player.isOp();
 
             // When the player decides to end the session
             if (message.equalsIgnoreCase("quit") || message.equalsIgnoreCase("exit")) {
+                if (guarded && this.requestGuard.isPending(playerUuid)) {
+                    player.sendMessage(ChatColor.RED + "[MCAgents] You cannot quit while the AI is still responding. Please wait up to "
+                            + this.requestGuard.remainingSeconds(playerUuid) + "s.");
+                    return;
+                }
                 this.aiChatSessions.remove(playerUuid);
                 player.sendMessage(ChatColor.RED + "[MCAgents] AI Chat Mode: OFF. Session ended.");
                 saveAndClearSessionLog(playerUuid);
                 return;
             }
-            
+
+            if (guarded && !this.requestGuard.tryBegin(playerUuid)) {
+                player.sendMessage(ChatColor.RED + "[MCAgents] The AI is still working on your previous request. Please wait up to "
+                        + this.requestGuard.remainingSeconds(playerUuid) + "s before sending another prompt.");
+                return;
+            }
+
             player.sendMessage(ChatColor.YELLOW + "[You -> AI]: " + ChatColor.WHITE + message);
 
             if (this.aiClient == null) {
+                if (guarded) {
+                    this.requestGuard.finish(playerUuid);
+                }
                 player.sendMessage(ChatColor.RED + "[System Error]: AI Client is not configured. Cannot process request.");
                 return;
             }
@@ -70,10 +94,13 @@ public class MCAgentsListener implements Listener {
             // Fetch dynamic Active Session from Database
             this.provider.getActiveSession("player", playerUuid.toString()).thenAccept(sessionOpt -> {
                 if (sessionOpt.isEmpty()) {
+                    if (guarded) {
+                        this.requestGuard.finish(playerUuid);
+                    }
                     player.sendMessage(ChatColor.RED + "[System Error]: No active AI session found. Please use /ai set active.");
                     return;
                 }
-                
+
                 AIActiveSession session = sessionOpt.get();
 
                 this.provider.sendPrompt("player", playerUuid.toString(), session.platformId(), session.modelId(), message, this.aiClient, (acc, results) -> {
@@ -83,9 +110,9 @@ public class MCAgentsListener implements Listener {
                     return preEvent.getToolResults();
                 }).thenAccept(response -> {
                     player.sendMessage(ChatColor.LIGHT_PURPLE + "[AI]: " + ChatColor.WHITE + response.content());
-                    
+
                     if (response.totalTokens() > 0) {
-                        String usageText = String.format("[Usage]: %d Tokens (Prompt: %d, Completion: %d)", 
+                        String usageText = String.format("[Usage]: %d Tokens (Prompt: %d, Completion: %d)",
                                 response.totalTokens(), response.promptTokens(), response.completionTokens());
                         player.sendMessage(ChatColor.GRAY + usageText);
                     }
@@ -98,7 +125,18 @@ public class MCAgentsListener implements Listener {
                 }).exceptionally(throwable -> {
                     player.sendMessage(ChatColor.RED + "[System Error]: Failed to get response from AI. " + AIErrors.rootMessage(throwable));
                     return null;
+                }).whenComplete((v, t) -> {
+                    // Release the countdown on every outcome: answer or error.
+                    if (guarded) {
+                        this.requestGuard.finish(playerUuid);
+                    }
                 });
+            }).exceptionally(e -> {
+                if (guarded) {
+                    this.requestGuard.finish(playerUuid);
+                }
+                player.sendMessage(ChatColor.RED + "[System Error]: " + AIErrors.rootMessage(e));
+                return null;
             });
         }
     }
@@ -106,8 +144,9 @@ public class MCAgentsListener implements Listener {
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         UUID playerUuid = event.getPlayer().getUniqueId();
-        // Clear chat mode if active and save logs if any exist
+        // Clear chat mode and any pending request, and save logs if any exist
         this.aiChatSessions.remove(playerUuid);
+        this.requestGuard.finish(playerUuid);
         saveAndClearSessionLog(playerUuid);
     }
 

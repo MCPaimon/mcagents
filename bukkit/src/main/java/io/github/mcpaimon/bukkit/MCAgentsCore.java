@@ -2,6 +2,7 @@ package io.github.mcpaimon.bukkit;
 
 import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
 import io.github.mcpaimon.bukkit.listener.MCAgentsListener;
+import io.github.mcpaimon.bukkit.manager.PendingRequestManager;
 import io.github.mcpaimon.bukkit.manager.PromptManager;
 import io.github.mcpaimon.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.bukkit.tabcompleter.MCAgentsTabCompleter;
@@ -57,8 +58,12 @@ public final class MCAgentsCore {
         // Manager exposing the prompt registry
         PromptManager promptManager = new PromptManager(provider, storageBackend);
 
+        // One pending AI request per normal player, released on response or countdown expiry
+        long responseTimeout = plugin.getConfig().getLong("ai_response_timeout", 60);
+        PendingRequestManager pendingRequests = new PendingRequestManager(responseTimeout);
+
         // 1. Wire the /ai command declared in plugin.yml
-        MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, aiClient, promptManager);
+        MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, aiClient, promptManager, pendingRequests);
         MCAgentsTabCompleter aiTabCompleter = new MCAgentsTabCompleter(aiCommandExecutor);
 
         PluginCommand aiCommand = plugin.getCommand("ai");
@@ -71,7 +76,7 @@ public final class MCAgentsCore {
 
         // 2. Register the chat listener
         plugin.getServer().getPluginManager().registerEvents(
-                new MCAgentsListener(plugin, provider, aiChatSessions, aiClient), plugin);
+                new MCAgentsListener(plugin, provider, aiChatSessions, aiClient, pendingRequests), plugin);
 
         // 3. Load and register categories dynamically from JSON
         File categoriesFile = new File(mcagentsDir, "categories.json");
