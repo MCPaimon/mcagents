@@ -165,6 +165,56 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         return start > 0 ? body.substring(start) : body;
     }
 
+    /**
+     * Whether the model needs an explicit {@code cache_control} breakpoint to reuse a cached prompt
+     * prefix (Anthropic Claude and Google Gemini on OpenRouter). Providers with automatic caching
+     * (OpenAI, DeepSeek, Grok, Groq, and others) reuse identical prefixes with no extra fields, so
+     * they need no change here.
+     */
+    private static boolean supportsExplicitCaching(String modelId) {
+        if (modelId == null) return false;
+        String m = modelId.toLowerCase();
+        return m.contains("claude") || m.contains("anthropic") || m.contains("gemini");
+    }
+
+    /**
+     * Adds the system message to the request. For models that support explicit prompt caching the
+     * system content is sent as a content part carrying a {@code cache_control} breakpoint, so the
+     * repeated workflow calls (category selection, tool selection, tool decision) can reuse the
+     * cached prefix. Below a provider's minimum cacheable size the breakpoint is ignored, so this
+     * is always safe; other models receive the plain string content unchanged.
+     */
+    private void addSystemMessage(JsonArray messages, String content, String modelId) {
+        JsonObject systemMsg = new JsonObject();
+        systemMsg.addProperty("role", "system");
+        if (supportsExplicitCaching(modelId)) {
+            JsonObject textPart = new JsonObject();
+            textPart.addProperty("type", "text");
+            textPart.addProperty("text", content);
+            JsonObject cacheControl = new JsonObject();
+            cacheControl.addProperty("type", "ephemeral");
+            textPart.add("cache_control", cacheControl);
+            JsonArray contentArr = new JsonArray();
+            contentArr.add(textPart);
+            systemMsg.add("content", contentArr);
+        } else {
+            systemMsg.addProperty("content", content);
+        }
+        messages.add(systemMsg);
+    }
+
+    /** Reads the prompt/completion/total token counts from a response's {@code usage} object. */
+    private static int[] readUsage(JsonObject jsonResponse) {
+        int promptTokens = 0, completionTokens = 0, totalTokens = 0;
+        if (jsonResponse.has("usage") && jsonResponse.get("usage").isJsonObject()) {
+            JsonObject usage = jsonResponse.getAsJsonObject("usage");
+            promptTokens = usage.has("prompt_tokens") ? usage.get("prompt_tokens").getAsInt() : 0;
+            completionTokens = usage.has("completion_tokens") ? usage.get("completion_tokens").getAsInt() : 0;
+            totalTokens = usage.has("total_tokens") ? usage.get("total_tokens").getAsInt() : 0;
+        }
+        return new int[]{promptTokens, completionTokens, totalTokens};
+    }
+
     @Override
     public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<String>>> decideCategories(AIPlatform platform, String modelId, AIAccount account, String prompt, Map<String, String> categories) {
         if (categories == null || categories.isEmpty()) {
@@ -177,10 +227,7 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
                 requestBody.addProperty("model", modelId);
 
                 JsonArray messages = new JsonArray();
-                JsonObject systemMsg = new JsonObject();
-                systemMsg.addProperty("role", "system");
-                systemMsg.addProperty("content", "You are an AI assistant. Your task is to review the user prompt and the available tool categories, then select the relevant category IDs to handle the user's request. You MUST use the 'select_categories' tool.");
-                messages.add(systemMsg);
+                addSystemMessage(messages, "You are an AI assistant. Your task is to review the user prompt and the available tool categories, then select ALL relevant category IDs in a single call to handle the user's request. You MUST use the 'select_categories' tool.", modelId);
 
                 JsonObject userMsg = new JsonObject();
                 userMsg.addProperty("role", "user");
@@ -268,6 +315,98 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
     }
 
     @Override
+    public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<String>>> selectTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools) {
+        if (tools == null || tools.isEmpty()) {
+            return CompletableFuture.completedFuture(new MCAgentsProvider.AIWorkflowResult<>(Collections.emptyList(), 0, 0, 0));
+        }
+
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                JsonObject requestBody = new JsonObject();
+                requestBody.addProperty("model", modelId);
+
+                JsonArray messages = new JsonArray();
+                addSystemMessage(messages, "You are an AI assistant. Review the user prompt and the available tools, of which only the names and descriptions are shown (no parameter schemas). Select the names of every tool needed to fulfil the request. You MUST use the 'select_tools' tool.", modelId);
+
+                JsonObject userMsg = new JsonObject();
+                userMsg.addProperty("role", "user");
+                StringBuilder contentBuilder = new StringBuilder("Available Tools:\n");
+                for (AITool tool : tools) {
+                    contentBuilder.append("- ").append(tool.getName()).append(": ").append(tool.getDescription()).append("\n");
+                }
+                contentBuilder.append("\nUser Prompt: ").append(prompt);
+                userMsg.addProperty("content", contentBuilder.toString());
+                messages.add(userMsg);
+
+                requestBody.add("messages", messages);
+
+                // Force a select_tools call so the model returns a strict array of tool names.
+                JsonArray toolsArray = new JsonArray();
+                JsonObject toolObj = new JsonObject();
+                toolObj.addProperty("type", "function");
+
+                JsonObject functionObj = new JsonObject();
+                functionObj.addProperty("name", "select_tools");
+                functionObj.addProperty("description", "Selects the names of the tools needed to answer the prompt.");
+                functionObj.add("parameters", JsonParser.parseString("{ \"type\": \"object\", \"properties\": { \"tools\": { \"type\": \"array\", \"items\": { \"type\": \"string\" } } }, \"required\": [\"tools\"] }"));
+                toolObj.add("function", functionObj);
+                toolsArray.add(toolObj);
+
+                requestBody.add("tools", toolsArray);
+
+                JsonObject toolChoice = new JsonObject();
+                toolChoice.addProperty("type", "function");
+                JsonObject toolChoiceFunc = new JsonObject();
+                toolChoiceFunc.addProperty("name", "select_tools");
+                toolChoice.add("function", toolChoiceFunc);
+                requestBody.add("tool_choice", toolChoice);
+
+                String targetUrl = formatUrl(platform.url());
+
+                HttpRequest request = HttpRequest.newBuilder()
+                        .uri(URI.create(targetUrl))
+                        .header("Content-Type", "application/json")
+                        .header("Authorization", "Bearer " + account.token())
+                        .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody), StandardCharsets.UTF_8))
+                        .build();
+
+                return withRetry("Failed to call AI to select tools", () -> {
+                    JsonObject jsonResponse = sendForJsonObject(request);
+                    int[] usage = readUsage(jsonResponse);
+
+                    List<String> selectedTools = new ArrayList<>();
+                    if (jsonResponse.has("choices")) {
+                        JsonArray choices = jsonResponse.getAsJsonArray("choices");
+                        if (!choices.isEmpty() && choices.get(0).isJsonObject()) {
+                            JsonObject messageObj = choices.get(0).getAsJsonObject().getAsJsonObject("message");
+                            if (messageObj != null && messageObj.has("tool_calls") && !messageObj.get("tool_calls").isJsonNull()) {
+                                JsonArray toolCalls = messageObj.getAsJsonArray("tool_calls");
+                                for (JsonElement callElement : toolCalls) {
+                                    JsonObject functionCall = callElement.getAsJsonObject().getAsJsonObject("function");
+                                    if ("select_tools".equals(functionCall.get("name").getAsString())) {
+                                        String argumentsStr = functionCall.get("arguments").getAsString();
+                                        JsonObject argsObj = JsonParser.parseString(argumentsStr).getAsJsonObject();
+                                        if (argsObj.has("tools") && argsObj.get("tools").isJsonArray()) {
+                                            for (JsonElement toolElem : argsObj.getAsJsonArray("tools")) {
+                                                selectedTools.add(toolElem.getAsString());
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    return new MCAgentsProvider.AIWorkflowResult<>(selectedTools, usage[0], usage[1], usage[2]);
+                });
+            } catch (RuntimeException e) {
+                throw e;
+            } catch (Exception e) {
+                throw new RuntimeException("Failed to call AI to select tools: " + e.getMessage(), e);
+            }
+        });
+    }
+
+    @Override
     public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<MCAgentsProvider.ToolCall>>> decideTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools) {
         return CompletableFuture.supplyAsync(() -> {
             try {
@@ -275,11 +414,8 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
                 requestBody.addProperty("model", modelId);
 
                 JsonArray messages = new JsonArray();
-                
-                JsonObject systemMsg = new JsonObject();
-                systemMsg.addProperty("role", "system");
-                systemMsg.addProperty("content", "You are a Minecraft AI assistant. CRITICAL INSTRUCTION: If the user asks for multiple distinct pieces of information (e.g., name AND UUID, or date AND time), you MUST invoke ALL necessary tools simultaneously in parallel. Do not wait for one tool's response to call another.");
-                messages.add(systemMsg);
+
+                addSystemMessage(messages, "You are a Minecraft AI assistant. CRITICAL INSTRUCTION: If the user asks for multiple distinct pieces of information (e.g., name AND UUID, or date AND time), you MUST invoke ALL necessary tools simultaneously in parallel. Do not wait for one tool's response to call another.", modelId);
 
                 JsonObject userMsg = new JsonObject();
                 userMsg.addProperty("role", "user");
@@ -367,11 +503,8 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
                 requestBody.addProperty("model", modelId);
 
                 JsonArray messages = new JsonArray();
-                
-                JsonObject systemMsg = new JsonObject();
-                systemMsg.addProperty("role", "system");
-                systemMsg.addProperty("content", "You are a helpful Minecraft AI assistant. Answer the user based on the tool results provided. Keep it concise and natural.\n\n[System Tool Results]:\n" + toolResults);
-                messages.add(systemMsg);
+
+                addSystemMessage(messages, "You are a helpful Minecraft AI assistant. Answer the user based on the tool results provided. Keep it concise and natural.\n\n[System Tool Results]:\n" + toolResults, modelId);
 
                 JsonObject userMsg = new JsonObject();
                 userMsg.addProperty("role", "user");
