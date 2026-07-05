@@ -10,6 +10,7 @@ import io.github.mcpaimon.api.model.AIPlatform;
 import io.github.mcpaimon.bukkit.MCAgentsCore;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import io.github.mcpaimon.common.database.api.MCAgentsAPI;
+import io.github.mcpaimon.common.database.mongodb.MCAgentsMongoDB;
 import io.github.mcpaimon.common.database.postgresql.MCAgentsPostgreSQL;
 import io.github.mcpaimon.common.database.sqlite.MCAgentsSQLite;
 import org.bukkit.Bukkit;
@@ -71,6 +72,12 @@ public class MCAgentsPlugin extends JavaPlugin {
                 getConfig().getString("database.postgresql.database"),
                 getConfig().getString("database.postgresql.username"),
                 getConfig().getString("database.postgresql.password")
+            );
+        } else if (dbType.equalsIgnoreCase("mongodb")) {
+            logger.info("Using MongoDB Database...");
+            database = new MCAgentsMongoDB(
+                getConfig().getString("database.mongodb.uri"),
+                getConfig().getString("database.mongodb.database")
             );
         } else if (dbType.equalsIgnoreCase("api")) {
             logger.info("Using Remote API Database...");
