@@ -58,7 +58,7 @@ public final class MCAgentsCore {
 
         // 1. Wire the /ai command declared in plugin.yml
         MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, aiClient, promptManager);
-        MCAgentsTabCompleter aiTabCompleter = new MCAgentsTabCompleter(aiCommandExecutor, promptManager);
+        MCAgentsTabCompleter aiTabCompleter = new MCAgentsTabCompleter(aiCommandExecutor);
 
         PluginCommand aiCommand = plugin.getCommand("ai");
         if (aiCommand != null) {

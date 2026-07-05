@@ -2,7 +2,6 @@ package io.github.mcpaimon.bukkit.tabcompleter;
 
 import io.github.mcpaimon.api.model.AIModel;
 import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
-import io.github.mcpaimon.bukkit.manager.PromptTestManager;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabCompleter;
@@ -19,11 +18,9 @@ import java.util.List;
 public class MCAgentsTabCompleter implements TabCompleter {
 
     private final MCAgentsCommand command;
-    private final PromptTestManager promptManager;
 
-    public MCAgentsTabCompleter(MCAgentsCommand command, PromptTestManager promptManager) {
+    public MCAgentsTabCompleter(MCAgentsCommand command) {
         this.command = command;
-        this.promptManager = promptManager;
     }
 
     @Override
@@ -34,12 +31,10 @@ public class MCAgentsTabCompleter implements TabCompleter {
             rawCompletions.addAll(List.of("ask", "active", "token", "help"));
             if (sender instanceof Player) rawCompletions.add("chat");
             // OP-only sub-commands, resolved with a single permission lookup
-            if (sender.isOp()) rawCompletions.addAll(List.of("prompt", "test", "reload"));
+            if (sender.isOp()) rawCompletions.addAll(List.of("prompt", "reload"));
         } else if (args.length == 2) {
             if (args[0].equalsIgnoreCase("active") || args[0].equalsIgnoreCase("token")) {
                 rawCompletions.add("set");
-            } else if (args[0].equalsIgnoreCase("test") && sender.isOp()) {
-                rawCompletions.addAll(promptManager.getPromptKeys());
             } else if (args[0].equalsIgnoreCase("prompt") && sender.isOp()) {
                 rawCompletions.addAll(command.getProvider().getPromptIds());
             } else if (args[0].equalsIgnoreCase("reload") && sender.isOp()) {

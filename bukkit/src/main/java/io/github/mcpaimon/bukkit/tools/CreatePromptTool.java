@@ -13,8 +13,8 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Tool for creating a new reusable prompt in {@code prompts.json} (Requires OP).
- * The prompt may optionally be limited to a set of tools, which also makes it
- * runnable as a tool-specific test via {@code /ai test <id>}.
+ * The prompt may optionally be limited to a set of tools, which restricts the
+ * AI to exactly those tools when the prompt runs via {@code /ai prompt <id>}.
  */
 public class CreatePromptTool implements AITool {
 

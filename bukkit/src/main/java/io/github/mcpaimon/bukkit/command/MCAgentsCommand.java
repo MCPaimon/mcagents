@@ -115,9 +115,6 @@ public class MCAgentsCommand implements CommandExecutor {
             case "reload":
                 HandleReload.invoke(this, sender, args);
                 break;
-            case "test":
-                HandleTest.invoke(this, sender, type, uuid, args);
-                break;
             case "ask":
                 HandleAsk.invokeCommand(this, sender, type, uuid, args);
                 break;
