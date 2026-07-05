@@ -22,7 +22,7 @@ This file is the entry point for any agent working in this repository. Read it f
 |---|---|---|
 | api/ | `api` | Pure Java interfaces and immutable data models. |
 | common/ | `common` | Cross platform data layer (SQLite, MySQL, PostgreSQL, MongoDB) and remote client. |
-| bukkit/ | `bukkit` | Shared Bukkit platform core. |
+| bukkit/ | `bukkit` | Shared Bukkit platform core: the `/ai` command, chat listener, events, prompt test manager, and built-in AI tools. |
 | platforms/spigotmc/ | `spigotmc` | SpigotMC entry point; builds `MCAgentsSpigotMC`. |
 | platforms/papermc/ | `papermc` | PaperMC entry point; builds `MCAgentsPaperMC`. |
 | platforms/foliamc/ | `foliamc` | FoliaMC entry point; builds `MCAgentsFoliamc`. |

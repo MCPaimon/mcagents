@@ -12,7 +12,7 @@ references, not published coordinates.
 |---|---|---|---|
 | api | `api/` | `io.github.mcpaimon:api` | Pure Java interfaces and immutable data models (`IAIDatabase`, `AITool`, the `AI*` models). Async contracts via `CompletableFuture`. |
 | common | `common/` | `io.github.mcpaimon:common` | Pure Java cross platform data layer: SQLite, MySQL, PostgreSQL and MongoDB backends, the remote API client, and `MCAgentsProvider`. Depends on `api`. |
-| bukkit | `bukkit/` | `io.github.mcpaimon:bukkit` | Shared Bukkit platform core: event structures and API interactions reused by every platform. Depends on `api` and `common`; never on a platform module. |
+| bukkit | `bukkit/` | `io.github.mcpaimon:bukkit` | Shared Bukkit platform core: the `/ai` command and handlers, chat listener, events, prompt test manager, tab completer, and built-in AI tools reused by every platform. Compiles against the Spigot API. Depends on `api` and `common`; never on a platform module. |
 | spigotmc | `platforms/spigotmc/` | `io.github.mcpaimon:spigotmc` | SpigotMC entry point. Shaded into the runnable `MCAgentsSpigotMC` jar. |
 | papermc | `platforms/papermc/` | `io.github.mcpaimon:papermc` | PaperMC entry point. Shaded into the runnable `MCAgentsPaperMC` jar. |
 | foliamc | `platforms/foliamc/` | `io.github.mcpaimon:foliamc` | FoliaMC entry point, respecting regionised threading. Shaded into the runnable `MCAgentsFoliamc` jar. |
@@ -25,7 +25,7 @@ references, not published coordinates.
 - `common` MUST stay pure Java and is strictly responsible for getting and
   setting data from the database and the remote API client. No platform code.
 - `bukkit` holds shared platform logic on the pure Bukkit API. Push shared
-  bootstrap up here and keep the platform modules thin.
+  bootstrap up here (see `MCAgentsCore`) and keep the platform modules thin.
 - Platform modules (`spigotmc`, `papermc`, `foliamc`) are thin entry points plus
   resources. They depend on `api` and `common` and the relevant
   `io.github.mcengine` artifacts, and shade their runtime classpath into the
