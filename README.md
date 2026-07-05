@@ -89,7 +89,8 @@ Core extension are built into the plugin:
 - `delete_token`: Removes a token from an account.
 - `create_platform`: Registers a new AI platform (Requires OP).
 - `create_model`: Registers a new model for a platform (Requires OP).
-- `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The console saves server prompts into `prompts.json`; players save personal prompts into the database.
+- `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The console saves server prompts into `prompts.json`; players save personal prompts into the database. After saving, fitting tools may be suggested (see below) but are never added automatically.
+- `add_prompt_tools`: Adds owner-confirmed tools to an existing prompt — `prompts.json` for the console, the account's database prompt for players. Tools are only added, never removed.
 
 See [`TOOL_CREATOR.md`](TOOL_CREATOR.md) for the rules and template for
 creating new tools.
@@ -166,6 +167,15 @@ list — but are stored per account in the `ai_prompts` table of the configured
 database backend (SQLite, MySQL, PostgreSQL, or the central API server).
 Players run a saved prompt with `/ai prompt <id>` and list their prompt ids
 with `/ai prompt`.
+
+### Tool Suggestions on Save
+
+Whenever a prompt is saved with `create_prompt`, the plugin looks for
+registered tools that might fit it using a single AI call that sends only the
+candidate tool names and descriptions — one cheap request regardless of how
+many tools match. Every match is returned to the owner in one batched
+suggestion. Nothing is added automatically: the owner is asked first, and only
+the tools they confirm are applied via `add_prompt_tools`.
 
 ## Extensions
 
