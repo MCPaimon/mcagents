@@ -391,6 +391,20 @@ public class MCAgentsAPI implements IAIDatabase {
     }
 
     @Override
+    public CompletableFuture<Optional<AIPrompt>> updatePromptTools(String accountType, String accountUuid, String promptId, String tools) {
+        return CompletableFuture.supplyAsync(() -> {
+            JsonObject body = new JsonObject();
+            body.addProperty("account_type", accountType);
+            body.addProperty("account_uuid", accountUuid);
+            body.addProperty("prompt_id", promptId);
+            body.addProperty("tools", tools == null ? "" : tools);
+            HttpResponse<String> response = send("PUT", endpoint("/prompts/tools"), body);
+            if (response.statusCode() == 404) return Optional.empty();
+            return Optional.of(toPrompt(expectObject(response)));
+        });
+    }
+
+    @Override
     public CompletableFuture<Void> deletePrompt(String accountType, String accountUuid, String promptId) {
         return CompletableFuture.runAsync(() -> {
             HttpResponse<String> response = send("DELETE", endpoint("/prompts?account_type=" + enc(accountType)

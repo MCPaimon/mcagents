@@ -368,6 +368,25 @@ public class MCAgentsMySQL implements IAIDatabase {
     }
 
     @Override
+    public CompletableFuture<Optional<AIPrompt>> updatePromptTools(String accountType, String accountUuid, String promptId, String tools) {
+        return CompletableFuture.supplyAsync(() -> {
+            String sql = "UPDATE ai_prompts SET tools = ?, updated_at = CURRENT_TIMESTAMP WHERE account_type = ? AND account_uuid = ? AND prompt_id = ?";
+            try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, tools == null ? "" : tools);
+                ps.setString(2, accountType);
+                ps.setString(3, accountUuid);
+                ps.setString(4, promptId);
+                if (ps.executeUpdate() == 0) {
+                    return Optional.empty();
+                }
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
+            return getPrompt(accountType, accountUuid, promptId).join();
+        });
+    }
+
+    @Override
     public CompletableFuture<Void> deletePrompt(String accountType, String accountUuid, String promptId) {
         return CompletableFuture.runAsync(() -> {
             String sql = "DELETE FROM ai_prompts WHERE account_type = ? AND account_uuid = ? AND prompt_id = ?";

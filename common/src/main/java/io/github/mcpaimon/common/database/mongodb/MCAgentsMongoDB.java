@@ -360,6 +360,24 @@ public class MCAgentsMongoDB implements IAIDatabase {
     }
 
     @Override
+    public CompletableFuture<Optional<AIPrompt>> updatePromptTools(String accountType, String accountUuid, String promptId, String tools) {
+        return CompletableFuture.supplyAsync(() -> {
+            Bson filter = Filters.and(
+                    Filters.eq("account_type", accountType),
+                    Filters.eq("account_uuid", accountUuid),
+                    Filters.eq("prompt_id", promptId));
+            long matched = collection("ai_prompts").updateOne(filter,
+                    Updates.combine(
+                            Updates.set("tools", tools == null ? "" : tools),
+                            Updates.set("updated_at", new Date()))).getMatchedCount();
+            if (matched == 0) {
+                return Optional.empty();
+            }
+            return getPrompt(accountType, accountUuid, promptId).join();
+        });
+    }
+
+    @Override
     public CompletableFuture<Void> deletePrompt(String accountType, String accountUuid, String promptId) {
         return CompletableFuture.runAsync(() -> collection("ai_prompts").deleteOne(Filters.and(
                 Filters.eq("account_type", accountType),
