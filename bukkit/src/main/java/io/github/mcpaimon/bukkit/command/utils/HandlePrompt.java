@@ -1,65 +1,57 @@
 package io.github.mcpaimon.bukkit.command.utils;
 
 import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
+import io.github.mcpaimon.common.MCAgentsProvider.PromptEntry;
+import io.github.mcpaimon.tools.AITool;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 
-import java.io.File;
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.util.Arrays;
+import java.util.List;
 
 /**
- * Utility class to handle generating requests from the PROMPTS.md file.
+ * Utility class to handle running reusable prompts stored in {@code plugins/MCAgents/prompts.yml}.
  */
 public class HandlePrompt {
 
+    /** The prompt id used when none is supplied on the command line. */
+    private static final String DEFAULT_PROMPT_ID = "example";
+
     /**
-     * Invokes the reading of the PROMPTS.md file and sends the content as a prompt.
+     * Runs a reusable prompt from {@code prompts.yml}. When the entry names tools, only those tools
+     * are sent to the AI; otherwise the full category and tool selection workflow is used.
      *
      * @param command The main MCAgentsCommand instance.
      * @param sender  The sender of the command.
      * @param type    The account type.
      * @param uuid    The unique identifier of the account.
-     * @param args    Additional arguments to append to the file content.
+     * @param args    Command arguments; {@code args[1]}, when present, is the prompt id.
      */
     public static void invoke(MCAgentsCommand command, CommandSender sender, String type, String uuid, String[] args) {
         if (!sender.isOp()) {
             sender.sendMessage(ChatColor.RED + "[MCAgents] Error: You do not have permission to use this command.");
             return;
         }
-        
-        File promptsFile = new File(command.getPlugin().getDataFolder().getParentFile(), "MCAgents/PROMPTS.md");
-        
-        if (!promptsFile.exists()) {
-            try {
-                promptsFile.getParentFile().mkdirs();
-                String defaultPrompt = "What is the weather like in Bangkok right now, and also in China? How about France? What time is it on the server right now?";
-                Files.writeString(promptsFile.toPath(), defaultPrompt, StandardCharsets.UTF_8);
-                sender.sendMessage(ChatColor.YELLOW + "[MCAgents] Created default PROMPTS.md file.");
-            } catch (IOException e) {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Error creating PROMPTS.md: " + e.getMessage());
-                return;
-            }
+
+        String id = (args.length > 1) ? args[1] : DEFAULT_PROMPT_ID;
+        PromptEntry entry = command.getProvider().getPrompt(id);
+
+        if (entry == null) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Prompt '" + id + "' not found in prompts.yml. Available: "
+                    + ChatColor.GRAY + String.join(", ", command.getProvider().getPromptIds()));
+            return;
         }
-        
-        try {
-            String promptText = Files.readString(promptsFile.toPath(), StandardCharsets.UTF_8).trim();
-            
-            if (promptText.isEmpty()) {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: plugins/MCAgents/PROMPTS.md is empty.");
-                return;
-            }
-            
-            if (args.length > 1) {
-                String additionalPrompt = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
-                promptText = promptText + "\n" + additionalPrompt;
-            }
-            
-            HandleAsk.invoke(command, sender, type, uuid, promptText);
-        } catch (IOException e) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Error reading PROMPTS.md: " + e.getMessage());
+
+        if (entry.prompt() == null || entry.prompt().isBlank()) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Prompt '" + id + "' has no text in prompts.yml.");
+            return;
+        }
+
+        List<AITool> tools = HandleAsk.resolveTools(command.getProvider(), entry.tools());
+        if (tools.isEmpty()) {
+            // No specific tools requested: run the full category and tool selection workflow.
+            HandleAsk.invoke(command, sender, type, uuid, entry.prompt());
+        } else {
+            HandleAsk.invokeWithTools(command, sender, type, uuid, entry.prompt(), tools);
         }
     }
 }

@@ -40,6 +40,8 @@ public class MCAgentsTabCompleter implements TabCompleter {
                 rawCompletions.add("set");
             } else if (args[0].equalsIgnoreCase("test") && sender.isOp()) {
                 rawCompletions.addAll(promptManager.getPromptKeys());
+            } else if (args[0].equalsIgnoreCase("prompt") && sender.isOp()) {
+                rawCompletions.addAll(command.getProvider().getPromptIds());
             } else if (args[0].equalsIgnoreCase("reload") && sender.isOp()) {
                 rawCompletions.add("test");
             }

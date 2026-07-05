@@ -3,6 +3,7 @@ package io.github.mcpaimon.bukkit;
 import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
 import io.github.mcpaimon.bukkit.listener.MCAgentsListener;
 import io.github.mcpaimon.bukkit.manager.PromptTestManager;
+import io.github.mcpaimon.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.bukkit.tabcompleter.MCAgentsTabCompleter;
 import io.github.mcpaimon.bukkit.tools.ChangeTokenTool;
 import io.github.mcpaimon.bukkit.tools.CreateModel;
@@ -46,8 +47,13 @@ public final class MCAgentsCore {
         // API client used by the command handlers and the chat listener
         MCAgentsAPIClient aiClient = new MCAgentsAPIClient();
 
-        // Manager for JSON based test prompts
-        PromptTestManager promptManager = new PromptTestManager(plugin);
+        // Persist categories, prompts, and test tools under plugins/MCAgents
+        File mcagentsDir = plugin.getDataFolder();
+        FileStorageBackend storageBackend = new FileStorageBackend(mcagentsDir, plugin.getLogger());
+        provider.setStorageBackend(storageBackend);
+
+        // Manager exposing the prompt and test tool registries
+        PromptTestManager promptManager = new PromptTestManager(provider, storageBackend);
 
         // 1. Wire the /ai command declared in plugin.yml
         MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, aiClient, promptManager);
@@ -66,7 +72,6 @@ public final class MCAgentsCore {
                 new MCAgentsListener(plugin, provider, aiChatSessions, aiClient), plugin);
 
         // 3. Load and register categories dynamically from JSON
-        File mcagentsDir = plugin.getDataFolder();
         File categoriesFile = new File(mcagentsDir, "categories.json");
         CustomToolLoader.loadCategories(categoriesFile, provider, plugin.getLogger());
 
@@ -86,6 +91,10 @@ public final class MCAgentsCore {
         File customToolsDir = new File(mcagentsDir, "tools");
         CustomToolLoader.loadCustomTools(customToolsDir, provider, plugin.getLogger());
 
-        plugin.getLogger().info("Core features loaded. Tools, commands, categories, and listeners registered.");
+        // 6. Load reusable prompts and tool-specific test prompts (creating defaults if missing)
+        storageBackend.loadPromptsInto(provider);
+        storageBackend.loadTestToolsInto(provider);
+
+        plugin.getLogger().info("Core features loaded. Tools, commands, categories, prompts, and listeners registered.");
     }
 }

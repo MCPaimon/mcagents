@@ -1,11 +1,16 @@
 package io.github.mcpaimon.bukkit.command.utils;
 
 import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
+import io.github.mcpaimon.common.MCAgentsProvider.PromptEntry;
+import io.github.mcpaimon.tools.AITool;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 
+import java.util.List;
+
 /**
- * Utility class to handle testing pre-defined prompts.
+ * Utility class to handle testing a specific tool through a pre-defined prompt.
+ * Each test only sends the tools it names to the AI, so it exercises exactly one capability.
  */
 public class HandleTest {
 
@@ -30,14 +35,22 @@ public class HandleTest {
         }
 
         String testKey = args[1];
-        String promptData = command.getPromptManager().getPrompt(testKey);
+        PromptEntry entry = command.getPromptManager().getTestTool(testKey);
 
-        if (promptData == null) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Prompt test key '" + testKey + "' not found.");
+        if (entry == null) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Test prompt key '" + testKey + "' not found.");
             return;
         }
 
-        sender.sendMessage(ChatColor.YELLOW + "[MCAgents] Running test prompt: " + ChatColor.GRAY + testKey);
-        HandleAsk.invoke(command, sender, type, uuid, promptData);
+        List<AITool> tools = HandleAsk.resolveTools(command.getProvider(), entry.tools());
+        if (tools.isEmpty()) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Test '" + testKey + "' names no registered tools "
+                    + entry.tools() + "; nothing to test.");
+            return;
+        }
+
+        sender.sendMessage(ChatColor.YELLOW + "[MCAgents] Running test prompt: " + ChatColor.GRAY + testKey
+                + ChatColor.YELLOW + " (tools: " + ChatColor.GRAY + String.join(", ", entry.tools()) + ChatColor.YELLOW + ")");
+        HandleAsk.invokeWithTools(command, sender, type, uuid, entry.prompt(), tools);
     }
 }
