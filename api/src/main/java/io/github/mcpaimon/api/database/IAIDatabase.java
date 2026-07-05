@@ -30,5 +30,6 @@ public interface IAIDatabase {
     CompletableFuture<AIPrompt> createPrompt(String accountType, String accountUuid, String promptId, String prompt, String tools);
     CompletableFuture<Optional<AIPrompt>> getPrompt(String accountType, String accountUuid, String promptId);
     CompletableFuture<List<AIPrompt>> getPromptsByAccount(String accountType, String accountUuid);
+    CompletableFuture<Optional<AIPrompt>> updatePromptTools(String accountType, String accountUuid, String promptId, String tools);
     CompletableFuture<Void> deletePrompt(String accountType, String accountUuid, String promptId);
 }
