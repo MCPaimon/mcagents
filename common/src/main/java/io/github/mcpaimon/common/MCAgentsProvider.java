@@ -388,6 +388,74 @@ public class MCAgentsProvider {
     }
 
     /**
+     * Splits a comma-separated tool list into trimmed, non-empty tool names.
+     *
+     * @param raw The raw comma-separated tool names, possibly {@code null} or blank.
+     * @return The parsed tool names; empty when none are given.
+     */
+    public static List<String> parseToolList(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return List.of();
+        }
+        List<String> tools = new ArrayList<>(Arrays.asList(raw.split(",")));
+        tools.replaceAll(String::trim);
+        tools.removeIf(String::isBlank);
+        return tools;
+    }
+
+    /**
+     * Saves a personal prompt for an account in the database. Unlike the file backed
+     * registry above (which serves the console), account prompts belong to a single
+     * account and are stored in the configured database backend. Existing prompt ids
+     * are never overwritten: the stored entry is returned unchanged when the id exists.
+     *
+     * @param accountType The type of the owning account (e.g. "player").
+     * @param accountUuid The unique identifier of the owning account.
+     * @param promptId    The unique prompt id within the account.
+     * @param prompt      The prompt text.
+     * @param tools       Comma-separated tool names the prompt is limited to; empty for the full workflow.
+     * @return A CompletableFuture containing the stored AIPrompt.
+     */
+    public CompletableFuture<AIPrompt> createAccountPrompt(String accountType, String accountUuid, String promptId, String prompt, String tools) {
+        return this.database.createPrompt(accountType, accountUuid, promptId, prompt, tools);
+    }
+
+    /**
+     * Fetches a single personal prompt owned by an account.
+     *
+     * @param accountType The type of the owning account.
+     * @param accountUuid The unique identifier of the owning account.
+     * @param promptId    The prompt id to fetch.
+     * @return A CompletableFuture containing an Optional AIPrompt.
+     */
+    public CompletableFuture<Optional<AIPrompt>> getAccountPrompt(String accountType, String accountUuid, String promptId) {
+        return this.database.getPrompt(accountType, accountUuid, promptId);
+    }
+
+    /**
+     * Fetches every personal prompt owned by an account.
+     *
+     * @param accountType The type of the owning account.
+     * @param accountUuid The unique identifier of the owning account.
+     * @return A CompletableFuture containing the account's prompts.
+     */
+    public CompletableFuture<List<AIPrompt>> getAccountPrompts(String accountType, String accountUuid) {
+        return this.database.getPromptsByAccount(accountType, accountUuid);
+    }
+
+    /**
+     * Deletes a personal prompt owned by an account.
+     *
+     * @param accountType The type of the owning account.
+     * @param accountUuid The unique identifier of the owning account.
+     * @param promptId    The prompt id to delete.
+     * @return A CompletableFuture representing the completion of the operation.
+     */
+    public CompletableFuture<Void> deleteAccountPrompt(String accountType, String accountUuid, String promptId) {
+        return this.database.deletePrompt(accountType, accountUuid, promptId);
+    }
+
+    /**
      * Registers a new AI tool.
      * Prevents duplicate registration and prints a warning message if the tool name already exists.
      *

@@ -28,14 +28,16 @@ public class MCAgentsTabCompleter implements TabCompleter {
         List<String> rawCompletions = new ArrayList<>();
         
         if (args.length == 1) {
-            rawCompletions.addAll(List.of("ask", "active", "token", "help"));
+            rawCompletions.addAll(List.of("ask", "active", "token", "prompt", "help"));
             if (sender instanceof Player) rawCompletions.add("chat");
             // OP-only sub-commands, resolved with a single permission lookup
-            if (sender.isOp()) rawCompletions.addAll(List.of("prompt", "reload"));
+            if (sender.isOp()) rawCompletions.add("reload");
         } else if (args.length == 2) {
             if (args[0].equalsIgnoreCase("active") || args[0].equalsIgnoreCase("token")) {
                 rawCompletions.add("set");
-            } else if (args[0].equalsIgnoreCase("prompt") && sender.isOp()) {
+            } else if (args[0].equalsIgnoreCase("prompt") && !(sender instanceof Player)) {
+                // The file backed registry serves the console only; player prompts
+                // live in the database and are not cached for tab completion.
                 rawCompletions.addAll(command.getProvider().getPromptIds());
             } else if (args[0].equalsIgnoreCase("reload") && sender.isOp()) {
                 rawCompletions.add("prompts");

@@ -26,4 +26,9 @@ public interface IAIDatabase {
 
     CompletableFuture<AILog> insertLog(String accountType, String accountUuid, int platformId, String modelId, String chatHistory, int tokenTotalUsage);
     CompletableFuture<List<AILog>> getLogsByAccount(String accountType, String accountUuid, int limit);
+
+    CompletableFuture<AIPrompt> createPrompt(String accountType, String accountUuid, String promptId, String prompt, String tools);
+    CompletableFuture<Optional<AIPrompt>> getPrompt(String accountType, String accountUuid, String promptId);
+    CompletableFuture<List<AIPrompt>> getPromptsByAccount(String accountType, String accountUuid);
+    CompletableFuture<Void> deletePrompt(String accountType, String accountUuid, String promptId);
 }

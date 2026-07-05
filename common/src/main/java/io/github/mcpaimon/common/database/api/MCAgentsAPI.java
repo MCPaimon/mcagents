@@ -11,6 +11,7 @@ import io.github.mcpaimon.api.model.AIActiveSession;
 import io.github.mcpaimon.api.model.AILog;
 import io.github.mcpaimon.api.model.AIModel;
 import io.github.mcpaimon.api.model.AIPlatform;
+import io.github.mcpaimon.api.model.AIPrompt;
 
 import java.net.URI;
 import java.net.URLEncoder;
@@ -179,6 +180,13 @@ public class MCAgentsAPI implements IAIDatabase {
                 o.get("token_total_usage").getAsInt(), parseInstant(str(o, "created_at")));
     }
 
+    private AIPrompt toPrompt(JsonObject o) {
+        String tools = str(o, "tools");
+        return new AIPrompt(str(o, "account_type"), str(o, "account_uuid"), str(o, "prompt_id"),
+                str(o, "prompt"), tools == null ? "" : tools,
+                parseInstant(str(o, "created_at")), parseInstant(str(o, "updated_at")));
+    }
+
     @Override
     public CompletableFuture<Void> initialize() {
         // The remote server owns its own schema lifecycle; nothing to do here.
@@ -341,6 +349,55 @@ public class MCAgentsAPI implements IAIDatabase {
             JsonArray array = JsonParser.parseString(response.body()).getAsJsonArray();
             for (JsonElement e : array) logs.add(toLog(e.getAsJsonObject()));
             return logs;
+        });
+    }
+
+    @Override
+    public CompletableFuture<AIPrompt> createPrompt(String accountType, String accountUuid, String promptId, String prompt, String tools) {
+        return CompletableFuture.supplyAsync(() -> {
+            JsonObject body = new JsonObject();
+            body.addProperty("account_type", accountType);
+            body.addProperty("account_uuid", accountUuid);
+            body.addProperty("prompt_id", promptId);
+            body.addProperty("prompt", prompt);
+            body.addProperty("tools", tools == null ? "" : tools);
+            return toPrompt(expectObject(send("POST", endpoint("/prompts"), body)));
+        });
+    }
+
+    @Override
+    public CompletableFuture<Optional<AIPrompt>> getPrompt(String accountType, String accountUuid, String promptId) {
+        return CompletableFuture.supplyAsync(() -> {
+            HttpResponse<String> response = send("GET", endpoint("/prompts/find?account_type=" + enc(accountType)
+                    + "&account_uuid=" + enc(accountUuid) + "&prompt_id=" + enc(promptId)), null);
+            if (response.statusCode() == 404) return Optional.empty();
+            return Optional.of(toPrompt(expectObject(response)));
+        });
+    }
+
+    @Override
+    public CompletableFuture<List<AIPrompt>> getPromptsByAccount(String accountType, String accountUuid) {
+        return CompletableFuture.supplyAsync(() -> {
+            HttpResponse<String> response = send("GET", endpoint("/prompts?account_type=" + enc(accountType)
+                    + "&account_uuid=" + enc(accountUuid)), null);
+            if (response.statusCode() >= 400) {
+                throw new RuntimeException("AI API server returned HTTP " + response.statusCode() + " | Body: " + response.body());
+            }
+            List<AIPrompt> prompts = new ArrayList<>();
+            JsonArray array = JsonParser.parseString(response.body()).getAsJsonArray();
+            for (JsonElement e : array) prompts.add(toPrompt(e.getAsJsonObject()));
+            return prompts;
+        });
+    }
+
+    @Override
+    public CompletableFuture<Void> deletePrompt(String accountType, String accountUuid, String promptId) {
+        return CompletableFuture.runAsync(() -> {
+            HttpResponse<String> response = send("DELETE", endpoint("/prompts?account_type=" + enc(accountType)
+                    + "&account_uuid=" + enc(accountUuid) + "&prompt_id=" + enc(promptId)), null);
+            if (response.statusCode() >= 400) {
+                throw new RuntimeException("AI API server returned HTTP " + response.statusCode() + " | Body: " + response.body());
+            }
         });
     }
 }

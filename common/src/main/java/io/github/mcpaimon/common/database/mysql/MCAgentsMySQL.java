@@ -8,6 +8,7 @@ import io.github.mcpaimon.api.model.AIActiveSession;
 import io.github.mcpaimon.api.model.AILog;
 import io.github.mcpaimon.api.model.AIModel;
 import io.github.mcpaimon.api.model.AIPlatform;
+import io.github.mcpaimon.api.model.AIPrompt;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -55,6 +56,7 @@ public class MCAgentsMySQL implements IAIDatabase {
                 stmt.execute("CREATE TABLE IF NOT EXISTS ai_accounts (account_type VARCHAR(100) NOT NULL, account_uuid VARCHAR(36) NOT NULL, platform_id INT NOT NULL, token TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (account_type, account_uuid, platform_id), FOREIGN KEY (platform_id) REFERENCES ai_platforms(id) ON DELETE CASCADE)");
                 stmt.execute("CREATE TABLE IF NOT EXISTS ai_log (id BIGINT AUTO_INCREMENT PRIMARY KEY, account_type VARCHAR(100) NOT NULL, account_uuid VARCHAR(36) NOT NULL, platform_id INT NOT NULL, model_id VARCHAR(255) NOT NULL, chat_history TEXT NOT NULL, token_total_usage INT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (account_type, account_uuid, platform_id) REFERENCES ai_accounts(account_type, account_uuid, platform_id) ON DELETE RESTRICT, FOREIGN KEY (platform_id, model_id) REFERENCES ai_models(platform_id, model_id) ON DELETE RESTRICT)");
                 stmt.execute("CREATE TABLE IF NOT EXISTS ai_account_active_session (account_type VARCHAR(100) NOT NULL, account_uuid VARCHAR(36) NOT NULL, platform_id INT NOT NULL, model_id VARCHAR(255) NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (account_type, account_uuid), FOREIGN KEY (platform_id, model_id) REFERENCES ai_models(platform_id, model_id) ON DELETE CASCADE)");
+                stmt.execute("CREATE TABLE IF NOT EXISTS ai_prompts (account_type VARCHAR(100) NOT NULL, account_uuid VARCHAR(36) NOT NULL, prompt_id VARCHAR(255) NOT NULL, prompt TEXT NOT NULL, tools TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, PRIMARY KEY (account_type, account_uuid, prompt_id))");
             } catch (SQLException e) { 
                 throw new RuntimeException("Failed to initialize MySQL schema", e); 
             }
@@ -303,6 +305,79 @@ public class MCAgentsMySQL implements IAIDatabase {
                 return logs;
             } catch (SQLException e) { 
                 throw new RuntimeException(e); 
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<AIPrompt> createPrompt(String accountType, String accountUuid, String promptId, String prompt, String tools) {
+        return CompletableFuture.supplyAsync(() -> {
+            String sql = "INSERT IGNORE INTO ai_prompts (account_type, account_uuid, prompt_id, prompt, tools) VALUES (?, ?, ?, ?, ?)";
+            try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, accountType);
+                ps.setString(2, accountUuid);
+                ps.setString(3, promptId);
+                ps.setString(4, prompt);
+                ps.setString(5, tools == null ? "" : tools);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
+            return getPrompt(accountType, accountUuid, promptId).join().orElseThrow();
+        });
+    }
+
+    @Override
+    public CompletableFuture<Optional<AIPrompt>> getPrompt(String accountType, String accountUuid, String promptId) {
+        return CompletableFuture.supplyAsync(() -> {
+            String sql = "SELECT * FROM ai_prompts WHERE account_type = ? AND account_uuid = ? AND prompt_id = ?";
+            try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, accountType);
+                ps.setString(2, accountUuid);
+                ps.setString(3, promptId);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        return Optional.of(new AIPrompt(rs.getString("account_type"), rs.getString("account_uuid"), rs.getString("prompt_id"), rs.getString("prompt"), rs.getString("tools"), rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant()));
+                    }
+                    return Optional.empty();
+                }
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<List<AIPrompt>> getPromptsByAccount(String accountType, String accountUuid) {
+        return CompletableFuture.supplyAsync(() -> {
+            List<AIPrompt> prompts = new ArrayList<>();
+            String sql = "SELECT * FROM ai_prompts WHERE account_type = ? AND account_uuid = ? ORDER BY prompt_id ASC";
+            try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, accountType);
+                ps.setString(2, accountUuid);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        prompts.add(new AIPrompt(rs.getString("account_type"), rs.getString("account_uuid"), rs.getString("prompt_id"), rs.getString("prompt"), rs.getString("tools"), rs.getTimestamp("created_at").toInstant(), rs.getTimestamp("updated_at").toInstant()));
+                    }
+                }
+                return prompts;
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
+            }
+        });
+    }
+
+    @Override
+    public CompletableFuture<Void> deletePrompt(String accountType, String accountUuid, String promptId) {
+        return CompletableFuture.runAsync(() -> {
+            String sql = "DELETE FROM ai_prompts WHERE account_type = ? AND account_uuid = ? AND prompt_id = ?";
+            try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                ps.setString(1, accountType);
+                ps.setString(2, accountUuid);
+                ps.setString(3, promptId);
+                ps.executeUpdate();
+            } catch (SQLException e) {
+                throw new RuntimeException(e);
             }
         });
     }
