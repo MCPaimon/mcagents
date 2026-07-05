@@ -91,9 +91,8 @@ public final class MCAgentsCore {
         File customToolsDir = new File(mcagentsDir, "tools");
         CustomToolLoader.loadCustomTools(customToolsDir, provider, plugin.getLogger());
 
-        // 6. Load reusable prompts and tool-specific test prompts (creating defaults if missing)
+        // 6. Load the prompt registry from prompts.json (creating defaults if missing)
         storageBackend.loadPromptsInto(provider);
-        storageBackend.loadTestToolsInto(provider);
 
         plugin.getLogger().info("Core features loaded. Tools, commands, categories, prompts, and listeners registered.");
     }
