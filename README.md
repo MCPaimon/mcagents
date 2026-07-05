@@ -57,7 +57,7 @@ Core extension are built into the plugin:
 - **Interactive AI Chat Mode**: A high-priority chat listener that enables a dedicated chat mode for players.
 - **Dynamic Categories**: Automatically creates management categories for tools from `categories.json`.
 - **Custom External Tools**: Dynamically loads and executes external scripts (`.py`, `.sh`, `.bat`) mapped via Markdown definitions.
-- **Prompt Testing System**: Load, run, and reload JSON-based test prompts for rapid debugging.
+- **Reusable Prompt System**: Load, run, and reload JSON-based prompts, optionally limited to specific tools.
 
 ### Commands
 
@@ -65,9 +65,8 @@ Core extension are built into the plugin:
 - `/ai chat`: Toggle AI Chat Mode (Players only). Type `quit` or `exit` to end the session.
 - `/ai active set <platform> <model>`: Set the active AI platform and model for your session.
 - `/ai token set <platform> <token>`: Set your API token for a specific platform.
-- `/ai prompt [id]`: Run a reusable prompt from `prompts.json` (OP/Console only). Defaults to the `example` id.
-- `/ai test <prompt_key>`: Run a tool-restricted prompt from `prompts.json` as a test, sending only that entry's tools to the AI (OP/Console only).
-- `/ai reload test prompts`: Reload the prompt and test registries from disk (OP/Console only).
+- `/ai prompt [id]`: Run a reusable prompt from `prompts.json` (OP/Console only). Defaults to the `example` id. When the entry names tools, only those tools are sent to the AI.
+- `/ai reload prompts`: Reload the prompt registry from disk (OP/Console only).
 - `/ai help`: Display the help menu.
 
 ### Built-in AI Tools
@@ -110,11 +109,12 @@ sensible defaults on first run:
 | File | Contents |
 |---|---|
 | `categories.json` | Tool category ids mapped to descriptions. |
-| `prompts.json` | All reusable prompts, including tool-specific tests, as `"id": { "prompt", "tools" }`. |
+| `prompts.json` | All reusable prompts, free-form and tool-limited, as `"id": { "prompt", "tools" }`. |
 
-A comma-separated `tools` string limits the AI to those tools — such entries
-double as tool tests runnable with `/ai test <id>` — while an empty `tools`
-value runs the full workflow:
+A comma-separated `tools` string limits the AI to exactly those tools, while an
+empty `tools` value runs the full workflow. The default file ships examples for
+one, two, and three tools (`mcai_token_get`, `example_two_tools`, and
+`example_three_tools`):
 
 ```json
 {
@@ -125,6 +125,10 @@ value runs the full workflow:
   "mcai_token_get": {
     "prompt": "What is my current AI token status?",
     "tools": "get_token"
+  },
+  "example_two_tools": {
+    "prompt": "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, then register the model gpt-4o under it.",
+    "tools": "create_platform, create_model"
   }
 }
 ```
