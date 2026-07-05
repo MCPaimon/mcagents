@@ -16,7 +16,7 @@ references, not published coordinates.
 | bukkit | `bukkit/` | `io.github.mcpaimon:bukkit` | Shared Bukkit platform core: the `/ai` command and handlers, chat listener, events, prompt test manager, tab completer, and built-in AI tools reused by every platform. Compiles against the Spigot API. Depends on `api` and `common`; never on a platform module. |
 | spigotmc | `platforms/spigotmc/` | `io.github.mcpaimon:spigotmc` | SpigotMC entry point. Shaded into the runnable `MCAgentsSpigotMC` jar. |
 | papermc | `platforms/papermc/` | `io.github.mcpaimon:papermc` | PaperMC entry point. Shaded into the runnable `MCAgentsPaperMC` jar. |
-| foliamc | `platforms/foliamc/` | `io.github.mcpaimon:foliamc` | FoliaMC entry point, respecting regionised threading. Shaded into the runnable `MCAgentsFoliamc` jar. |
+| foliamc | `platforms/foliamc/` | `io.github.mcpaimon:foliamc` | FoliaMC entry point, respecting regionised threading. Shaded into the runnable `MCAgentsFoliaMC` jar. |
 
 ## Boundaries
 

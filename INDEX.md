@@ -27,7 +27,7 @@ This file is the entry point for any agent working in this repository. Read it f
 | bukkit/ | `bukkit` | Shared Bukkit platform core: the `/ai` command, chat listener, events, prompt test manager, and built-in AI tools. |
 | platforms/spigotmc/ | `spigotmc` | SpigotMC entry point; builds `MCAgentsSpigotMC`. |
 | platforms/papermc/ | `papermc` | PaperMC entry point; builds `MCAgentsPaperMC`. |
-| platforms/foliamc/ | `foliamc` | FoliaMC entry point; builds `MCAgentsFoliamc`. |
+| platforms/foliamc/ | `foliamc` | FoliaMC entry point; builds `MCAgentsFoliaMC`. |
 
 ## .agents/
 

@@ -79,7 +79,7 @@ processResources {
 }
 
 base {
-    archivesName = "MCAgentsFoliamc"
+    archivesName = "MCAgentsFoliaMC"
 }
 
 publishing {
