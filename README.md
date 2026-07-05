@@ -65,9 +65,9 @@ Core extension are built into the plugin:
 - `/ai chat`: Toggle AI Chat Mode (Players only). Type `quit` or `exit` to end the session.
 - `/ai active set <platform> <model>`: Set the active AI platform and model for your session.
 - `/ai token set <platform> <token>`: Set your API token for a specific platform.
-- `/ai prompt`: Send a prompt directly from the `PROMPTS.md` file (OP/Console only).
-- `/ai test <prompt_key>`: Run a specific test prompt from the cache (OP/Console only).
-- `/ai reload test prompts`: Reload the test prompts cache (OP/Console only).
+- `/ai prompt [id]`: Run a reusable prompt from `prompts.yml` (OP/Console only). Defaults to the `example` id.
+- `/ai test <prompt_key>`: Run a tool-specific test from `test_tools.yml`, sending only that test's tools to the AI (OP/Console only).
+- `/ai reload test prompts`: Reload the prompt and test registries from disk (OP/Console only).
 - `/ai help`: Display the help menu.
 
 ### Built-in AI Tools
@@ -81,6 +81,33 @@ Core extension are built into the plugin:
 
 See [`TOOL_CREATOR.md`](TOOL_CREATOR.md) for the rules and template for
 creating new tools.
+
+### Data Files (`plugins/MCAgents/`)
+
+The plugin manages three registry files in its data folder, creating each with
+sensible defaults on first run:
+
+| File | Contents |
+|---|---|
+| `categories.json` | Tool category ids mapped to descriptions. |
+| `prompts.yml` | Reusable prompts run by `/ai prompt <id>`, as `id: { prompt, tools }`. |
+| `test_tools.yml` | Tool-specific tests run by `/ai test <id>`; each names the exact tools it exercises. |
+
+Both `.yml` files use the same shape — a comma-separated `tools` string limits
+the AI to those tools, while an empty `tools` value runs the full workflow:
+
+```yaml
+mcai_token_get:
+  prompt: "What is my current AI token status?"
+  tools: "get_token"
+```
+
+Other plugins can extend these registries at runtime through the provider,
+which persists new entries and skips ids that already exist:
+
+- `provider.registerCategory(id, description)`
+- `provider.registerPrompt(id, prompt, tools)`
+- `provider.registerTestTool(id, prompt, tools)`
 
 ## Extensions
 

@@ -4,11 +4,15 @@ import io.github.mcpaimon.api.model.AIActiveSession;
 import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
 import io.github.mcpaimon.bukkit.event.PreGenerateSummaryEvent;
 import io.github.mcpaimon.bukkit.util.AIErrors;
+import io.github.mcpaimon.common.MCAgentsProvider;
+import io.github.mcpaimon.tools.AITool;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -35,7 +39,7 @@ public class HandleAsk {
     }
 
     /**
-     * Handles sending a direct prompt to the AI. Includes user feedback and event calling.
+     * Handles sending a direct prompt to the AI using the full category and tool selection workflow.
      *
      * @param command    The main MCAgentsCommand instance.
      * @param sender     The sender of the prompt.
@@ -44,6 +48,48 @@ public class HandleAsk {
      * @param promptText The text prompt to send.
      */
     public static void invoke(MCAgentsCommand command, CommandSender sender, String type, String uuid, String promptText) {
+        dispatch(command, sender, type, uuid, promptText, null);
+    }
+
+    /**
+     * Handles sending a prompt restricted to an explicit set of tools, bypassing category selection.
+     *
+     * @param command    The main MCAgentsCommand instance.
+     * @param sender     The sender of the prompt.
+     * @param type       The account type.
+     * @param uuid       The account UUID.
+     * @param promptText The text prompt to send.
+     * @param tools      The exact tools the AI is allowed to use.
+     */
+    public static void invokeWithTools(MCAgentsCommand command, CommandSender sender, String type, String uuid, String promptText, List<AITool> tools) {
+        dispatch(command, sender, type, uuid, promptText, tools);
+    }
+
+    /**
+     * Resolves the given tool names into registered {@link AITool} instances, skipping any that
+     * are not registered.
+     *
+     * @param provider The provider holding the registered tools.
+     * @param names    The tool names to resolve.
+     * @return The resolved tools, in the order given.
+     */
+    public static List<AITool> resolveTools(MCAgentsProvider provider, List<String> names) {
+        List<AITool> tools = new ArrayList<>();
+        for (String name : names) {
+            AITool tool = provider.getRegisteredTool(name);
+            if (tool != null) {
+                tools.add(tool);
+            }
+        }
+        return tools;
+    }
+
+    /**
+     * Shared implementation for both the full workflow and the tool-restricted workflow.
+     * When {@code tools} is {@code null} the AI selects categories and tools automatically;
+     * otherwise it may only choose from the supplied tools.
+     */
+    private static void dispatch(MCAgentsCommand command, CommandSender sender, String type, String uuid, String promptText, List<AITool> tools) {
         sender.sendMessage(ChatColor.GRAY + "[MCAgents] Thinking...");
 
         command.getProvider().getActiveSession(type, uuid).thenCompose(sessionOpt -> {
@@ -53,13 +99,19 @@ public class HandleAsk {
             }
 
             AIActiveSession session = sessionOpt.get();
-            return command.getProvider().sendPrompt(type, uuid, session.platformId(), session.modelId(), promptText, command.getAiClient(), (acc, results) -> {
+            java.util.function.BiFunction<io.github.mcpaimon.api.model.AIAccount, String, String> interceptor = (acc, results) -> {
                 PreGenerateSummaryEvent preEvent = new PreGenerateSummaryEvent(acc, promptText, results);
                 Bukkit.getPluginManager().callEvent(preEvent);
                 return preEvent.getToolResults();
-            }).thenAccept(response -> {
+            };
+
+            CompletableFuture<MCAgentsProvider.AIResponse> responseFuture = (tools == null)
+                    ? command.getProvider().sendPrompt(type, uuid, session.platformId(), session.modelId(), promptText, command.getAiClient(), interceptor)
+                    : command.getProvider().sendPromptWithTools(type, uuid, session.platformId(), session.modelId(), promptText, tools, command.getAiClient(), interceptor);
+
+            return responseFuture.thenAccept(response -> {
                 sender.sendMessage(ChatColor.AQUA + "[MCAgents] " + response.content());
-                
+
                 String chatHistory = "User: " + promptText + "\nAI: " + response.content() + "\n\n";
                 command.getProvider().insertLog(
                     type,

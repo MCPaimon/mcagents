@@ -48,6 +48,24 @@ public class MCAgentsProvider {
     private final Map<String, String> registeredCategories = new ConcurrentHashMap<>();
 
     /**
+     * A thread-safe map of reusable prompts (backing {@code prompts.yml}), keyed by id.
+     */
+    private final Map<String, PromptEntry> prompts = new ConcurrentHashMap<>();
+
+    /**
+     * A thread-safe map of tool-specific test prompts (backing {@code test_tools.yml}), keyed by id.
+     * Each entry names the exact tools it exercises so a test only sends those tools to the AI.
+     */
+    private final Map<String, PromptEntry> testTools = new ConcurrentHashMap<>();
+
+    /**
+     * Optional persistence backend. When set, newly registered categories, prompts, and test
+     * tools are written back to disk. Kept as an SPI so the pure Java layer never touches
+     * platform file formats directly.
+     */
+    private volatile StorageBackend storageBackend;
+
+    /**
      * The AES secret key specification used for encrypting and decrypting tokens.
      */
     private final SecretKeySpec secretKey;
@@ -272,6 +290,150 @@ public class MCAgentsProvider {
     }
 
     /**
+     * Sets the persistence backend used to write categories, prompts, and test tools back to disk.
+     * When left unset the provider keeps everything in memory only.
+     *
+     * @param storageBackend The backend implementation, or {@code null} to disable persistence.
+     */
+    public void setStorageBackend(StorageBackend storageBackend) {
+        this.storageBackend = storageBackend;
+    }
+
+    /**
+     * Registers a new tool category and persists it to {@code categories.json}.
+     * If the category id already exists the call is skipped so callers never overwrite an
+     * existing definition. Intended to be called from other plugins that ship their own tools.
+     *
+     * @param categoryId  The unique identifier of the category.
+     * @param description A brief description of the category.
+     * @return {@code true} if the category was newly added, {@code false} if it already existed.
+     */
+    public boolean registerCategory(String categoryId, String description) {
+        if (categoryId == null || categoryId.isBlank()) {
+            return false;
+        }
+        if (this.registeredCategories.putIfAbsent(categoryId, description) != null) {
+            System.out.println("[MCAgents] Category '" + categoryId + "' already exists; registration skipped.");
+            return false;
+        }
+        StorageBackend backend = this.storageBackend;
+        if (backend != null) {
+            backend.persistCategory(categoryId, description);
+        }
+        return true;
+    }
+
+    /**
+     * Registers a reusable prompt in memory only, without persisting it. Used when loading
+     * {@code prompts.yml} from disk so re-reading the file does not rewrite it.
+     *
+     * @param entry The prompt entry to load.
+     * @return {@code true} if the prompt was newly added, {@code false} if the id already existed.
+     */
+    public boolean loadPrompt(PromptEntry entry) {
+        return entry != null && this.prompts.putIfAbsent(entry.id(), entry) == null;
+    }
+
+    /**
+     * Registers a reusable prompt (backing {@code prompts.yml}) and persists it.
+     * Skips registration when the id already exists so callers never clobber an entry.
+     *
+     * @param id     The unique prompt id.
+     * @param prompt The prompt text.
+     * @param tools  The tool names this prompt should be limited to; empty to use the full workflow.
+     * @return {@code true} if newly added, {@code false} if the id already existed.
+     */
+    public boolean registerPrompt(String id, String prompt, List<String> tools) {
+        if (id == null || id.isBlank()) {
+            return false;
+        }
+        PromptEntry entry = new PromptEntry(id, prompt, tools == null ? List.of() : List.copyOf(tools));
+        if (this.prompts.putIfAbsent(id, entry) != null) {
+            System.out.println("[MCAgents] Prompt '" + id + "' already exists; registration skipped.");
+            return false;
+        }
+        StorageBackend backend = this.storageBackend;
+        if (backend != null) {
+            backend.persistPrompt(entry);
+        }
+        return true;
+    }
+
+    /**
+     * Registers a tool-specific test prompt in memory only, without persisting it. Used when
+     * loading {@code test_tools.yml} from disk.
+     *
+     * @param entry The test tool entry to load.
+     * @return {@code true} if the entry was newly added, {@code false} if the id already existed.
+     */
+    public boolean loadTestTool(PromptEntry entry) {
+        return entry != null && this.testTools.putIfAbsent(entry.id(), entry) == null;
+    }
+
+    /**
+     * Registers a tool-specific test prompt (backing {@code test_tools.yml}) and persists it.
+     * Each test names the exact tools it exercises, so running it only exposes those tools to
+     * the AI. Skips registration when the id already exists. Intended for use by other plugins
+     * that want to register tests for their own tools.
+     *
+     * @param id     The unique test id.
+     * @param prompt The prompt text that drives the test.
+     * @param tools  The tool names this test should send to the AI.
+     * @return {@code true} if newly added, {@code false} if the id already existed.
+     */
+    public boolean registerTestTool(String id, String prompt, List<String> tools) {
+        if (id == null || id.isBlank()) {
+            return false;
+        }
+        PromptEntry entry = new PromptEntry(id, prompt, tools == null ? List.of() : List.copyOf(tools));
+        if (this.testTools.putIfAbsent(id, entry) != null) {
+            System.out.println("[MCAgents] Test tool '" + id + "' already exists; registration skipped.");
+            return false;
+        }
+        StorageBackend backend = this.storageBackend;
+        if (backend != null) {
+            backend.persistTestTool(entry);
+        }
+        return true;
+    }
+
+    /**
+     * Clears the in-memory prompt and test tool registries so they can be reloaded from disk.
+     */
+    public void clearPromptRegistries() {
+        this.prompts.clear();
+        this.testTools.clear();
+    }
+
+    /**
+     * @return The reusable prompt registered under the given id, or {@code null} if none.
+     */
+    public PromptEntry getPrompt(String id) {
+        return this.prompts.get(id);
+    }
+
+    /**
+     * @return An unmodifiable snapshot of all registered reusable prompt ids.
+     */
+    public List<String> getPromptIds() {
+        return new ArrayList<>(this.prompts.keySet());
+    }
+
+    /**
+     * @return The test tool entry registered under the given id, or {@code null} if none.
+     */
+    public PromptEntry getTestTool(String id) {
+        return this.testTools.get(id);
+    }
+
+    /**
+     * @return An unmodifiable snapshot of all registered test tool ids.
+     */
+    public List<String> getTestToolIds() {
+        return new ArrayList<>(this.testTools.keySet());
+    }
+
+    /**
      * Registers a new AI tool.
      * Prevents duplicate registration and prints a warning message if the tool name already exists.
      *
@@ -294,6 +456,14 @@ public class MCAgentsProvider {
      * @return A list of all registered AITool instances.
      */
     public List<AITool> getAllRegisteredTools() { return new ArrayList<>(this.registeredTools.values()); }
+
+    /**
+     * Retrieves a registered AI tool by its name.
+     *
+     * @param toolName The name of the tool.
+     * @return The registered tool, or {@code null} if no tool with that name is registered.
+     */
+    public AITool getRegisteredTool(String toolName) { return this.registeredTools.get(toolName); }
     
     /**
      * Executes a specific AI tool by its name with the provided arguments.
@@ -681,6 +851,31 @@ public class MCAgentsProvider {
      * Record representing the result of an AI workflow step, generic over its data type.
      */
     public record AIWorkflowResult<T>(T data, int promptTokens, int completionTokens, int totalTokens) {}
+
+    /**
+     * Record representing a reusable or test prompt: an id, the prompt text, and the tool names
+     * it should be limited to. An empty tool list means the full auto-selection workflow is used.
+     */
+    public record PromptEntry(String id, String prompt, List<String> tools) {
+        public PromptEntry {
+            tools = (tools == null) ? List.of() : List.copyOf(tools);
+        }
+    }
+
+    /**
+     * Persistence backend for categories, prompts, and test tools. Implemented by the platform
+     * layer (which owns the concrete file formats), keeping this pure Java module format agnostic.
+     */
+    public interface StorageBackend {
+        /** Persists a category to {@code categories.json}. */
+        void persistCategory(String categoryId, String description);
+
+        /** Persists a reusable prompt to {@code prompts.yml}. */
+        void persistPrompt(PromptEntry entry);
+
+        /** Persists a tool-specific test prompt to {@code test_tools.yml}. */
+        void persistTestTool(PromptEntry entry);
+    }
 
     /**
      * Client interface for managing the AI workflow calls and generating summaries.
