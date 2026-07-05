@@ -30,8 +30,8 @@ repository and requires `GITHUB_ACTOR` and `GITHUB_TOKEN`.
 
 MCAgents is the main plugin of the MCPaimon ecosystem and can store its data on
 the central API server ([`MCEngine/server-expressjs`](https://github.com/MCEngine/server-expressjs))
-so that multiple Minecraft servers share one platform, account, session, and log
-store. Set the database type to `api` in the plugin's `config.yml`:
+so that multiple Minecraft servers share one platform, account, session, prompt,
+and log store. Set the database type to `api` in the plugin's `config.yml`:
 
 ```yaml
 database:
@@ -65,7 +65,7 @@ Core extension are built into the plugin:
 - `/ai chat`: Toggle AI Chat Mode (Players only). Type `quit` or `exit` to end the session.
 - `/ai active set <platform> <model>`: Set the active AI platform and model for your session.
 - `/ai token set <platform> <token>`: Set your API token for a specific platform.
-- `/ai prompt [id]`: Run a reusable prompt from `prompts.json` (OP/Console only). Defaults to the `example` id. When the entry names tools, only those tools are sent to the AI.
+- `/ai prompt [id]`: Console: run a server prompt from `prompts.json` (console only; defaults to the `example` id). Players: run one of your personal prompts saved in the database, or list them when no id is given. When the entry names tools, only those tools are sent to the AI.
 - `/ai reload prompts`: Reload the prompt registry from disk (OP/Console only).
 - `/ai help`: Display the help menu.
 
@@ -77,7 +77,7 @@ Core extension are built into the plugin:
 - `delete_token`: Removes a token from an account.
 - `create_platform`: Registers a new AI platform (Requires OP).
 - `create_model`: Registers a new model for a platform (Requires OP).
-- `create_prompt`: Saves a new reusable prompt into `prompts.json`, optionally limited to specific tools (Requires OP).
+- `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The console saves server prompts into `prompts.json`; players save personal prompts into the database.
 
 See [`TOOL_CREATOR.md`](TOOL_CREATOR.md) for the rules and template for
 creating new tools.
@@ -109,7 +109,7 @@ sensible defaults on first run:
 | File | Contents |
 |---|---|
 | `categories.json` | Tool category ids mapped to descriptions. |
-| `prompts.json` | All reusable prompts, free-form and tool-limited, as `"id": { "prompt", "tools" }`. |
+| `prompts.json` | The server prompts (console only), free-form and tool-limited, as `"id": { "prompt", "tools" }`. |
 
 A comma-separated `tools` string limits the AI to exactly those tools, while an
 empty `tools` value runs the full workflow. The default file ships examples for
@@ -142,8 +142,18 @@ which persists new entries and skips ids that already exist:
 - `provider.registerCategory(id, description)`
 - `provider.registerPrompt(id, prompt, tools)`
 
-Operators can also ask the AI to save a prompt via the built-in
+The console can also ask the AI to save a server prompt via the built-in
 `create_prompt` tool.
+
+### Player Prompts (Database)
+
+`prompts.json` serves the console only. Players create their own prompts by
+asking the AI to save one with the `create_prompt` tool. Player prompts use
+the same structure — a prompt text plus an optional comma-separated `tools`
+list — but are stored per account in the `ai_prompts` table of the configured
+database backend (SQLite, MySQL, PostgreSQL, or the central API server).
+Players run a saved prompt with `/ai prompt <id>` and list their prompt ids
+with `/ai prompt`.
 
 ## Extensions
 
