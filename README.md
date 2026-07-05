@@ -66,7 +66,7 @@ Core extension are built into the plugin:
 - **`/ai` Command**: The main command (alias `/mcagents`) for players and console.
 - **Account Management Tools**: Tools for setting, changing, getting, and deleting AI API tokens for different account types.
 - **System Configuration Tools**: Tools for registering new AI platforms and models dynamically.
-- **Interactive AI Chat Mode**: A high-priority chat listener that enables a dedicated chat mode for players.
+- **Continued AI Chat Mode**: A dedicated chat mode for players and the console where every message continues the same conversation. The session history is resent as a stable message prefix, so OpenRouter's prompt cache reuses it on every turn (with explicit `cache_control` breakpoints for Claude and Gemini models). Player messages are captured by a high-priority chat listener; console lines are captured by a command listener while the console session is active.
 - **Response Countdown**: Normal players have one AI request in flight at a time — until the AI answers they cannot send another prompt or quit chat mode, and a countdown (`ai_response_timeout`, default 60s) unlocks them if the request hangs. Console and OPs are exempt.
 - **Dynamic Categories**: Automatically creates management categories for tools from `categories.json`.
 - **Custom External Tools**: Dynamically loads and executes external scripts (`.py`, `.sh`, `.bat`) mapped via Markdown definitions.
@@ -75,7 +75,7 @@ Core extension are built into the plugin:
 ### Commands
 
 - `/ai ask <prompt>`: Send a direct question to the AI.
-- `/ai chat`: Toggle AI Chat Mode (Players only). Type `quit` or `exit` to end the session.
+- `/ai chat`: Toggle continued AI Chat Mode (players and console). The AI remembers the session's conversation; type `quit` or `exit` to end it. While the console session is active, every console line is sent to the AI, so other console commands are paused until you quit.
 - `/ai active set <platform> <model>`: Set the active AI platform and model for your session.
 - `/ai token set <platform> <token>`: Set your API token for a specific platform.
 - `/ai prompt [id]`: Console: run a server prompt from `prompts.json` (console only; defaults to the `example` id). Players: run one of your personal prompts saved in the database, or list them when no id is given. When the entry names tools, only those tools are sent to the AI.
