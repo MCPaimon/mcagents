@@ -444,6 +444,41 @@ public class MCAgentsProvider {
     }
 
     /**
+     * Replaces the tool list of a file backed prompt (the console registry) and
+     * persists the change to {@code prompts.json}. The prompt text is left untouched.
+     *
+     * @param id    The prompt id in the file registry.
+     * @param tools The new tool list; empty for the full workflow.
+     * @return {@code true} when the prompt existed and was updated.
+     */
+    public boolean updatePromptTools(String id, List<String> tools) {
+        PromptEntry existing = this.prompts.get(id);
+        if (existing == null) {
+            return false;
+        }
+        PromptEntry updated = new PromptEntry(id, existing.prompt(), tools);
+        this.prompts.put(id, updated);
+        StorageBackend backend = this.storageBackend;
+        if (backend != null) {
+            backend.persistPrompt(updated);
+        }
+        return true;
+    }
+
+    /**
+     * Replaces the tool list of a personal prompt owned by an account.
+     *
+     * @param accountType The type of the owning account.
+     * @param accountUuid The unique identifier of the owning account.
+     * @param promptId    The prompt id to update.
+     * @param tools       The new comma-separated tool list; empty for the full workflow.
+     * @return A CompletableFuture containing the updated prompt, or empty when the id does not exist.
+     */
+    public CompletableFuture<Optional<AIPrompt>> updateAccountPromptTools(String accountType, String accountUuid, String promptId, String tools) {
+        return this.database.updatePromptTools(accountType, accountUuid, promptId, tools);
+    }
+
+    /**
      * Deletes a personal prompt owned by an account.
      *
      * @param accountType The type of the owning account.
