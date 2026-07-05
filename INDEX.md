@@ -10,6 +10,7 @@ This file is the entry point for any agent working in this repository. Read it f
 |---|---|
 | AGENTS.md | Primary agent instruction set; routes to `.agents/`. |
 | SKILLS.md | Platform operating skills (bukkit, spigotmc, papermc, foliamc). |
+| TOOL_CREATOR.md | Rules and universal template for creating new AITool classes. |
 | README.md | Project overview. |
 | LICENSE | License. |
 | settings.gradle | Multi project definition and module includes. |
