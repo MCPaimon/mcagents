@@ -2,7 +2,7 @@ package io.github.mcpaimon.bukkit.tools;
 
 import com.google.gson.Gson;
 import io.github.mcpaimon.api.model.AIAccount;
-import io.github.mcpaimon.api.tools.AITool;
+import io.github.mcpaimon.tools.AITool;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;

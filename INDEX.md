@@ -2,7 +2,7 @@
 
 This file is the entry point for any agent working in this repository. Read it first, then AGENTS.md and SKILLS.md.
 
-`mcagents` is a Gradle multi project build that assembles the MCPaimon Minecraft AI framework from six modules. Keep this index accurate whenever files or directories are added, removed, or restructured.
+`mcagents` is a Gradle multi project build that assembles the MCPaimon Minecraft AI framework from seven modules. Keep this index accurate whenever files or directories are added, removed, or restructured.
 
 ## Root Files
 
@@ -22,6 +22,7 @@ This file is the entry point for any agent working in this repository. Read it f
 | Path | Module | Purpose |
 |---|---|---|
 | api/ | `api` | Pure Java interfaces and immutable data models. |
+| tools/ | `tools` | Pure Java tool creation contracts (the `AITool` interface), published as `mcagents-tools`. |
 | common/ | `common` | Cross platform data layer (SQLite, MySQL, PostgreSQL, MongoDB) and remote client. |
 | bukkit/ | `bukkit` | Shared Bukkit platform core: the `/ai` command, chat listener, events, prompt test manager, and built-in AI tools. |
 | platforms/spigotmc/ | `spigotmc` | SpigotMC entry point; builds `MCAgentsSpigotMC`. |

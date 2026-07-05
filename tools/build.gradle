@@ -1,0 +1,61 @@
+plugins {
+    id 'java-library'
+    id 'maven-publish'
+}
+
+group = project.property('project-group')
+version = project.property('project-version')
+
+repositories {
+    mavenCentral()
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(25)
+    }
+}
+
+dependencies {
+    // AIAccount in the AITool execute contract comes from the api module
+    api project(':api')
+}
+
+base {
+    archivesName = "mcagents-tools"
+}
+
+publishing {
+    repositories {
+        maven {
+            name = "GitHubPackages"
+            url = "https://maven.pkg.github.com/MCPaimon/mcagents"
+            credentials {
+                username = System.getenv('GITHUB_ACTOR')
+                password = System.getenv('GITHUB_TOKEN')
+            }
+        }
+    }
+
+    publications {
+        mavenJava(MavenPublication) {
+            from components.java
+
+            // Keep the artifact id stable: io.github.mcpaimon:mcagents-tools
+            artifactId = 'mcagents-tools'
+
+            pom {
+                name = "mcagents-tools"
+                description = "MCPaimon Plugin Tools"
+                url = "https://mcpaimon.github.io/website"
+                developers {
+                    developer {
+                        id = "jetsadawijit"
+                        name = "jetsadawijit"
+                        url = "https://github.com/jetsadawijit"
+                    }
+                }
+            }
+        }
+    }
+}

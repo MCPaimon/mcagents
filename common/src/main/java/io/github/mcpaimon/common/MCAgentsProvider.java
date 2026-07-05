@@ -3,7 +3,7 @@ package io.github.mcpaimon.common;
 import io.github.mcpaimon.api.database.IAIDatabase;
 import io.github.mcpaimon.api.model.*;
 import io.github.mcpaimon.api.provider.IAIAccountProvider;
-import io.github.mcpaimon.api.tools.AITool;
+import io.github.mcpaimon.tools.AITool;
 
 import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;

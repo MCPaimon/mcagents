@@ -1,7 +1,7 @@
 package io.github.mcpaimon.bukkit.tools;
 
 import io.github.mcpaimon.api.model.AIAccount;
-import io.github.mcpaimon.api.tools.AITool;
+import io.github.mcpaimon.tools.AITool;
 import io.github.mcpaimon.bukkit.event.CreatePlatformEvent;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import org.bukkit.Bukkit;
