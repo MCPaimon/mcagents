@@ -4,11 +4,13 @@ import io.github.mcpaimon.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import io.github.mcpaimon.common.MCAgentsProvider.PromptEntry;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Exposes the reusable prompt and tool-specific test prompt registries held by the provider,
- * backed by {@code prompts.yml} and {@code test_tools.yml} under {@code plugins/MCAgents}.
+ * Exposes the prompt registry held by the provider, backed by the single
+ * {@code plugins/MCAgents/prompts.json} file. Entries that name tools double as
+ * tool-specific tests; entries without tools are free-form prompts.
  */
 public class PromptTestManager {
 
@@ -21,26 +23,32 @@ public class PromptTestManager {
     }
 
     /**
-     * @return The ids of every registered tool-specific test prompt, for tab completion.
+     * @return The ids of every prompt that names at least one tool — the entries runnable as
+     *         tool-specific tests — for {@code /ai test} tab completion.
      */
     public List<String> getPromptKeys() {
-        return provider.getTestToolIds();
+        List<String> keys = new ArrayList<>();
+        for (PromptEntry entry : provider.getPromptEntries()) {
+            if (!entry.tools().isEmpty()) {
+                keys.add(entry.id());
+            }
+        }
+        return keys;
     }
 
     /**
-     * @param key The test prompt id.
-     * @return The test prompt entry, or {@code null} if none is registered under the key.
+     * @param key The prompt id.
+     * @return The prompt entry, or {@code null} if none is registered under the key.
      */
-    public PromptEntry getTestTool(String key) {
-        return provider.getTestTool(key);
+    public PromptEntry getPrompt(String key) {
+        return provider.getPrompt(key);
     }
 
     /**
-     * Reloads the reusable prompts and test prompts from disk, replacing the in-memory registries.
+     * Reloads the prompt registry from disk, replacing the in-memory entries.
      */
     public void reloadPrompts() {
-        provider.clearPromptRegistries();
+        provider.clearPrompts();
         storageBackend.loadPromptsInto(provider);
-        storageBackend.loadTestToolsInto(provider);
     }
 }

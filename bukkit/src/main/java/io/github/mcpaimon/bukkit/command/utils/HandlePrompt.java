@@ -9,7 +9,7 @@ import org.bukkit.command.CommandSender;
 import java.util.List;
 
 /**
- * Utility class to handle running reusable prompts stored in {@code plugins/MCAgents/prompts.yml}.
+ * Utility class to handle running reusable prompts stored in {@code plugins/MCAgents/prompts.json}.
  */
 public class HandlePrompt {
 
@@ -17,7 +17,7 @@ public class HandlePrompt {
     private static final String DEFAULT_PROMPT_ID = "example";
 
     /**
-     * Runs a reusable prompt from {@code prompts.yml}. When the entry names tools, only those tools
+     * Runs a reusable prompt from {@code prompts.json}. When the entry names tools, only those tools
      * are sent to the AI; otherwise the full category and tool selection workflow is used.
      *
      * @param command The main MCAgentsCommand instance.
@@ -36,13 +36,13 @@ public class HandlePrompt {
         PromptEntry entry = command.getProvider().getPrompt(id);
 
         if (entry == null) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Prompt '" + id + "' not found in prompts.yml. Available: "
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Prompt '" + id + "' not found in prompts.json. Available: "
                     + ChatColor.GRAY + String.join(", ", command.getProvider().getPromptIds()));
             return;
         }
 
         if (entry.prompt() == null || entry.prompt().isBlank()) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Prompt '" + id + "' has no text in prompts.yml.");
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Prompt '" + id + "' has no text in prompts.json.");
             return;
         }
 

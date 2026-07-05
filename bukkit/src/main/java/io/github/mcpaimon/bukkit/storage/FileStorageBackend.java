@@ -8,7 +8,6 @@ import io.github.mcpaimon.common.MCAgentsProvider.PromptEntry;
 import org.bukkit.configuration.file.YamlConfiguration;
 
 import java.io.File;
-import java.io.IOException;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -22,19 +21,32 @@ import java.util.logging.Logger;
 /**
  * File-backed {@link MCAgentsProvider.StorageBackend} for the {@code plugins/MCAgents} folder.
  *
- * <p>Categories are stored in {@code categories.json}; reusable prompts in {@code prompts.yml};
- * and tool-specific test prompts in {@code test_tools.yml}. Keeping the concrete file formats
+ * <p>Categories are stored in {@code categories.json}. All prompts — free-form ones and
+ * tool-specific tests alike — live in a single {@code prompts.json}, shaped as
+ * {@code {"id": {"prompt": "...", "tools": "tool1, tool2"}}}. Entries whose {@code tools}
+ * value is non-empty are limited to those tools when run. Keeping the concrete file formats
  * here lets the pure Java provider stay format agnostic.</p>
  */
 public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
 
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Type CATEGORY_MAP_TYPE = new TypeToken<LinkedHashMap<String, String>>() {}.getType();
+    private static final Type PROMPT_MAP_TYPE = new TypeToken<LinkedHashMap<String, PromptJson>>() {}.getType();
+
+    /** JSON shape of one prompts.json entry: the prompt text and a comma-separated tool list. */
+    private static final class PromptJson {
+        String prompt;
+        String tools;
+
+        PromptJson(String prompt, String tools) {
+            this.prompt = prompt;
+            this.tools = tools;
+        }
+    }
 
     private final File dataDir;
     private final File categoriesFile;
     private final File promptsFile;
-    private final File testToolsFile;
     private final Logger logger;
 
     /**
@@ -44,8 +56,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
     public FileStorageBackend(File dataDir, Logger logger) {
         this.dataDir = dataDir;
         this.categoriesFile = new File(dataDir, "categories.json");
-        this.promptsFile = new File(dataDir, "prompts.yml");
-        this.testToolsFile = new File(dataDir, "test_tools.yml");
+        this.promptsFile = new File(dataDir, "prompts.json");
         this.logger = logger;
     }
 
@@ -62,70 +73,67 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
     }
 
     @Override
-    public void persistPrompt(PromptEntry entry) {
-        persistEntry(promptsFile, entry);
-    }
-
-    @Override
-    public void persistTestTool(PromptEntry entry) {
-        persistEntry(testToolsFile, entry);
-    }
-
-    private synchronized void persistEntry(File file, PromptEntry entry) {
+    public synchronized void persistPrompt(PromptEntry entry) {
         try {
-            ensureDir();
-            YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
-            yaml.set(entry.id() + ".prompt", entry.prompt());
-            yaml.set(entry.id() + ".tools", String.join(", ", entry.tools()));
-            yaml.save(file);
-        } catch (IOException e) {
-            logger.warning("Failed to persist entry '" + entry.id() + "' to " + file.getName() + ": " + e.getMessage());
+            Map<String, PromptJson> entries = readPromptFile();
+            entries.put(entry.id(), new PromptJson(entry.prompt(), String.join(", ", entry.tools())));
+            writePromptFile(entries);
+        } catch (Exception e) {
+            logger.warning("Failed to persist prompt '" + entry.id() + "' to prompts.json: " + e.getMessage());
         }
     }
 
     /**
-     * Loads reusable prompts from {@code prompts.yml} into the provider, creating a default file
-     * with an example entry if none exists yet.
+     * Loads all prompts from {@code prompts.json} into the provider. On first run the file is
+     * created with default entries (a free-form example plus the built-in tool tests), and any
+     * entries found in the legacy {@code prompts.yml} and {@code test_tools.yml} files are
+     * migrated into it.
      *
      * @param provider The provider to load prompts into.
      */
     public void loadPromptsInto(MCAgentsProvider provider) {
         if (!promptsFile.exists()) {
-            List<PromptEntry> defaults = List.of(
-                    new PromptEntry("example",
-                            "What is the weather like in Bangkok right now, and what time is it on the server?",
-                            List.of()));
-            writeDefaults(promptsFile, defaults);
+            Map<String, PromptJson> entries = new LinkedHashMap<>();
+            entries.put("example", new PromptJson(
+                    "What is the weather like in Bangkok right now, and what time is it on the server?", ""));
+            entries.put("mcai_token_get", new PromptJson(
+                    "What is my current AI token status?", "get_token"));
+            entries.put("mcai_platform_create", new PromptJson(
+                    "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1.", "create_platform"));
+            entries.put("mcai_model_create", new PromptJson(
+                    "Register the model gpt-4o under the OpenAI platform.", "create_model"));
+
+            migrateLegacyYaml(entries, new File(dataDir, "prompts.yml"));
+            migrateLegacyYaml(entries, new File(dataDir, "test_tools.yml"));
+
+            writePromptFile(entries);
+            logger.info("Created default prompts.json in " + dataDir.getName() + ".");
         }
-        for (PromptEntry entry : readEntries(promptsFile)) {
-            provider.loadPrompt(entry);
+
+        for (Map.Entry<String, PromptJson> e : readPromptFile().entrySet()) {
+            PromptJson value = e.getValue();
+            provider.loadPrompt(new PromptEntry(e.getKey(),
+                    value.prompt == null ? "" : value.prompt,
+                    parseTools(value.tools)));
         }
     }
 
     /**
-     * Loads tool-specific test prompts from {@code test_tools.yml} into the provider, creating a
-     * default file with the built-in tool tests if none exists yet. Every test names the single
-     * tool it exercises so running it only sends that tool to the AI.
-     *
-     * @param provider The provider to load test tools into.
+     * Copies every entry of a legacy YAML registry file into the given map (overwriting the
+     * built-in defaults so user edits survive the migration). The legacy file itself is left
+     * in place untouched.
      */
-    public void loadTestToolsInto(MCAgentsProvider provider) {
-        if (!testToolsFile.exists()) {
-            List<PromptEntry> defaults = List.of(
-                    new PromptEntry("mcai_token_get",
-                            "What is my current AI token status?",
-                            List.of("get_token")),
-                    new PromptEntry("mcai_platform_create",
-                            "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1.",
-                            List.of("create_platform")),
-                    new PromptEntry("mcai_model_create",
-                            "Register the model gpt-4o under the OpenAI platform.",
-                            List.of("create_model")));
-            writeDefaults(testToolsFile, defaults);
+    private void migrateLegacyYaml(Map<String, PromptJson> entries, File legacyFile) {
+        if (!legacyFile.exists()) {
+            return;
         }
-        for (PromptEntry entry : readEntries(testToolsFile)) {
-            provider.loadTestTool(entry);
+        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(legacyFile);
+        for (String id : yaml.getKeys(false)) {
+            entries.put(id, new PromptJson(
+                    yaml.getString(id + ".prompt", ""),
+                    yaml.getString(id + ".tools", "")));
         }
+        logger.info("Migrated " + yaml.getKeys(false).size() + " entries from legacy " + legacyFile.getName() + " into prompts.json.");
     }
 
     private Map<String, String> readCategories() {
@@ -142,29 +150,26 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         }
     }
 
-    private List<PromptEntry> readEntries(File file) {
-        List<PromptEntry> entries = new ArrayList<>();
-        YamlConfiguration yaml = YamlConfiguration.loadConfiguration(file);
-        for (String id : yaml.getKeys(false)) {
-            String prompt = yaml.getString(id + ".prompt", "");
-            String toolsRaw = yaml.getString(id + ".tools", "");
-            entries.add(new PromptEntry(id, prompt, parseTools(toolsRaw)));
+    private synchronized Map<String, PromptJson> readPromptFile() {
+        if (!promptsFile.exists()) {
+            return new LinkedHashMap<>();
         }
-        return entries;
+        try {
+            String content = Files.readString(promptsFile.toPath(), StandardCharsets.UTF_8);
+            Map<String, PromptJson> parsed = GSON.fromJson(content, PROMPT_MAP_TYPE);
+            return parsed != null ? parsed : new LinkedHashMap<>();
+        } catch (Exception e) {
+            logger.warning("Failed to read prompts.json: " + e.getMessage());
+            return new LinkedHashMap<>();
+        }
     }
 
-    private void writeDefaults(File file, List<PromptEntry> defaults) {
+    private synchronized void writePromptFile(Map<String, PromptJson> entries) {
         try {
             ensureDir();
-            YamlConfiguration yaml = new YamlConfiguration();
-            for (PromptEntry entry : defaults) {
-                yaml.set(entry.id() + ".prompt", entry.prompt());
-                yaml.set(entry.id() + ".tools", String.join(", ", entry.tools()));
-            }
-            yaml.save(file);
-            logger.info("Created default " + file.getName() + " in " + dataDir.getName() + ".");
-        } catch (IOException e) {
-            logger.warning("Failed to create default " + file.getName() + ": " + e.getMessage());
+            Files.writeString(promptsFile.toPath(), GSON.toJson(entries), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            logger.warning("Failed to write prompts.json: " + e.getMessage());
         }
     }
 

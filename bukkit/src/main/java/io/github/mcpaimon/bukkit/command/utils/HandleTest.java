@@ -35,10 +35,15 @@ public class HandleTest {
         }
 
         String testKey = args[1];
-        PromptEntry entry = command.getPromptManager().getTestTool(testKey);
+        PromptEntry entry = command.getPromptManager().getPrompt(testKey);
 
         if (entry == null) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Test prompt key '" + testKey + "' not found.");
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Test prompt key '" + testKey + "' not found in prompts.json.");
+            return;
+        }
+
+        if (entry.tools().isEmpty()) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Prompt '" + testKey + "' names no tools, so it is not a tool test. Run it with /ai prompt " + testKey + " instead.");
             return;
         }
 
