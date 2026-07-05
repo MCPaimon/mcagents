@@ -10,7 +10,7 @@ build. Every module shares one semantic version (`project-version`, currently
 |---|---|---|---|
 | api | `api/` | `io.github.mcpaimon:api` | Pure Java interfaces and immutable data models. |
 | common | `common/` | `io.github.mcpaimon:common` | Cross platform data layer and remote API client. |
-| bukkit | `bukkit/` | `io.github.mcpaimon:bukkit` | Shared Bukkit platform core. |
+| bukkit | `bukkit/` | `io.github.mcpaimon:bukkit` | Shared Bukkit platform core: the `/ai` command, chat listener, and built-in AI tools. |
 | spigotmc | `platforms/spigotmc/` | `io.github.mcpaimon:spigotmc` | SpigotMC plugin (`MCAgentsSpigotMC`). |
 | papermc | `platforms/papermc/` | `io.github.mcpaimon:papermc` | PaperMC plugin (`MCAgentsPaperMC`). |
 | foliamc | `platforms/foliamc/` | `io.github.mcpaimon:foliamc` | FoliaMC plugin (`MCAgentsFoliamc`). |
@@ -41,15 +41,50 @@ database:
 ```
 
 The client (`io.github.mcpaimon.common.database.api.MCAgentsAPI`) talks to the
-server under the `/api/mcagents` route using a Bearer token. Extensions (Core,
-PlayerTools, ServerTools, and others) only add tools to this plugin — they do
+server under the `/api/mcagents` route using a Bearer token. Extensions
+(PlayerTools, ServerTools, and others) only add tools to this plugin — they do
 not need their own routes on the central server.
+
+## Core Features
+
+The essential commands, listeners, and tools formerly shipped as the separate
+Core extension are built into the plugin:
+
+- **`/ai` Command**: The main command (alias `/mcagents`) for players and console.
+- **Account Management Tools**: Tools for setting, changing, getting, and deleting AI API tokens for different account types.
+- **System Configuration Tools**: Tools for registering new AI platforms and models dynamically.
+- **Interactive AI Chat Mode**: A high-priority chat listener that enables a dedicated chat mode for players.
+- **Dynamic Categories**: Automatically creates management categories for tools from `categories.json`.
+- **Custom External Tools**: Dynamically loads and executes external scripts (`.py`, `.sh`, `.bat`) mapped via Markdown definitions.
+- **Prompt Testing System**: Load, run, and reload JSON-based test prompts for rapid debugging.
+
+### Commands
+
+- `/ai ask <prompt>`: Send a direct question to the AI.
+- `/ai chat`: Toggle AI Chat Mode (Players only). Type `quit` or `exit` to end the session.
+- `/ai active set <platform> <model>`: Set the active AI platform and model for your session.
+- `/ai token set <platform> <token>`: Set your API token for a specific platform.
+- `/ai prompt`: Send a prompt directly from the `PROMPTS.md` file (OP/Console only).
+- `/ai test <prompt_key>`: Run a specific test prompt from the cache (OP/Console only).
+- `/ai reload test prompts`: Reload the test prompts cache (OP/Console only).
+- `/ai help`: Display the help menu.
+
+### Built-in AI Tools
+
+- `set_token`: Sets an AI token for an account.
+- `change_token`: Changes an existing AI token.
+- `get_token`: Retrieves the token status for an account.
+- `delete_token`: Removes a token from an account.
+- `create_platform`: Registers a new AI platform (Requires OP).
+- `create_model`: Registers a new model for a platform (Requires OP).
+
+See [`TOOL_CREATOR.md`](TOOL_CREATOR.md) for the rules and template for
+creating new tools.
 
 ## Extensions
 
 | Repository | Purpose |
 |---|---|
-| [`extension-core`](https://github.com/MCPaimon/extension-core) | Core commands, listeners, and account/token tools. |
 | [`extension-playertools`](https://github.com/MCPaimon/extension-playertools) | Player information and administration tools. |
 | [`extension-servertools`](https://github.com/MCPaimon/extension-servertools) | Server status and performance tools. |
 | [`extension-template`](https://github.com/MCPaimon/extension-template) | Boilerplate for building new extensions. |

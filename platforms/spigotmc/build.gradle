@@ -36,6 +36,7 @@ repositories {
 dependencies {
     // Sibling modules resolved from this build
     implementation project(':api')
+    implementation project(':bukkit')
     implementation project(':common')
     // MCEngine artifacts use static published versions
     implementation 'io.github.mcengine:manager:2026.0.6-5'
