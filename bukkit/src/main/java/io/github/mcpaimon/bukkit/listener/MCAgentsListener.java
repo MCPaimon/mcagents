@@ -2,6 +2,7 @@ package io.github.mcpaimon.bukkit.listener;
 
 import io.github.mcpaimon.api.model.AIActiveSession;
 import io.github.mcpaimon.bukkit.event.PreGenerateSummaryEvent;
+import io.github.mcpaimon.bukkit.util.AIErrors;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
@@ -95,7 +96,7 @@ public class MCAgentsListener implements Listener {
                     logData.addTokens(response.totalTokens());
 
                 }).exceptionally(throwable -> {
-                    player.sendMessage(ChatColor.RED + "[System Error]: Failed to get response from AI. " + throwable.getMessage());
+                    player.sendMessage(ChatColor.RED + "[System Error]: Failed to get response from AI. " + AIErrors.rootMessage(throwable));
                     return null;
                 });
             });

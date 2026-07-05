@@ -3,6 +3,7 @@ package io.github.mcpaimon.bukkit.command.utils;
 import io.github.mcpaimon.api.model.AIActiveSession;
 import io.github.mcpaimon.bukkit.command.MCAgentsCommand;
 import io.github.mcpaimon.bukkit.event.PreGenerateSummaryEvent;
+import io.github.mcpaimon.bukkit.util.AIErrors;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
@@ -73,7 +74,7 @@ public class HandleAsk {
                 });
             });
         }).exceptionally(e -> {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Error: " + e.getMessage());
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Error: " + AIErrors.rootMessage(e));
             return null;
         });
     }
