@@ -675,51 +675,87 @@ public class MCAgentsProvider {
         
         final String finalDecisionPrompt = decisionPrompt;
         
-        // Step 1: AI decides which categories to use based on current context
+        // Step 1: AI selects, in a single call, every category relevant to the prompt.
         return aiClient.decideCategories(platform, modelId, account, finalDecisionPrompt, this.getAllCategories()).thenCompose(categoryResult -> {
-            List<AITool> filteredTools = new ArrayList<>();
+            List<AITool> categoryTools = new ArrayList<>();
             List<String> selectedCategories = categoryResult.data();
-            
+
             if (selectedCategories != null && !selectedCategories.isEmpty()) {
                 for (AITool tool : this.getAllRegisteredTools()) {
                     boolean hasMatchingCategory = tool.getCategories().stream().anyMatch(selectedCategories::contains);
                     if (hasMatchingCategory) {
-                        filteredTools.add(tool);
+                        categoryTools.add(tool);
                     }
                 }
             }
 
-            // Step 2: AI decides which specific tools to call
-            return aiClient.decideTools(platform, modelId, account, finalDecisionPrompt, filteredTools).thenCompose(toolResult -> {
-                List<ToolCall> toolCalls = toolResult.data();
-                
-                int newPromptTokens = accumulatedPromptTokens + categoryResult.promptTokens() + toolResult.promptTokens();
-                int newCompletionTokens = accumulatedCompletionTokens + categoryResult.completionTokens() + toolResult.completionTokens();
-                int newTotalTokens = accumulatedTotalTokens + categoryResult.totalTokens() + toolResult.totalTokens();
-                
-                // Trigger condition: AI decides to stop by not calling any tools
-                if (toolCalls == null || toolCalls.isEmpty()) {
-                    String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
-                    return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, aiClient, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
-                }
+            int afterCategoryPromptTokens = accumulatedPromptTokens + categoryResult.promptTokens();
+            int afterCategoryCompletionTokens = accumulatedCompletionTokens + categoryResult.completionTokens();
+            int afterCategoryTotalTokens = accumulatedTotalTokens + categoryResult.totalTokens();
 
-                // Execute the chosen tools
-                List<CompletableFuture<String>> executionFutures = new ArrayList<>();
-                for (ToolCall call : toolCalls) {
-                    CompletableFuture<String> execution = this.executeToolCall(call.toolName(), call.arguments(), account)
-                            .thenApply(result -> "Step " + (currentIteration + 1) + " - Tool '" + call.toolName() + "' Result:\n" + result + "\n");
-                    executionFutures.add(execution);
-                }
+            // No category matched any tool: nothing to run, so answer directly.
+            if (categoryTools.isEmpty()) {
+                String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
+                return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, aiClient, preSummaryInterceptor, afterCategoryPromptTokens, afterCategoryCompletionTokens, afterCategoryTotalTokens);
+            }
 
-                // Step 3: Wait for all tools to finish, accumulate results, and loop
-                return CompletableFuture.allOf(executionFutures.toArray(new CompletableFuture[0])).thenCompose(v -> {
-                    StringBuilder newResults = new StringBuilder(accumulatedToolResults);
-                    for (CompletableFuture<String> f : executionFutures) {
-                        newResults.append(f.join());
+            // Step 2: Narrow the candidate tools using only their names and descriptions (no JSON
+            // schema), so the expensive full tool bodies are only sent for the finalists.
+            return aiClient.selectTools(platform, modelId, account, finalDecisionPrompt, categoryTools).thenCompose(nameResult -> {
+                List<String> selectedNames = nameResult.data();
+                List<AITool> selectedTools = new ArrayList<>();
+                if (selectedNames != null && !selectedNames.isEmpty()) {
+                    for (AITool tool : categoryTools) {
+                        if (selectedNames.contains(tool.getName())) {
+                            selectedTools.add(tool);
+                        }
                     }
-                    
-                    // Recursive call for the next iteration
-                    return executeWorkflowLoop(platform, modelId, account, originalPrompt, newResults.toString(), currentIteration + 1, aiClient, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
+                }
+
+                int afterSelectPromptTokens = afterCategoryPromptTokens + nameResult.promptTokens();
+                int afterSelectCompletionTokens = afterCategoryCompletionTokens + nameResult.completionTokens();
+                int afterSelectTotalTokens = afterCategoryTotalTokens + nameResult.totalTokens();
+
+                // The narrowing found nothing relevant: answer directly instead of sending full bodies.
+                if (selectedTools.isEmpty()) {
+                    String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
+                    return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, aiClient, preSummaryInterceptor, afterSelectPromptTokens, afterSelectCompletionTokens, afterSelectTotalTokens);
+                }
+
+                // Step 3 (final selection): send the full bodies (name, description, JSON schema) of
+                // only the selected tools so the AI can produce concrete tool calls with arguments.
+                return aiClient.decideTools(platform, modelId, account, finalDecisionPrompt, selectedTools).thenCompose(toolResult -> {
+                    List<ToolCall> toolCalls = toolResult.data();
+
+                    int newPromptTokens = afterSelectPromptTokens + toolResult.promptTokens();
+                    int newCompletionTokens = afterSelectCompletionTokens + toolResult.completionTokens();
+                    int newTotalTokens = afterSelectTotalTokens + toolResult.totalTokens();
+
+                    // Trigger condition: AI decides to stop by not calling any tools
+                    if (toolCalls == null || toolCalls.isEmpty()) {
+                        String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
+                        return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, aiClient, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
+                    }
+
+                    // Execute the chosen tools
+                    List<CompletableFuture<String>> executionFutures = new ArrayList<>();
+                    for (ToolCall call : toolCalls) {
+                        CompletableFuture<String> execution = this.executeToolCall(call.toolName(), call.arguments(), account)
+                                .thenApply(result -> "Step " + (currentIteration + 1) + " - Tool '" + call.toolName() + "' Result:\n" + result + "\n");
+                        executionFutures.add(execution);
+                    }
+
+                    // Step 4: Wait for all tools to finish, accumulate results, and loop so the AI can
+                    // decide whether it still needs more categories or tools.
+                    return CompletableFuture.allOf(executionFutures.toArray(new CompletableFuture[0])).thenCompose(v -> {
+                        StringBuilder newResults = new StringBuilder(accumulatedToolResults);
+                        for (CompletableFuture<String> f : executionFutures) {
+                            newResults.append(f.join());
+                        }
+
+                        // Recursive call for the next iteration
+                        return executeWorkflowLoop(platform, modelId, account, originalPrompt, newResults.toString(), currentIteration + 1, aiClient, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
+                    });
                 });
             });
         });
@@ -884,5 +920,28 @@ public class MCAgentsProvider {
         CompletableFuture<AIWorkflowResult<List<String>>> decideCategories(AIPlatform platform, String modelId, AIAccount account, String prompt, Map<String, String> categories);
         CompletableFuture<AIWorkflowResult<List<ToolCall>>> decideTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools);
         CompletableFuture<AIResponse> generateFinalSummary(AIPlatform platform, String modelId, AIAccount account, String originalPrompt, String toolResults);
+
+        /**
+         * Narrows a candidate tool set down to the ones relevant to the prompt, sending only each
+         * tool's name and description (never its JSON schema). This keeps the expensive full tool
+         * bodies out of the request until the finalists are known, cutting token usage.
+         *
+         * <p>The default implementation performs no narrowing (returns every candidate name), so
+         * existing clients keep working; {@code MCAgentsAPIClient} overrides it with the real call.</p>
+         *
+         * @param platform The AI platform.
+         * @param modelId  The AI model id.
+         * @param account  The account making the request.
+         * @param prompt   The user prompt (with any accumulated tool context).
+         * @param tools    The candidate tools drawn from the selected categories.
+         * @return The names of the tools the AI considers relevant.
+         */
+        default CompletableFuture<AIWorkflowResult<List<String>>> selectTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools) {
+            List<String> names = new ArrayList<>();
+            for (AITool tool : tools) {
+                names.add(tool.getName());
+            }
+            return CompletableFuture.completedFuture(new AIWorkflowResult<>(names, 0, 0, 0));
+        }
     }
 }
