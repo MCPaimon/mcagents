@@ -7,6 +7,10 @@ description: A plugin for FoliaMC
 folia-supported: true
 
 commands:
+  ai:
+    description: Main command for MCAgents
+    usage: /ai <ask|chat|active|token|prompt|test|reload|help>
+    aliases: [mcagents]
   mcaiextension:
     description: Manage MCExtension plugins
     usage: /mcaiextension <load|unload|reload|list>

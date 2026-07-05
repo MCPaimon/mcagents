@@ -7,6 +7,7 @@ import io.github.mcengine.mcextension.foliamc.context.FoliaHostContext;
 import io.github.mcengine.mcextension.foliamc.tabcompleters.MCExtensionTabCompleter;
 import io.github.mcpaimon.api.database.IAIDatabase;
 import io.github.mcpaimon.api.model.AIPlatform;
+import io.github.mcpaimon.bukkit.MCAgentsCore;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import io.github.mcpaimon.common.database.api.MCAgentsAPI;
 import io.github.mcpaimon.common.database.postgresql.MCAgentsPostgreSQL;
@@ -150,6 +151,9 @@ public class MCAgentsPlugin extends JavaPlugin {
                 });
             });
         }
+
+        // Register built-in core features: /ai command, chat listener, categories, and tools
+        MCAgentsCore.register(this, this.provider, this.aiChatSessions);
 
         logger.info("Loading extensions...");
         
