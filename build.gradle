@@ -1,0 +1,71 @@
+/*
+ * Root build for the MCPaimon MCAgents multi project build.
+ *
+ * This file owns the identity and publishing information that is shared by
+ * every module. Each sub module keeps its own publish block and only declares
+ * the parts that are unique to it (artifact id, name and description); the
+ * registry, credentials, coordinates and common POM metadata are inherited
+ * from here.
+ *
+ * https://docs.gradle.org/current/userguide/multi_project_builds.html
+ */
+
+// --- Shared project identity (sourced from gradle.properties) ---
+def gitOrgName = project.property('git-org-name')
+def gitRepository = project.property('git-repository')
+
+// Values exposed to every sub module's publish block.
+ext {
+    // GitHub Packages registry for https://github.com/MCPaimon/mcagents
+    githubPackagesUrl = "https://maven.pkg.github.com/${gitOrgName}/${gitRepository}"
+    // Common POM metadata shared by every published module.
+    pomUrl = "https://mcpaimon.github.io/website"
+    // Prefix applied to every published artifact id, e.g. mcagents-api.
+    artifactPrefix = 'mcagents'
+}
+
+allprojects {
+    group = project.property('project-group')
+    version = project.property('project-version')
+}
+
+subprojects {
+    // Share the Java toolchain with every module that builds Java sources.
+    plugins.withId('java') {
+        java {
+            toolchain {
+                languageVersion = JavaLanguageVersion.of(25)
+            }
+        }
+    }
+
+    // Share the publishing registry and common POM metadata with every module
+    // that publishes. Each module still declares its own publication(s).
+    plugins.withId('maven-publish') {
+        publishing {
+            repositories {
+                maven {
+                    name = 'GitHubPackages'
+                    url = rootProject.ext.githubPackagesUrl
+                    credentials {
+                        username = System.getenv('GITHUB_ACTOR')
+                        password = System.getenv('GITHUB_TOKEN')
+                    }
+                }
+            }
+
+            publications.withType(MavenPublication).configureEach {
+                pom {
+                    url = rootProject.ext.pomUrl
+                    developers {
+                        developer {
+                            id = 'jetsadawijit'
+                            name = 'jetsadawijit'
+                            url = 'https://github.com/jetsadawijit'
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

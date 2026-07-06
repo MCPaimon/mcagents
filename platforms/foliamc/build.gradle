@@ -4,15 +4,6 @@ plugins {
     id 'com.gradleup.shadow' version '9.4.1'
 }
 
-group = project.property('project-group')
-version = project.property('project-version')
-
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
-    }
-}
-
 repositories {
     mavenCentral()
     maven {
@@ -82,36 +73,21 @@ base {
     archivesName = "MCAgentsFoliaMC"
 }
 
-publishing {
-    repositories {
-        maven {
-            name = "GitHubPackages"
-            url = "https://maven.pkg.github.com/MCPaimon/mcagents"
-            credentials {
-                username = System.getenv('GITHUB_ACTOR')
-                password = System.getenv('GITHUB_TOKEN')
-            }
-        }
-    }
+// Shared registry, credentials, coordinates and common POM data come from the
+// root build.gradle; this block only declares what is unique to this module.
+def moduleArtifactId = "${rootProject.ext.artifactPrefix}-foliamc"
 
+publishing {
     publications {
         shadow(MavenPublication) {
             artifact shadowJar
 
-            // Keep the artifact id stable: io.github.mcpaimon:foliamc
-            artifactId = 'foliamc'
+            // Published as io.github.mcpaimon:mcagents-foliamc
+            artifactId = moduleArtifactId
 
             pom {
-                name = "foliamc"
-                description = "MCPaimon Plugin FoliaMC"
-                url = "https://mcpaimon.github.io/website"
-                developers {
-                    developer {
-                        id = "jetsadawijit"
-                        name = "jetsadawijit"
-                        url = "https://github.com/jetsadawijit"
-                    }
-                }
+                name = moduleArtifactId
+                description = 'MCPaimon Plugin FoliaMC'
             }
         }
     }

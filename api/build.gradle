@@ -3,53 +3,29 @@ plugins {
     id 'maven-publish'
 }
 
-group = project.property('project-group')
-version = project.property('project-version')
-
 repositories {
     mavenCentral()
 }
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
-    }
+base {
+    archivesName = 'mcagents-api'
 }
 
-base {
-    archivesName = "mcagents-api"
-}
+// Shared registry, credentials, coordinates and common POM data come from the
+// root build.gradle; this block only declares what is unique to this module.
+def moduleArtifactId = "${rootProject.ext.artifactPrefix}-api"
 
 publishing {
-    repositories {
-        maven {
-            name = "GitHubPackages"
-            url = "https://maven.pkg.github.com/MCPaimon/mcagents"
-            credentials {
-                username = System.getenv('GITHUB_ACTOR')
-                password = System.getenv('GITHUB_TOKEN')
-            }
-        }
-    }
-
     publications {
         mavenJava(MavenPublication) {
             from components.java
 
-            // Keep the artifact id stable: io.github.mcpaimon:api
-            artifactId = 'api'
+            // Published as io.github.mcpaimon:mcagents-api
+            artifactId = moduleArtifactId
 
             pom {
-                name = "api"
-                description = "MCPaimon Plugin API"
-                url = "https://mcpaimon.github.io/website"
-                developers {
-                    developer {
-                        id = "jetsadawijit"
-                        name = "jetsadawijit"
-                        url = "https://github.com/jetsadawijit"
-                    }
-                }
+                name = moduleArtifactId
+                description = 'MCPaimon Plugin API'
             }
         }
     }
