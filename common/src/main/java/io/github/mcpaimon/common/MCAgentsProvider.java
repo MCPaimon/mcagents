@@ -672,6 +672,51 @@ public class MCAgentsProvider {
     }
 
     /**
+     * Continues a multi-turn conversation like {@link #continueChat}, but runs the full tool
+     * workflow so the AI can call tools while answering. The prior turns and the new message are
+     * folded into a single prompt that is sent through {@link #sendPrompt}, so category selection,
+     * tool selection, tool execution and the final summary all see the conversation context. The
+     * caller keeps its own conversation memory (recording the new message and the reply), exactly
+     * as with {@link #continueChat}; the only difference is that tools are now available.
+     *
+     * @param accountType The type of account (for example {@code player} or {@code console}).
+     * @param accountUuid The UUID of the account.
+     * @param platformId  The ID of the AI platform.
+     * @param modelId     The ID of the AI model.
+     * @param history     The prior conversation turns, oldest first; may be empty for a new chat.
+     * @param message     The new user message continuing the conversation.
+     * @param aiClient    The client used to communicate with the AI API.
+     * @return A CompletableFuture containing the AI's reply.
+     */
+    public CompletableFuture<AIResponse> continueChatWithTools(String accountType, String accountUuid, int platformId, String modelId, List<ChatMessage> history, String message, IAIWorkflowClient aiClient) {
+        return sendPrompt(accountType, accountUuid, platformId, modelId, composeConversation(history, message), aiClient);
+    }
+
+    /**
+     * Folds prior conversation turns and the new message into a single prompt for the tool
+     * workflow. Turns are rendered with the same {@code User:} / {@code AI:} convention the chat
+     * log uses. With no history the message is returned unchanged, so a fresh chat behaves like a
+     * plain ask.
+     *
+     * @param history The prior conversation turns, oldest first; may be null or empty.
+     * @param message The new user message.
+     * @return The composed prompt carrying the conversation context.
+     */
+    private static String composeConversation(List<ChatMessage> history, String message) {
+        if (history == null || history.isEmpty()) {
+            return message;
+        }
+        StringBuilder conversation = new StringBuilder(
+                "Continue this conversation. Use tools when they help answer the latest user message.\n\nConversation so far:\n");
+        for (ChatMessage turn : history) {
+            String speaker = "assistant".equals(turn.role()) ? "AI" : "User";
+            conversation.append(speaker).append(": ").append(turn.content()).append('\n');
+        }
+        conversation.append("\nLatest user message:\n").append(message);
+        return conversation.toString();
+    }
+
+    /**
      * Sends a prompt to the AI restricted to a specific set of tools, using a dynamic account provider.
      * This is a convenience overload that delegates to the full implementation without an interceptor.
      *
