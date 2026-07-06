@@ -13,7 +13,6 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -24,21 +23,40 @@ import java.util.concurrent.CompletableFuture;
 public class HandleAsk {
 
     /**
-     * Parses the command arguments and invokes the AI request.
+     * Toggles stateless AI ask mode for the sender. Unlike {@code /ai chat}, ask mode keeps no
+     * conversation memory: while it is active every chat message (or console line) is answered on
+     * its own, with tools but without the prior turns as context, until the sender types quit or
+     * exit. It takes no inline prompt; the messages themselves are the prompts.
      *
      * @param command The main MCAgentsCommand instance.
      * @param sender  The sender executing the command.
      * @param type    The account type.
      * @param uuid    The unique identifier of the account.
-     * @param args    The command arguments.
+     * @param args    The command arguments (unused; ask mode takes no inline prompt).
      */
     public static void invokeCommand(MCAgentsCommand command, CommandSender sender, String type, String uuid, String[] args) {
-        if (args.length < 2) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /ai ask <your prompt>");
+        UUID sessionId = UUID.fromString(uuid);
+
+        if (command.getAiChatSessions().contains(sessionId)) {
+            // Already in a session: normal players cannot leave while the AI is still responding.
+            if (sender instanceof Player player && !player.isOp() && command.getPendingRequests().isPending(sessionId)) {
+                sender.sendMessage(ChatColor.RED + "[MCAgents] You cannot quit while the AI is still responding. Please wait up to "
+                        + command.getPendingRequests().remainingSeconds(sessionId) + "s.");
+                return;
+            }
+            boolean wasStateless = command.getStatelessSessions().remove(sessionId);
+            command.getAiChatSessions().remove(sessionId);
+            sender.sendMessage(ChatColor.RED + "[MCAgents] " + (wasStateless ? "AI Ask Mode" : "AI Chat Mode") + ": OFF. Session ended.");
+            command.getChatMemory().endSession(type, sessionId);
             return;
         }
-        String promptText = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
-        invoke(command, sender, type, uuid, promptText);
+
+        command.getAiChatSessions().add(sessionId);
+        command.getStatelessSessions().add(sessionId);
+        sender.sendMessage(ChatColor.GREEN + "[MCAgents] AI Ask Mode: ON. Each message is answered on its own (tools, but no memory). Type 'quit' or 'exit' to stop.");
+        if (!(sender instanceof Player)) {
+            sender.sendMessage(ChatColor.YELLOW + "[MCAgents] Every console line is now sent to the AI; other console commands are paused until you type 'quit' or 'exit'.");
+        }
     }
 
     /**

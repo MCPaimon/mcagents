@@ -74,8 +74,8 @@ Core extension are built into the plugin:
 
 ### Commands
 
-- `/ai ask <prompt>`: Send a direct question to the AI.
-- `/ai chat`: Toggle continued AI Chat Mode (players and console). The AI remembers the session's conversation and can call tools while it answers, just like `/ai ask`; type `quit` or `exit` to end it. While the console session is active, every console line is sent to the AI, so other console commands are paused until you quit.
+- `/ai ask`: Toggle stateless AI Ask Mode (players and console). Every following message is answered on its own — tools are available, but no conversation memory is kept — until you type `quit` or `exit`. While the console session is active, every console line is sent to the AI, so other console commands are paused until you quit.
+- `/ai chat`: Toggle continued AI Chat Mode (players and console). Like ask mode it can call tools, but it also remembers the session's conversation so each message continues the previous ones; type `quit` or `exit` to end it. While the console session is active, every console line is sent to the AI, so other console commands are paused until you quit.
 - `/ai active set <platform> <model>`: Set the active AI platform and model for your session.
 - `/ai token set <platform> <token>`: Set your API token for a specific platform.
 - `/ai prompt [id]`: Console: run a server prompt from `prompts.json` (console only; defaults to the `example` id). Players: run one of your personal prompts saved in the database, or list them when no id is given. When the entry names tools, only those tools are sent to the AI.

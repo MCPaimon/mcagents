@@ -17,9 +17,9 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 
-import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * Handles Bukkit/Spigot events related to the MCAgents system, feeding player chat messages and
@@ -29,6 +29,8 @@ public class MCAgentsListener implements Listener {
 
     private final MCAgentsProvider provider;
     private final Set<UUID> aiChatSessions;
+    /** Subset of {@link #aiChatSessions} in stateless ask mode: tools, but no conversation memory. */
+    private final Set<UUID> statelessSessions;
     private final MCAgentsProvider.IAIWorkflowClient aiClient;
 
     /**
@@ -42,9 +44,10 @@ public class MCAgentsListener implements Listener {
      */
     private final ChatMemoryManager chatMemory;
 
-    public MCAgentsListener(MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsProvider.IAIWorkflowClient aiClient, PendingRequestManager requestGuard, ChatMemoryManager chatMemory) {
+    public MCAgentsListener(MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, MCAgentsProvider.IAIWorkflowClient aiClient, PendingRequestManager requestGuard, ChatMemoryManager chatMemory) {
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
+        this.statelessSessions = statelessSessions;
         this.aiClient = aiClient;
         this.requestGuard = requestGuard;
         this.chatMemory = chatMemory;
@@ -95,6 +98,7 @@ public class MCAgentsListener implements Listener {
         UUID playerUuid = event.getPlayer().getUniqueId();
         // Clear chat mode and any pending request, and save the conversation log if any exists
         this.aiChatSessions.remove(playerUuid);
+        this.statelessSessions.remove(playerUuid);
         this.requestGuard.finish(playerUuid);
         this.chatMemory.endSession("player", playerUuid);
     }
@@ -117,8 +121,9 @@ public class MCAgentsListener implements Listener {
                         + this.requestGuard.remainingSeconds(sessionId) + "s.");
                 return;
             }
+            boolean wasStateless = this.statelessSessions.remove(sessionId);
             this.aiChatSessions.remove(sessionId);
-            sender.sendMessage(ChatColor.RED + "[MCAgents] AI Chat Mode: OFF. Session ended.");
+            sender.sendMessage(ChatColor.RED + "[MCAgents] " + (wasStateless ? "AI Ask Mode" : "AI Chat Mode") + ": OFF. Session ended.");
             this.chatMemory.endSession(accountType, sessionId);
             return;
         }
@@ -152,9 +157,14 @@ public class MCAgentsListener implements Listener {
             }
 
             AIActiveSession session = sessionOpt.get();
-            List<MCAgentsProvider.ChatMessage> history = this.chatMemory.history(sessionId);
+            boolean stateless = this.statelessSessions.contains(sessionId);
 
-            this.provider.continueChatWithTools(accountType, sessionId.toString(), session.platformId(), session.modelId(), history, message, this.aiClient)
+            // Ask mode answers each message on its own; chat mode carries the prior turns.
+            CompletableFuture<MCAgentsProvider.AIResponse> replyFuture = stateless
+                    ? this.provider.sendPrompt(accountType, sessionId.toString(), session.platformId(), session.modelId(), message, this.aiClient)
+                    : this.provider.continueChatWithTools(accountType, sessionId.toString(), session.platformId(), session.modelId(), this.chatMemory.history(sessionId), message, this.aiClient);
+
+            replyFuture
                     .thenAccept(response -> {
                         sender.sendMessage(ChatColor.LIGHT_PURPLE + "[AI]: " + ChatColor.WHITE + response.content());
 
@@ -164,8 +174,11 @@ public class MCAgentsListener implements Listener {
                             sender.sendMessage(ChatColor.GRAY + usageText);
                         }
 
-                        // Remember the exchange so the next message continues the conversation
-                        this.chatMemory.recordExchange(sessionId, session.platformId(), session.modelId(), message, response.content(), response.totalTokens());
+                        // Chat mode remembers the exchange so the next message continues the
+                        // conversation; stateless ask mode keeps no memory.
+                        if (!stateless) {
+                            this.chatMemory.recordExchange(sessionId, session.platformId(), session.modelId(), message, response.content(), response.totalTokens());
+                        }
                     }).exceptionally(throwable -> {
                         sender.sendMessage(ChatColor.RED + "[System Error]: Failed to get response from AI. " + AIErrors.rootMessage(throwable));
                         return null;
