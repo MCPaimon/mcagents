@@ -154,7 +154,7 @@ public class MCAgentsListener implements Listener {
             AIActiveSession session = sessionOpt.get();
             List<MCAgentsProvider.ChatMessage> history = this.chatMemory.history(sessionId);
 
-            this.provider.continueChat(accountType, sessionId.toString(), session.platformId(), session.modelId(), history, message, this.aiClient)
+            this.provider.continueChatWithTools(accountType, sessionId.toString(), session.platformId(), session.modelId(), history, message, this.aiClient)
                     .thenAccept(response -> {
                         sender.sendMessage(ChatColor.LIGHT_PURPLE + "[AI]: " + ChatColor.WHITE + response.content());
 
