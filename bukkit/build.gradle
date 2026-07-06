@@ -3,9 +3,6 @@ plugins {
     id 'maven-publish'
 }
 
-group = project.property('project-group')
-version = project.property('project-version')
-
 repositories {
     mavenCentral()
     maven {
@@ -18,12 +15,6 @@ repositories {
     }
 }
 
-java {
-    toolchain {
-        languageVersion = JavaLanguageVersion.of(25)
-    }
-}
-
 dependencies {
     compileOnly project(':api')
     compileOnly project(':tools')
@@ -33,39 +24,24 @@ dependencies {
 }
 
 base {
-    archivesName = "mcagents-bukkit"
+    archivesName = 'mcagents-bukkit'
 }
 
-publishing {
-    repositories {
-        maven {
-            name = "GitHubPackages"
-            url = "https://maven.pkg.github.com/MCPaimon/mcagents"
-            credentials {
-                username = System.getenv('GITHUB_ACTOR')
-                password = System.getenv('GITHUB_TOKEN')
-            }
-        }
-    }
+// Shared registry, credentials, coordinates and common POM data come from the
+// root build.gradle; this block only declares what is unique to this module.
+def moduleArtifactId = "${rootProject.ext.artifactPrefix}-bukkit"
 
+publishing {
     publications {
         mavenJava(MavenPublication) {
             from components.java
 
-            // Keep the artifact id stable: io.github.mcpaimon:bukkit
-            artifactId = 'bukkit'
+            // Published as io.github.mcpaimon:mcagents-bukkit
+            artifactId = moduleArtifactId
 
             pom {
-                name = "bukkit"
-                description = "MCPaimon Plugin Bukkit"
-                url = "https://mcpaimon.github.io/website"
-                developers {
-                    developer {
-                        id = "jetsadawijit"
-                        name = "jetsadawijit"
-                        url = "https://github.com/jetsadawijit"
-                    }
-                }
+                name = moduleArtifactId
+                description = 'MCPaimon Plugin Bukkit'
             }
         }
     }
