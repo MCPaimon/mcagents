@@ -42,10 +42,17 @@ public class MCAgentsCommand implements CommandExecutor {
     private final MCAgentsProvider provider;
     
     /**
-     * A memory set containing the UUIDs of players currently in AI chat mode.
+     * A memory set containing the UUIDs of sessions currently in AI mode (chat or ask).
      */
     private final Set<UUID> aiChatSessions;
-    
+
+    /**
+     * The subset of {@link #aiChatSessions} that are in stateless ask mode: each message is
+     * answered on its own with tools but without conversation memory. Sessions in
+     * {@code aiChatSessions} but not here are continued chat sessions that keep memory.
+     */
+    private final Set<UUID> statelessSessions;
+
     /**
      * The HTTP client wrapper used to execute requests to the AI API.
      */
@@ -78,10 +85,11 @@ public class MCAgentsCommand implements CommandExecutor {
      */
     private final ConcurrentHashMap<Integer, List<AIModel>> modelCache = new ConcurrentHashMap<>();
 
-    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, MCAgentsAPIClient aiClient, PromptManager promptManager, PendingRequestManager pendingRequests, ChatMemoryManager chatMemory) {
+    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, MCAgentsAPIClient aiClient, PromptManager promptManager, PendingRequestManager pendingRequests, ChatMemoryManager chatMemory) {
         this.plugin = plugin;
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
+        this.statelessSessions = statelessSessions;
         this.aiClient = aiClient;
         this.promptManager = promptManager;
         this.pendingRequests = pendingRequests;
@@ -106,6 +114,7 @@ public class MCAgentsCommand implements CommandExecutor {
     public Plugin getPlugin() { return plugin; }
     public MCAgentsProvider getProvider() { return provider; }
     public Set<UUID> getAiChatSessions() { return aiChatSessions; }
+    public Set<UUID> getStatelessSessions() { return statelessSessions; }
     public MCAgentsAPIClient getAiClient() { return aiClient; }
     public PromptManager getPromptManager() { return promptManager; }
     public PendingRequestManager getPendingRequests() { return pendingRequests; }

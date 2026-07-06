@@ -24,6 +24,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import java.io.File;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Shared bootstrap for the built-in core features of the MCAgents plugin.
@@ -67,8 +68,12 @@ public final class MCAgentsCore {
         // chat session (player or console) continues across messages
         ChatMemoryManager chatMemory = new ChatMemoryManager(provider, plugin.getLogger());
 
+        // Sessions in stateless ask mode (a subset of aiChatSessions): tools, but no memory.
+        // Shared by the command (which toggles it) and the listener (which reads it).
+        Set<UUID> statelessSessions = ConcurrentHashMap.newKeySet();
+
         // 1. Wire the /ai command declared in plugin.yml
-        MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, aiClient, promptManager, pendingRequests, chatMemory);
+        MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, statelessSessions, aiClient, promptManager, pendingRequests, chatMemory);
         MCAgentsTabCompleter aiTabCompleter = new MCAgentsTabCompleter(aiCommandExecutor);
 
         PluginCommand aiCommand = plugin.getCommand("ai");
@@ -81,7 +86,7 @@ public final class MCAgentsCore {
 
         // 2. Register the chat listener
         plugin.getServer().getPluginManager().registerEvents(
-                new MCAgentsListener(provider, aiChatSessions, aiClient, pendingRequests, chatMemory), plugin);
+                new MCAgentsListener(provider, aiChatSessions, statelessSessions, aiClient, pendingRequests, chatMemory), plugin);
 
         // 3. Load and register categories dynamically from JSON
         File categoriesFile = new File(mcagentsDir, "categories.json");
