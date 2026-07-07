@@ -20,6 +20,7 @@ import org.bukkit.event.server.ServerCommandEvent;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Logger;
 
 /**
  * Handles Bukkit/Spigot events related to the MCAgents system, feeding player chat messages and
@@ -44,13 +45,19 @@ public class MCAgentsListener implements Listener {
      */
     private final ChatMemoryManager chatMemory;
 
-    public MCAgentsListener(MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, MCAgentsProvider.IAIWorkflowClient aiClient, PendingRequestManager requestGuard, ChatMemoryManager chatMemory) {
+    /**
+     * Plugin logger used to report failed chat log saves without suppressing the interaction.
+     */
+    private final Logger logger;
+
+    public MCAgentsListener(MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, MCAgentsProvider.IAIWorkflowClient aiClient, PendingRequestManager requestGuard, ChatMemoryManager chatMemory, Logger logger) {
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
         this.statelessSessions = statelessSessions;
         this.aiClient = aiClient;
         this.requestGuard = requestGuard;
         this.chatMemory = chatMemory;
+        this.logger = logger;
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
@@ -175,9 +182,13 @@ public class MCAgentsListener implements Listener {
                         }
 
                         // Chat mode remembers the exchange so the next message continues the
-                        // conversation; stateless ask mode keeps no memory.
+                        // conversation and the full transcript is flushed when the session ends;
+                        // stateless ask mode keeps no memory, so every completed turn is logged to
+                        // the database immediately as its own chat entry.
                         if (!stateless) {
                             this.chatMemory.recordExchange(sessionId, session.platformId(), session.modelId(), message, response.content(), response.totalTokens());
+                        } else {
+                            logAskTurn(accountType, sessionId, session, message, response);
                         }
                     }).exceptionally(throwable -> {
                         sender.sendMessage(ChatColor.RED + "[System Error]: Failed to get response from AI. " + AIErrors.rootMessage(throwable));
@@ -193,6 +204,33 @@ public class MCAgentsListener implements Listener {
                 this.requestGuard.finish(sessionId);
             }
             sender.sendMessage(ChatColor.RED + "[System Error]: " + AIErrors.rootMessage(e));
+            return null;
+        });
+    }
+
+    /**
+     * Persists a single stateless {@code /ai ask} interaction as its own completed turn in the
+     * {@code ai_log} table. Unlike chat mode, ask mode keeps no conversation memory, so each turn
+     * must be logged immediately rather than flushed on session end. A failed save is reported as
+     * a warning but never suppresses the interaction itself.
+     *
+     * @param accountType The account type owning the session ({@code player} or {@code console}).
+     * @param sessionId   The session UUID (the player's UUID or the console UUID).
+     * @param session     The active session supplying the platform and model for the log entry.
+     * @param message     The message the user asked.
+     * @param response    The AI's reply, carrying the content and token usage to log.
+     */
+    private void logAskTurn(String accountType, UUID sessionId, AIActiveSession session, String message, MCAgentsProvider.AIResponse response) {
+        String chatHistory = "User: " + message + "\nAI: " + response.content() + "\n\n";
+        this.provider.insertLog(
+                accountType,
+                sessionId.toString(),
+                session.platformId(),
+                session.modelId(),
+                chatHistory,
+                response.totalTokens()
+        ).exceptionally(throwable -> {
+            this.logger.warning("Failed to save AI chat log for /ai ask (" + sessionId + "): " + throwable.getMessage());
             return null;
         });
     }
