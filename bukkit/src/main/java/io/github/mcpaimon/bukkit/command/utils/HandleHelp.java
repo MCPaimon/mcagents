@@ -25,6 +25,9 @@ public class HandleHelp {
         }
         sender.sendMessage(ChatColor.WHITE + "/ai active set <platform> <model> - Set active AI model");
         sender.sendMessage(ChatColor.WHITE + "/ai token set <platform> <token> - Set API token for platform");
-        if (sender.isOp()) sender.sendMessage(ChatColor.WHITE + "/ai reload prompts - Reload prompts from prompts.json");
+        if (sender.isOp()) {
+            sender.sendMessage(ChatColor.WHITE + "/ai reload prompts - Reload prompts from prompts.json");
+            sender.sendMessage(ChatColor.WHITE + "/ai tester <plugin> [id] - Run automated tests from tester.json and save Markdown reports");
+        }
     }
 }

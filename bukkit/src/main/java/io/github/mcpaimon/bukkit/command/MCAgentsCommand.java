@@ -6,6 +6,7 @@ import io.github.mcpaimon.bukkit.command.utils.*;
 import io.github.mcpaimon.bukkit.manager.ChatMemoryManager;
 import io.github.mcpaimon.bukkit.manager.PendingRequestManager;
 import io.github.mcpaimon.bukkit.manager.PromptManager;
+import io.github.mcpaimon.bukkit.manager.TesterManager;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import io.github.mcpaimon.common.client.MCAgentsAPIClient;
 import org.bukkit.command.Command;
@@ -30,6 +31,13 @@ public class MCAgentsCommand implements CommandExecutor {
      * The fixed session UUID representing the console account.
      */
     public static final UUID CONSOLE_UUID = UUID.fromString("00000000-0000-0000-0000-000000000000");
+
+    /**
+     * The fixed account UUID used by the automated {@code /ai tester} command. Tests always run on
+     * this dedicated account (configured under the {@code tester} section of {@code config.yml}) so
+     * they never touch a player's or the console's account, token, or active session.
+     */
+    public static final UUID TESTER_UUID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     /**
      * The main plugin instance for accessing server and data folder context.
@@ -75,6 +83,11 @@ public class MCAgentsCommand implements CommandExecutor {
     private final ChatMemoryManager chatMemory;
 
     /**
+     * Registry of automated test prompts (backing {@code tester.json}), grouped by plugin.
+     */
+    private final TesterManager testerManager;
+
+    /**
      * A local memory cache storing the list of available AI platforms.
      * Uses volatile and immutable list for thread safety during async refreshes.
      */
@@ -85,7 +98,7 @@ public class MCAgentsCommand implements CommandExecutor {
      */
     private final ConcurrentHashMap<Integer, List<AIModel>> modelCache = new ConcurrentHashMap<>();
 
-    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, MCAgentsAPIClient aiClient, PromptManager promptManager, PendingRequestManager pendingRequests, ChatMemoryManager chatMemory) {
+    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, MCAgentsAPIClient aiClient, PromptManager promptManager, PendingRequestManager pendingRequests, ChatMemoryManager chatMemory, TesterManager testerManager) {
         this.plugin = plugin;
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
@@ -94,6 +107,7 @@ public class MCAgentsCommand implements CommandExecutor {
         this.promptManager = promptManager;
         this.pendingRequests = pendingRequests;
         this.chatMemory = chatMemory;
+        this.testerManager = testerManager;
         refreshCache();
     }
 
@@ -119,6 +133,7 @@ public class MCAgentsCommand implements CommandExecutor {
     public PromptManager getPromptManager() { return promptManager; }
     public PendingRequestManager getPendingRequests() { return pendingRequests; }
     public ChatMemoryManager getChatMemory() { return chatMemory; }
+    public TesterManager getTesterManager() { return testerManager; }
     public List<AIPlatform> getPlatformCache() { return platformCache; }
     public ConcurrentHashMap<Integer, List<AIModel>> getModelCache() { return modelCache; }
 
@@ -151,6 +166,9 @@ public class MCAgentsCommand implements CommandExecutor {
                 break;
             case "prompt":
                 HandlePrompt.invoke(this, sender, type, uuid, args);
+                break;
+            case "tester":
+                HandleTester.invoke(this, sender, type, uuid, args);
                 break;
             case "chat":
                 HandleChat.invoke(this, sender, type, uuid);
