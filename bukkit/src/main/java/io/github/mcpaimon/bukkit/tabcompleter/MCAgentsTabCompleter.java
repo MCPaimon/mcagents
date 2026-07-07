@@ -30,7 +30,7 @@ public class MCAgentsTabCompleter implements TabCompleter {
         if (args.length == 1) {
             rawCompletions.addAll(List.of("ask", "chat", "active", "token", "prompt", "help"));
             // OP-only sub-commands, resolved with a single permission lookup
-            if (sender.isOp()) rawCompletions.add("reload");
+            if (sender.isOp()) rawCompletions.addAll(List.of("reload", "tester"));
         } else if (args.length == 2) {
             if (args[0].equalsIgnoreCase("active") || args[0].equalsIgnoreCase("token")) {
                 rawCompletions.add("set");
@@ -40,11 +40,17 @@ public class MCAgentsTabCompleter implements TabCompleter {
                 rawCompletions.addAll(command.getProvider().getPromptIds());
             } else if (args[0].equalsIgnoreCase("reload") && sender.isOp()) {
                 rawCompletions.add("prompts");
+            } else if (args[0].equalsIgnoreCase("tester") && sender.isOp()) {
+                // Suggest the plugin names registered in tester.json.
+                rawCompletions.addAll(command.getTesterManager().getPluginNames());
             }
         } else if (args.length == 3) {
             if ((args[0].equalsIgnoreCase("active") || args[0].equalsIgnoreCase("token")) && args[1].equalsIgnoreCase("set")) {
                 // Suggest platform names
                 command.getPlatformCache().forEach(p -> rawCompletions.add(p.displayName()));
+            } else if (args[0].equalsIgnoreCase("tester") && sender.isOp()) {
+                // Suggest the test ids registered for the chosen plugin.
+                rawCompletions.addAll(command.getTesterManager().getTestIds(args[1]));
             }
         } else if (args.length == 4 && args[0].equalsIgnoreCase("active") && args[1].equalsIgnoreCase("set")) {
             // Suggest model names based on the selected platform

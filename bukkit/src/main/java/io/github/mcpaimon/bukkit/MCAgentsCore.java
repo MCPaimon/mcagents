@@ -5,6 +5,7 @@ import io.github.mcpaimon.bukkit.listener.MCAgentsListener;
 import io.github.mcpaimon.bukkit.manager.ChatMemoryManager;
 import io.github.mcpaimon.bukkit.manager.PendingRequestManager;
 import io.github.mcpaimon.bukkit.manager.PromptManager;
+import io.github.mcpaimon.bukkit.manager.TesterManager;
 import io.github.mcpaimon.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.bukkit.tabcompleter.MCAgentsTabCompleter;
 import io.github.mcpaimon.bukkit.tools.AddPromptToolsTool;
@@ -72,8 +73,11 @@ public final class MCAgentsCore {
         // Shared by the command (which toggles it) and the listener (which reads it).
         Set<UUID> statelessSessions = ConcurrentHashMap.newKeySet();
 
+        // Automated test registry backed by tester.json (created with a default example on first run)
+        TesterManager testerManager = new TesterManager(mcagentsDir, plugin.getLogger());
+
         // 1. Wire the /ai command declared in plugin.yml
-        MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, statelessSessions, aiClient, promptManager, pendingRequests, chatMemory);
+        MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, statelessSessions, aiClient, promptManager, pendingRequests, chatMemory, testerManager);
         MCAgentsTabCompleter aiTabCompleter = new MCAgentsTabCompleter(aiCommandExecutor);
 
         PluginCommand aiCommand = plugin.getCommand("ai");

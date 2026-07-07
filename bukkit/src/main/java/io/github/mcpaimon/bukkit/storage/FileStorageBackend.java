@@ -2,6 +2,10 @@ package io.github.mcpaimon.bukkit.storage;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonDeserializationContext;
+import com.google.gson.JsonDeserializer;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import com.google.gson.reflect.TypeToken;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import io.github.mcpaimon.common.MCAgentsProvider.PromptEntry;
@@ -11,7 +15,9 @@ import java.io.File;
 import java.lang.reflect.Type;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.logging.Logger;
 
@@ -20,25 +26,67 @@ import java.util.logging.Logger;
  *
  * <p>Categories are stored in {@code categories.json}. All prompts — free-form and
  * tool-limited alike — live in a single {@code prompts.json}, shaped as
- * {@code {"id": {"prompt": "...", "tools": "tool1, tool2"}}}. Entries whose {@code tools}
- * value is non-empty are limited to those tools when run. Keeping the concrete file formats
- * here lets the pure Java provider stay format agnostic.</p>
+ * {@code {"id": {"prompt": "...", "tools": ["tool1", "tool2"]}}}. Entries whose {@code tools}
+ * array is non-empty are limited to those tools when run. The reader also accepts the legacy
+ * comma-separated string form of {@code tools} so older files keep loading. Keeping the concrete
+ * file formats here lets the pure Java provider stay format agnostic.</p>
  */
 public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
 
-    private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    private static final Gson GSON = new GsonBuilder()
+            .setPrettyPrinting()
+            .registerTypeAdapter(PromptJson.class, new PromptJsonDeserializer())
+            .create();
     private static final Type CATEGORY_MAP_TYPE = new TypeToken<LinkedHashMap<String, String>>() {}.getType();
     private static final Type PROMPT_MAP_TYPE = new TypeToken<LinkedHashMap<String, PromptJson>>() {}.getType();
 
-    /** JSON shape of one prompts.json entry: the prompt text and a comma-separated tool list. */
+    /** JSON shape of one prompts.json entry: the prompt text and a list of tool names. */
     private static final class PromptJson {
         String prompt;
-        String tools;
+        List<String> tools;
 
-        PromptJson(String prompt, String tools) {
+        PromptJson(String prompt, List<String> tools) {
             this.prompt = prompt;
             this.tools = tools;
         }
+    }
+
+    /**
+     * Reads a {@link PromptJson} entry, accepting {@code tools} either as a JSON array (the current
+     * format) or as a legacy comma-separated string, so files written by older versions still load.
+     */
+    private static final class PromptJsonDeserializer implements JsonDeserializer<PromptJson> {
+        @Override
+        public PromptJson deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) {
+            JsonObject obj = json.getAsJsonObject();
+            JsonElement promptEl = obj.get("prompt");
+            String prompt = (promptEl != null && !promptEl.isJsonNull()) ? promptEl.getAsString() : "";
+            return new PromptJson(prompt, readToolList(obj.get("tools")));
+        }
+    }
+
+    /**
+     * Normalises a {@code tools} JSON value into a trimmed, non-empty list of tool names, accepting
+     * a JSON array (current format) or a comma-separated string (legacy format).
+     */
+    private static List<String> readToolList(JsonElement toolsEl) {
+        List<String> tools = new ArrayList<>();
+        if (toolsEl == null || toolsEl.isJsonNull()) {
+            return tools;
+        }
+        if (toolsEl.isJsonArray()) {
+            for (JsonElement element : toolsEl.getAsJsonArray()) {
+                if (element != null && !element.isJsonNull()) {
+                    String name = element.getAsString().trim();
+                    if (!name.isEmpty()) {
+                        tools.add(name);
+                    }
+                }
+            }
+            return tools;
+        }
+        // Legacy comma-separated string form.
+        return MCAgentsProvider.parseToolList(toolsEl.getAsString());
     }
 
     private final File dataDir;
@@ -73,7 +121,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
     public synchronized void persistPrompt(PromptEntry entry) {
         try {
             Map<String, PromptJson> entries = readPromptFile();
-            entries.put(entry.id(), new PromptJson(entry.prompt(), String.join(", ", entry.tools())));
+            entries.put(entry.id(), new PromptJson(entry.prompt(), new ArrayList<>(entry.tools())));
             writePromptFile(entries);
         } catch (Exception e) {
             logger.warning("Failed to persist prompt '" + entry.id() + "' to prompts.json: " + e.getMessage());
@@ -92,19 +140,19 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         if (!promptsFile.exists()) {
             Map<String, PromptJson> entries = new LinkedHashMap<>();
             entries.put("example", new PromptJson(
-                    "What is the weather like in Bangkok right now, and what time is it on the server?", ""));
+                    "What is the weather like in Bangkok right now, and what time is it on the server?", List.of()));
             entries.put("mcai_token_get", new PromptJson(
-                    "What is my current AI token status?", "get_token"));
+                    "What is my current AI token status?", List.of("get_token")));
             entries.put("mcai_platform_create", new PromptJson(
-                    "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1.", "create_platform"));
+                    "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1.", List.of("create_platform")));
             entries.put("mcai_model_create", new PromptJson(
-                    "Register the model gpt-4o under the OpenAI platform.", "create_model"));
+                    "Register the model gpt-4o under the OpenAI platform.", List.of("create_model")));
             entries.put("example_two_tools", new PromptJson(
                     "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, then register the model gpt-4o under it.",
-                    "create_platform, create_model"));
+                    List.of("create_platform", "create_model")));
             entries.put("example_three_tools", new PromptJson(
                     "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, register the model gpt-4o under it, then tell me my current AI token status.",
-                    "create_platform, create_model, get_token"));
+                    List.of("create_platform", "create_model", "get_token")));
 
             migrateLegacyYaml(entries, new File(dataDir, "prompts.yml"));
             migrateLegacyYaml(entries, new File(dataDir, "test_tools.yml"));
@@ -117,7 +165,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
             PromptJson value = e.getValue();
             provider.loadPrompt(new PromptEntry(e.getKey(),
                     value.prompt == null ? "" : value.prompt,
-                    MCAgentsProvider.parseToolList(value.tools)));
+                    value.tools == null ? List.of() : value.tools));
         }
     }
 
@@ -134,7 +182,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         for (String id : yaml.getKeys(false)) {
             entries.put(id, new PromptJson(
                     yaml.getString(id + ".prompt", ""),
-                    yaml.getString(id + ".tools", "")));
+                    MCAgentsProvider.parseToolList(yaml.getString(id + ".tools", ""))));
         }
         logger.info("Migrated " + yaml.getKeys(false).size() + " entries from legacy " + legacyFile.getName() + " into prompts.json.");
     }
