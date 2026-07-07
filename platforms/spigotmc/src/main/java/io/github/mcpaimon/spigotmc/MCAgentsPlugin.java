@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Executor;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -93,7 +94,7 @@ public class MCAgentsPlugin extends JavaPlugin {
         String secretKey = getConfig().getString("token.secret", "secretkey");
         int maxWorkflowIterations = getConfig().getInt("max_workflow_iterations", 5);
         
-        this.provider = new MCAgentsProvider(database, secretKey, maxWorkflowIterations);
+        this.provider = new MCAgentsProvider(database, secretKey, maxWorkflowIterations, logger);
 
         // Auto-create platforms and models from config safely
         List<String> platformsConfig = getConfig().getStringList("platforms");
@@ -137,8 +138,7 @@ public class MCAgentsPlugin extends JavaPlugin {
                     }
                 }
             } catch (Exception e) {
-                logger.severe("Error during auto-creating platforms/models: " + e.getMessage());
-                e.printStackTrace(); // Print full stack trace for debugging
+                logger.log(Level.SEVERE, "Error during auto-creating platforms/models", e);
             }
         } else {
             logger.warning("No platforms defined in config.yml or 'platforms' list is empty.");
