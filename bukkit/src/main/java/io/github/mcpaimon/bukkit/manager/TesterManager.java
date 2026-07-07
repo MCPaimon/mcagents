@@ -4,7 +4,6 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonElement;
 import com.google.gson.reflect.TypeToken;
-import io.github.mcpaimon.common.MCAgentsProvider;
 
 import java.io.File;
 import java.lang.reflect.Type;
@@ -35,9 +34,8 @@ import java.util.logging.Logger;
  * }</pre>
  *
  * <p>On first run the file is created with a working example for the {@code mcagents} plugin. The
- * {@code tools} value is read as a JSON array, but a legacy comma-separated string is also accepted
- * so hand-written files keep loading. Each entry limits the AI to exactly the named tools when the
- * test runs; an empty list runs the full category and tool selection workflow.</p>
+ * {@code tools} value must be a JSON array. Each entry limits the AI to exactly the named tools when
+ * the test runs; an empty array runs the full category and tool selection workflow.</p>
  */
 public class TesterManager {
 
@@ -48,7 +46,7 @@ public class TesterManager {
     /** JSON shape of one test entry: the prompt text and the tools the AI may use. */
     private static final class TesterJson {
         String prompt;
-        // Kept as a raw element so both a JSON array and a legacy comma-separated string parse.
+        // Kept as a raw element so a non-array value is ignored instead of failing the whole file.
         JsonElement tools;
     }
 
@@ -195,24 +193,21 @@ public class TesterManager {
 
     /**
      * Normalises a {@code tools} JSON value into a trimmed, non-empty list of tool names, accepting
-     * a JSON array (current format) or a comma-separated string (legacy/hand-written form).
+     * a JSON array. A missing or non-array value yields an empty list (the full workflow).
      */
     private static List<String> readToolList(JsonElement toolsEl) {
         List<String> tools = new ArrayList<>();
-        if (toolsEl == null || toolsEl.isJsonNull()) {
+        if (toolsEl == null || !toolsEl.isJsonArray()) {
             return tools;
         }
-        if (toolsEl.isJsonArray()) {
-            for (JsonElement element : toolsEl.getAsJsonArray()) {
-                if (element != null && !element.isJsonNull()) {
-                    String name = element.getAsString().trim();
-                    if (!name.isEmpty()) {
-                        tools.add(name);
-                    }
+        for (JsonElement element : toolsEl.getAsJsonArray()) {
+            if (element != null && !element.isJsonNull()) {
+                String name = element.getAsString().trim();
+                if (!name.isEmpty()) {
+                    tools.add(name);
                 }
             }
-            return tools;
         }
-        return MCAgentsProvider.parseToolList(toolsEl.getAsString());
+        return tools;
     }
 }
