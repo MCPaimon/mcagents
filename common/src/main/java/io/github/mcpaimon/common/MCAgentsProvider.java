@@ -14,6 +14,7 @@ import java.security.SecureRandom;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BiFunction;
+import java.util.logging.Logger;
 
 /**
  * Provides the main workflow integration for the AI system, handling prompt sending,
@@ -72,17 +73,38 @@ public class MCAgentsProvider {
     private final SecureRandom secureRandom;
 
     /**
+     * Logger for all console output. Supplied by the platform so messages carry the plugin's own
+     * name prefix, instead of hand-writing {@code [MCAgents]} into each message.
+     */
+    private final Logger logger;
+
+    /**
      * Constructs a new MCAgentsProvider instance.
+     *
+     * @param database              The database implementation.
+     * @param tokenSecret           The secret key string used for encryption.
+     * @param maxWorkflowIterations The maximum number of tool iterations to prevent infinite loops.
+     * @param logger                The plugin logger used for all console output. When {@code null}
+     *                              a logger named {@code MCAgents} is used as a fallback.
+     */
+    public MCAgentsProvider(IAIDatabase database, String tokenSecret, int maxWorkflowIterations, Logger logger) {
+        this.database = database;
+        this.secretKey = generateEncryptionKey(tokenSecret);
+        this.secureRandom = new SecureRandom();
+        this.maxWorkflowIterations = maxWorkflowIterations;
+        this.logger = (logger != null) ? logger : Logger.getLogger("MCAgents");
+    }
+
+    /**
+     * Backward-compatible constructor for callers without a plugin logger. Falls back to a logger
+     * named {@code MCAgents}.
      *
      * @param database              The database implementation.
      * @param tokenSecret           The secret key string used for encryption.
      * @param maxWorkflowIterations The maximum number of tool iterations to prevent infinite loops.
      */
     public MCAgentsProvider(IAIDatabase database, String tokenSecret, int maxWorkflowIterations) {
-        this.database = database;
-        this.secretKey = generateEncryptionKey(tokenSecret);
-        this.secureRandom = new SecureRandom();
-        this.maxWorkflowIterations = maxWorkflowIterations;
+        this(database, tokenSecret, maxWorkflowIterations, Logger.getLogger("MCAgents"));
     }
 
     /**
@@ -129,7 +151,7 @@ public class MCAgentsProvider {
             
             return Base64.getEncoder().encodeToString(combined);
         } catch (Exception e) {
-            System.err.println("[MCAgents] Error while encrypting token: " + e.toString());
+            this.logger.warning("Error while encrypting token: " + e.getMessage());
             return strToEncrypt;
         }
     }
@@ -270,7 +292,7 @@ public class MCAgentsProvider {
      */
     public void createCategory(String categoryId, String description) {
         if (this.registeredCategories.containsKey(categoryId)) {
-            System.out.println("This category " + categoryId + " is registered");
+            this.logger.info("Category '" + categoryId + "' is already registered.");
             return;
         }
         this.registeredCategories.put(categoryId, description);
@@ -309,7 +331,7 @@ public class MCAgentsProvider {
             return false;
         }
         if (this.registeredCategories.putIfAbsent(categoryId, description) != null) {
-            System.out.println("[MCAgents] Category '" + categoryId + "' already exists; registration skipped.");
+            this.logger.info("Category '" + categoryId + "' already exists; registration skipped.");
             return false;
         }
         StorageBackend backend = this.storageBackend;
@@ -349,7 +371,7 @@ public class MCAgentsProvider {
         }
         PromptEntry entry = new PromptEntry(id, prompt, tools == null ? List.of() : List.copyOf(tools));
         if (this.prompts.putIfAbsent(id, entry) != null) {
-            System.out.println("[MCAgents] Prompt '" + id + "' already exists; registration skipped.");
+            this.logger.info("Prompt '" + id + "' already exists; registration skipped.");
             return false;
         }
         StorageBackend backend = this.storageBackend;
@@ -500,7 +522,7 @@ public class MCAgentsProvider {
         String toolName = tool.getName();
         
         if (this.registeredTools.containsKey(toolName)) {
-            System.out.println("[MCAgents Warning] Registration skipped: tool '" + toolName + "' is already registered.");
+            this.logger.warning("Registration skipped: tool '" + toolName + "' is already registered.");
             return;
         }
         
