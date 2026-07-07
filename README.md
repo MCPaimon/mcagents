@@ -240,6 +240,9 @@ summary:
 {summary message}
 ```
 
+See [`TESTER_CREATOR.md`](TESTER_CREATOR.md) for the rules and template another
+plugin follows to register its own tests in `tester.json`.
+
 ## Extensions
 
 | Repository | Purpose |
