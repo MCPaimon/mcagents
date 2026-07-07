@@ -39,7 +39,7 @@ Each test entry has exactly two fields:
 - **`tools`** (array of strings, required): the tool names the AI is allowed to use for this test.
   - A **non-empty** array limits the AI to exactly those tools (the category/selection funnel is skipped) — use this to test a specific tool or a specific multi-tool flow.
   - An **empty** array (`[]`) runs the full workflow, letting the AI pick categories and tools on its own — use this to test end-to-end reasoning.
-  - The legacy comma-separated string form (`"tools": "tool_a, tool_b"`) is still accepted for backward compatibility, but new entries must use the array form.
+  - `tools` must always be a JSON array. A missing or non-array value is treated as an empty array (the full workflow).
 
 ## 3. Tool Registration Rule (Mandatory)
 

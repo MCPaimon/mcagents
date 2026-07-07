@@ -148,10 +148,9 @@ three tools (`mcai_token_get`, `example_two_tools`, and `example_three_tools`):
 }
 ```
 
-The reader still accepts the legacy comma-separated `tools` string, so files
-written by older versions keep loading and are rewritten as arrays on the next
-save. Entries found in the legacy `prompts.yml` and `test_tools.yml` files are
-migrated into `prompts.json` automatically on first load.
+The `tools` value must be a JSON array. Entries found in the legacy
+`prompts.yml` and `test_tools.yml` files are migrated into `prompts.json`
+automatically on first load.
 
 Other plugins can extend these registries at runtime through the provider,
 which persists new entries and skips ids that already exist:

@@ -27,9 +27,8 @@ import java.util.logging.Logger;
  * <p>Categories are stored in {@code categories.json}. All prompts — free-form and
  * tool-limited alike — live in a single {@code prompts.json}, shaped as
  * {@code {"id": {"prompt": "...", "tools": ["tool1", "tool2"]}}}. Entries whose {@code tools}
- * array is non-empty are limited to those tools when run. The reader also accepts the legacy
- * comma-separated string form of {@code tools} so older files keep loading. Keeping the concrete
- * file formats here lets the pure Java provider stay format agnostic.</p>
+ * array is non-empty are limited to those tools when run. Keeping the concrete file formats here
+ * lets the pure Java provider stay format agnostic.</p>
  */
 public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
 
@@ -52,8 +51,8 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
     }
 
     /**
-     * Reads a {@link PromptJson} entry, accepting {@code tools} either as a JSON array (the current
-     * format) or as a legacy comma-separated string, so files written by older versions still load.
+     * Reads a {@link PromptJson} entry, taking {@code tools} as a JSON array. A non-array value is
+     * ignored so one bad entry never fails the whole file.
      */
     private static final class PromptJsonDeserializer implements JsonDeserializer<PromptJson> {
         @Override
@@ -66,27 +65,23 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
     }
 
     /**
-     * Normalises a {@code tools} JSON value into a trimmed, non-empty list of tool names, accepting
-     * a JSON array (current format) or a comma-separated string (legacy format).
+     * Normalises a {@code tools} JSON value into a trimmed, non-empty list of tool names from a JSON
+     * array. A missing or non-array value yields an empty list (the full workflow).
      */
     private static List<String> readToolList(JsonElement toolsEl) {
         List<String> tools = new ArrayList<>();
-        if (toolsEl == null || toolsEl.isJsonNull()) {
+        if (toolsEl == null || !toolsEl.isJsonArray()) {
             return tools;
         }
-        if (toolsEl.isJsonArray()) {
-            for (JsonElement element : toolsEl.getAsJsonArray()) {
-                if (element != null && !element.isJsonNull()) {
-                    String name = element.getAsString().trim();
-                    if (!name.isEmpty()) {
-                        tools.add(name);
-                    }
+        for (JsonElement element : toolsEl.getAsJsonArray()) {
+            if (element != null && !element.isJsonNull()) {
+                String name = element.getAsString().trim();
+                if (!name.isEmpty()) {
+                    tools.add(name);
                 }
             }
-            return tools;
         }
-        // Legacy comma-separated string form.
-        return MCAgentsProvider.parseToolList(toolsEl.getAsString());
+        return tools;
     }
 
     private final File dataDir;
