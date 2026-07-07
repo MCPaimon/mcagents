@@ -106,8 +106,9 @@ public class HandleTester {
         File runDir = new File(command.getPlugin().getDataFolder(),
                 "tester" + File.separator + sanitize(pluginName) + File.separator + TIMESTAMP.format(LocalDateTime.now()));
 
-        sender.sendMessage(ChatColor.GREEN + "[MCAgents] Running " + entries.size() + " test(s) for '" + pluginName
-                + "' on " + testerPlatform + "/" + testerModel + "...");
+        sender.sendMessage(ChatColor.GREEN + "[MCAgents] Running " + entries.size() + " test(s) for '" + pluginName + "'");
+        sender.sendMessage(ChatColor.GREEN + "[MCAgents] Platform: " + ChatColor.WHITE + testerPlatform);
+        sender.sendMessage(ChatColor.GREEN + "[MCAgents] Model: " + ChatColor.WHITE + testerModel);
 
         MCAgentsProvider provider = command.getProvider();
         provider.getPlatforms().thenCompose(platforms -> {
