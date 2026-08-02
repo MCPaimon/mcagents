@@ -2,7 +2,7 @@
 
 The MCPaimon Minecraft AI framework, assembled as a single Gradle multi project
 build. Every module shares one semantic version (`project-version`, currently
-`2.0.0`) and the group `io.github.mcpaimon`.
+`3.0.0`) and the group `io.github.mcpaimon`.
 
 ## Modules
 
