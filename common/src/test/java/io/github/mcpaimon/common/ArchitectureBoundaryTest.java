@@ -33,12 +33,14 @@ class ArchitectureBoundaryTest {
      * Source roots that must go through the provider, relative to this module.
      *
      * <p>A root that does not exist is skipped, so the list can name a module
-     * before it is added. The {@code platforms:*} entry points still build
-     * their own backend and join this list once they are moved onto
-     * {@code AbstractMCAgentsPlugin}.</p>
+     * before it is added.</p>
      */
     private static final String[] PLATFORM_SOURCE_ROOTS = {
-        "../bukkit/src/main/java"
+        "../bukkit/src/main/java",
+        "../platforms/spigotmc/src/main/java",
+        "../platforms/papermc/src/main/java",
+        "../platforms/foliamc/src/main/java",
+        "../platforms/engine/src/main/java"
     };
 
     /**
