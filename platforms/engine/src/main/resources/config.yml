@@ -1,0 +1,54 @@
+enable: false
+
+license: "free"
+
+token:
+  secret: "secretkey"
+
+# Maximum number of tool iterations per prompt to prevent infinite loops
+max_workflow_iterations: 5
+
+# Seconds a normal player's AI request stays pending before the countdown
+# expires and they may send again. While pending they cannot send another
+# prompt or quit chat mode. Console and OPs are exempt.
+ai_response_timeout: 60
+
+database:
+  type: "sqlite"
+  sqlite:
+    file: "mcagents.db"
+  mysql:
+    host: "localhost"
+    port: 3306
+    database: "mcagents"
+    username: "root"
+    password: "password"
+  postgresql:
+    host: "localhost"
+    port: 5432
+    database: "mcagents"
+    username: "postgres"
+    password: "password"
+  mongodb:
+    uri: "mongodb://localhost:27017"
+    database: "mcagents"
+  # Remote central API server (server-expressjs). Used when type is "api".
+  api:
+    url: "http://localhost:3000"
+    token: "your-api-token"
+
+console:
+  platform: "openrouter"
+  model: "deepseek/deepseek-v4-flash"
+  token: "your-console-token"
+
+# Dedicated account used by the automated '/ai tester' command. Test prompts are
+# run against this platform, model, and token (independent of any player or the
+# console). The platform must be one of the entries defined under 'platforms'.
+tester:
+  platform: openrouter
+  model: deepseek/deepseek-v4-flash
+  token: "your-tester-token"
+
+platforms:
+  - openrouter,https://openrouter.ai/api/v1,deepseek/deepseek-v4-flash
