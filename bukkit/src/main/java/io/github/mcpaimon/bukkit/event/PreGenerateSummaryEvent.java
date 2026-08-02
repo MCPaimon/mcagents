@@ -78,6 +78,7 @@ public class PreGenerateSummaryEvent extends Event {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public HandlerList getHandlers() {
         return HANDLERS;

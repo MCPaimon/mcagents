@@ -31,26 +31,31 @@ public class ScriptAITool implements AITool {
         this.scriptFile = scriptFile;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() {
         return name;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return description;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return schema;
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return categories;
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         return CompletableFuture.supplyAsync(() -> {

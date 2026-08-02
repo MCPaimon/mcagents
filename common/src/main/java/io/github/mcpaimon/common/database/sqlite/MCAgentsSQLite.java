@@ -63,6 +63,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> initialize() {
         return CompletableFuture.runAsync(() -> {
@@ -80,11 +81,13 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override 
     public CompletableFuture<Void> close() { 
         return CompletableFuture.runAsync(dataSource::close); 
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<AIPlatform> createPlatform(String displayName, String url) {
         return CompletableFuture.supplyAsync(() -> {
@@ -108,6 +111,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIPlatform>> getPlatform(int id) {
         return CompletableFuture.supplyAsync(() -> {
@@ -126,6 +130,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<List<AIPlatform>> getAllPlatforms() {
         return CompletableFuture.supplyAsync(() -> {
@@ -142,6 +147,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<AIModel> createModel(int platformId, String modelId) {
         return CompletableFuture.supplyAsync(() -> {
@@ -157,6 +163,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<List<AIModel>> getModelsByPlatform(int platformId) {
         return CompletableFuture.supplyAsync(() -> {
@@ -176,6 +183,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIModel>> getModel(int platformId, String modelId) {
         return CompletableFuture.supplyAsync(() -> {
@@ -195,6 +203,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<AIAccount> createOrUpdateAccount(String accountType, String accountUuid, int platformId, String token) {
         return CompletableFuture.supplyAsync(() -> {
@@ -212,6 +221,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIAccount>> getAccount(String accountType, String accountUuid, int platformId) {
         return CompletableFuture.supplyAsync(() -> {
@@ -232,6 +242,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> deleteAccount(String accountType, String accountUuid) {
         return CompletableFuture.runAsync(() -> {
@@ -246,6 +257,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> setActiveSession(String accountType, String accountUuid, int platformId, String modelId) {
         return CompletableFuture.runAsync(() -> {
@@ -262,6 +274,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIActiveSession>> getActiveSession(String accountType, String accountUuid) {
         return CompletableFuture.supplyAsync(() -> {
@@ -281,6 +294,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<AILog> insertLog(String accountType, String accountUuid, int platformId, String modelId, String chatHistory, int tokenTotalUsage) {
         return CompletableFuture.supplyAsync(() -> {
@@ -305,6 +319,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<List<AILog>> getLogsByAccount(String accountType, String accountUuid, int limit) {
         return CompletableFuture.supplyAsync(() -> {
@@ -326,6 +341,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<AIPrompt> createPrompt(String accountType, String accountUuid, String promptId, String prompt, String tools) {
         return CompletableFuture.supplyAsync(() -> {
@@ -344,6 +360,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIPrompt>> getPrompt(String accountType, String accountUuid, String promptId) {
         return CompletableFuture.supplyAsync(() -> {
@@ -364,6 +381,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<List<AIPrompt>> getPromptsByAccount(String accountType, String accountUuid) {
         return CompletableFuture.supplyAsync(() -> {
@@ -384,6 +402,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIPrompt>> updatePromptTools(String accountType, String accountUuid, String promptId, String tools) {
         return CompletableFuture.supplyAsync(() -> {
@@ -403,6 +422,7 @@ public class MCAgentsSQLite implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> deletePrompt(String accountType, String accountUuid, String promptId) {
         return CompletableFuture.runAsync(() -> {

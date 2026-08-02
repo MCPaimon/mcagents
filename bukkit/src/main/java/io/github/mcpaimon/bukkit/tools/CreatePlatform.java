@@ -23,16 +23,19 @@ public class CreatePlatform implements AITool {
         this.provider = provider;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() {
         return "create_platform";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return "Creates and registers a new AI platform. Requires OP status. Provide 'displayName' and 'url'.";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -45,11 +48,13 @@ public class CreatePlatform implements AITool {
                 + "}";
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return List.of("system_management", "admin");
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         // Permission Check: console or online OP players only (fails closed)

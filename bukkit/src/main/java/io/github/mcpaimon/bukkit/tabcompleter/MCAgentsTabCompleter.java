@@ -23,6 +23,7 @@ public class MCAgentsTabCompleter implements TabCompleter {
         this.command = command;
     }
 
+    /** {@inheritDoc} */
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command cmd, @NotNull String label, @NotNull String[] args) {
         List<String> rawCompletions = new ArrayList<>();

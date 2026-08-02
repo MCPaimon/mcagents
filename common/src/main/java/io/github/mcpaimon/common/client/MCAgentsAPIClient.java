@@ -241,6 +241,7 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         return new int[]{promptTokens, completionTokens, totalTokens};
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<String>>> decideCategories(AIPlatform platform, String modelId, AIAccount account, String prompt, Map<String, String> categories) {
         if (categories == null || categories.isEmpty()) {
@@ -340,6 +341,7 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<String>>> selectTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools) {
         if (tools == null || tools.isEmpty()) {
@@ -432,6 +434,7 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<MCAgentsProvider.ToolCall>>> decideTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools) {
         return CompletableFuture.supplyAsync(() -> {
@@ -585,6 +588,7 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<MCAgentsProvider.AIResponse> generateFinalSummary(AIPlatform platform, String modelId, AIAccount account, String originalPrompt, String toolResults) {
         return CompletableFuture.supplyAsync(() -> {

@@ -24,16 +24,19 @@ public class AddPromptToolsTool implements AITool {
         this.provider = provider;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() {
         return "add_prompt_tools";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return "Adds tools to an existing reusable prompt. Only call this after the prompt owner has explicitly confirmed which suggested tools to add; never add tools the owner has not agreed to. The console updates prompts.json; players update their own personal prompt.";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -46,11 +49,13 @@ public class AddPromptToolsTool implements AITool {
                 + "}";
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return List.of("system_management", "admin");
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         String id = asString(arguments.get("id"));

@@ -24,12 +24,15 @@ public class GetTokenTool implements AITool {
         this.provider = provider;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() { return "get_token"; }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() { return "Retrieves the target account's API token. Provide 'platformName' (e.g., openai, deepseek) to get the token for a specific platform. Can optionally specify 'targetAccountType' and 'targetAccountUuid'."; }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -42,11 +45,13 @@ public class GetTokenTool implements AITool {
                 + "}";
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return List.of("account_management");
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         String platformName = (String) arguments.get("platformName");

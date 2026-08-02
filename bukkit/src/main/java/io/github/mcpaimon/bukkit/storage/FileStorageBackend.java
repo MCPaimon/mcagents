@@ -55,6 +55,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
      * ignored so one bad entry never fails the whole file.
      */
     private static final class PromptJsonDeserializer implements JsonDeserializer<PromptJson> {
+        /** {@inheritDoc} */
         @Override
         public PromptJson deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) {
             JsonObject obj = json.getAsJsonObject();
@@ -100,6 +101,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         this.logger = logger;
     }
 
+    /** {@inheritDoc} */
     @Override
     public synchronized void persistCategory(String categoryId, String description) {
         try {
@@ -112,6 +114,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public synchronized void persistPrompt(PromptEntry entry) {
         try {

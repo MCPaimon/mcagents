@@ -27,16 +27,19 @@ public class CreateModel implements AITool {
         this.getModelIdsFunc = getModelIdsFunc;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() {
         return "create_model";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return "Registers a model name into the local server database for a specific platform. This tool DOES NOT train or create actual AI models externally; it only saves the string identifier (e.g., 'gpt-4o') locally for the Minecraft plugin to use. Requires OP status. Provide 'platformName' and 'modelId'.";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -49,11 +52,13 @@ public class CreateModel implements AITool {
                 + "}";
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return List.of("system_management", "admin");
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         // Permission Check: console or online OP players only (fails closed)

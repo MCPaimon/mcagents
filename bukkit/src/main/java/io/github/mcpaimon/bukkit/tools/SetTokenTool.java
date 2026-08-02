@@ -24,12 +24,15 @@ public class SetTokenTool implements AITool {
         this.provider = provider;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() { return "set_token"; }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() { return "Sets the AI token for the account. Provide 'platformName' (e.g., openai) to set it for a specific platform. Can optionally specify 'targetAccountType' and 'targetAccountUuid' to set for another entity like a clan."; }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -44,11 +47,13 @@ public class SetTokenTool implements AITool {
                 + "}";
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return List.of("account_management");
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         String token = (String) arguments.get("token");

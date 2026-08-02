@@ -58,11 +58,13 @@ public class CreateModelEvent extends Event implements Cancellable {
         return modelId;
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean isCancelled() {
         return cancelled;
     }
 
+    /** {@inheritDoc} */
     @Override
     public void setCancelled(boolean cancel) {
         this.cancelled = cancel;
@@ -86,6 +88,7 @@ public class CreateModelEvent extends Event implements Cancellable {
         this.cancelReason = cancelReason;
     }
 
+    /** {@inheritDoc} */
     @Override
     public HandlerList getHandlers() {
         return HANDLERS;

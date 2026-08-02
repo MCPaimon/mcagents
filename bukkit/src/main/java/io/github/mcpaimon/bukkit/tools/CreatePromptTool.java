@@ -40,16 +40,19 @@ public class CreatePromptTool implements AITool {
         this.provider = provider;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() {
         return "create_prompt";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return "Creates and saves a new reusable prompt, optionally limited to specific tools. The console saves server prompts into prompts.json; players save personal prompts into the database. Existing prompt ids are never overwritten. The result may include a batched suggestion of fitting tools; they are not added automatically and require the owner's confirmation.";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -63,11 +66,13 @@ public class CreatePromptTool implements AITool {
                 + "}";
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return List.of("system_management", "admin");
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         String id = asString(arguments.get("id"));

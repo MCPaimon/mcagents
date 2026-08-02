@@ -82,11 +82,13 @@ public class SetTokenEvent extends Event implements Cancellable {
         return token;
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean isCancelled() {
         return cancelled;
     }
 
+    /** {@inheritDoc} */
     @Override
     public void setCancelled(boolean cancel) {
         this.cancelled = cancel;
@@ -110,6 +112,7 @@ public class SetTokenEvent extends Event implements Cancellable {
         this.cancelReason = cancelReason;
     }
 
+    /** {@inheritDoc} */
     @Override
     public HandlerList getHandlers() {
         return HANDLERS;
