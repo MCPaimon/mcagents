@@ -2,7 +2,7 @@
 
 `mcagents` is a single Gradle multi project build that produces the MCPaimon
 Minecraft AI framework. Every module shares one semantic version
-(`project-version` in `gradle.properties`, currently `1.0.0`) and the group
+(`project-version` in `gradle.properties`, currently `2.0.0`) and the group
 `io.github.mcpaimon`. Inter module dependencies are wired with Gradle project
 references, not published coordinates.
 
@@ -10,13 +10,13 @@ references, not published coordinates.
 
 | Module | Path | Publishes | Purpose |
 |---|---|---|---|
-| api | `api/` | `io.github.mcpaimon:api` | Pure Java interfaces and immutable data models (`IAIDatabase`, the `AI*` models). Async contracts via `CompletableFuture`. |
+| api | `api/` | `io.github.mcpaimon:mcagents-api` | Pure Java interfaces and immutable data models (`IAIDatabase`, the `AI*` models). Async contracts via `CompletableFuture`. |
 | tools | `tools/` | `io.github.mcpaimon:mcagents-tools` | Pure Java tool creation contracts: the `AITool` interface. Depends on `api` only. |
-| common | `common/` | `io.github.mcpaimon:common` | Pure Java cross platform data layer: SQLite, MySQL, PostgreSQL and MongoDB backends, the remote API client, and `MCAgentsProvider`. Depends on `api` and `tools`. |
-| bukkit | `bukkit/` | `io.github.mcpaimon:bukkit` | Shared Bukkit platform core: the `/ai` command and handlers, chat listener, events, prompt test manager, tab completer, and built-in AI tools reused by every platform. Compiles against the Spigot API. Depends on `api` and `common`; never on a platform module. |
-| spigotmc | `platforms/spigotmc/` | `io.github.mcpaimon:spigotmc` | SpigotMC entry point. Shaded into the runnable `MCAgentsSpigotMC` jar. |
-| papermc | `platforms/papermc/` | `io.github.mcpaimon:papermc` | PaperMC entry point. Shaded into the runnable `MCAgentsPaperMC` jar. |
-| foliamc | `platforms/foliamc/` | `io.github.mcpaimon:foliamc` | FoliaMC entry point, respecting regionised threading. Shaded into the runnable `MCAgentsFoliaMC` jar. |
+| common | `common/` | `io.github.mcpaimon:mcagents-common` | Pure Java cross platform data layer: SQLite, MySQL, PostgreSQL, MongoDB and central API backends, the workflow client, and `MCAgentsProvider`. Depends on `api` and `tools`. |
+| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | Shared Bukkit platform core: `AbstractMCAgentsPlugin`, the `/ai` command and handlers, chat listener, events, prompt test manager, tab completer, and built-in AI tools reused by every platform. Compiles against the Spigot API. Depends on `api` and `common`; never on a platform module. |
+| spigotmc | `platforms/spigotmc/` | not published | SpigotMC entry point. Shaded into the runnable `MCAgentsSpigotMC` jar. |
+| papermc | `platforms/papermc/` | not published | PaperMC entry point. Shaded into the runnable `MCAgentsPaperMC` jar. |
+| foliamc | `platforms/foliamc/` | not published | FoliaMC entry point, respecting regionised threading. Shaded into the runnable `MCAgentsFoliaMC` jar. |
 
 ## Boundaries
 
@@ -27,10 +27,19 @@ references, not published coordinates.
   code only, so any project can depend on `mcagents-tools` to create custom
   tools. Tool implementations that need the Spigot API live in `bukkit` or in
   extensions, never here.
-- `common` MUST stay pure Java and is strictly responsible for getting and
-  setting data from the database and the remote API client. No platform code.
+- `common` MUST stay pure Java and is strictly responsible for storage and the
+  AI workflow. No platform code.
+- `MCAgentsProvider` is the single source of truth and the module's whole
+  public surface. It owns the storage backend and the workflow client and keeps
+  both private; callers build one with `MCAgentsProvider.create(type, options,
+  ...)`. The package-private `DatabaseFactory` is the ONLY place that may name a
+  concrete backend. When a caller needs something new, add it to the provider —
+  never reach past it. `ArchitectureBoundaryTest` in `common` fails the build if
+  bukkit or a platform module names `IAIDatabase`, a backend, or the client.
 - `bukkit` holds shared platform logic on the pure Bukkit API. Push shared
-  bootstrap up here (see `MCAgentsCore`) and keep the platform modules thin.
+  bootstrap up here — `AbstractMCAgentsPlugin` owns the enable and disable
+  lifecycle and `MCAgentsCore` the feature wiring — and keep the platform
+  modules thin.
 - Platform modules (`spigotmc`, `papermc`, `foliamc`) are thin entry points plus
   resources. They depend on `api` and `common` and the relevant
   `io.github.mcengine` artifacts, and shade their runtime classpath into the
@@ -43,6 +52,7 @@ references, not published coordinates.
   pin a published version for a sibling module.
 - `io.github.mcengine` artifacts use static published versions resolved from the
   MCEngine GitHub Packages repository.
-- Every module publishes to the `MCPaimon/mcagents` GitHub Packages repository
-  with stable artifact ids (`api`, `mcagents-tools`, `common`, `bukkit`,
-  `spigotmc`, `papermc`, `foliamc`).
+- The four library modules publish to the `MCPaimon/mcagents` GitHub Packages
+  repository with stable artifact ids (`mcagents-api`, `mcagents-tools`,
+  `mcagents-common`, `mcagents-bukkit`). The platform modules do NOT publish:
+  they are distributed as plugin jars, so they must not carry `maven-publish`.

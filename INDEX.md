@@ -22,13 +22,21 @@ This file is the entry point for any agent working in this repository. Read it f
 
 | Path | Module | Purpose |
 |---|---|---|
-| api/ | `api` | Pure Java interfaces and immutable data models. |
+| api/ | `api` | Pure Java interfaces and immutable data models, published as `mcagents-api`. Packages: `api.database` (the `IAIDatabase` contract), `api.model` (the `AI*` records), `api.provider` (the `IAIAccountProvider` extension point). |
 | tools/ | `tools` | Pure Java tool creation contracts (the `AITool` interface), published as `mcagents-tools`. |
-| common/ | `common` | Cross platform data layer (SQLite, MySQL, PostgreSQL, MongoDB) and remote client. |
-| bukkit/ | `bukkit` | Shared Bukkit platform core: the `/ai` command (including `/ai tester`), chat listener, events, prompt manager, tester manager, and built-in AI tools. |
-| platforms/spigotmc/ | `spigotmc` | SpigotMC entry point; builds `MCAgentsSpigotMC`. |
-| platforms/papermc/ | `papermc` | PaperMC entry point; builds `MCAgentsPaperMC`. |
-| platforms/foliamc/ | `foliamc` | FoliaMC entry point; builds `MCAgentsFoliaMC`. |
+| common/ | `common` | Cross platform data layer (SQLite, MySQL, PostgreSQL, MongoDB, central API) and AI workflow, published as `mcagents-common`. `MCAgentsProvider` is the whole public surface: it owns the backend and the workflow client, keeps both private, and is built with `MCAgentsProvider.create`. The package-private `DatabaseFactory` is the only place naming a concrete backend. |
+| bukkit/ | `bukkit` | Shared Bukkit platform core, published as `mcagents-bukkit`: `AbstractMCAgentsPlugin` (the shared enable and disable lifecycle), the `/ai` command (including `/ai tester`), chat listener, events, prompt manager, tester manager, and built-in AI tools. |
+| platforms/spigotmc/ | `spigotmc` | SpigotMC entry point; builds `MCAgentsSpigotMC`. Not published. |
+| platforms/papermc/ | `papermc` | PaperMC entry point; builds `MCAgentsPaperMC`. Not published. |
+| platforms/foliamc/ | `foliamc` | FoliaMC entry point; builds `MCAgentsFoliaMC`. Not published. |
+
+## Tests
+
+`common/src/test/java` holds `ArchitectureBoundaryTest`, which reads the bukkit
+and platform sources and fails the build when one of them names a storage
+backend, `IAIDatabase`, or the workflow client instead of going through
+`MCAgentsProvider`. Those sources are declared as inputs of `:common:test`, so
+a new violation always re-runs the check.
 
 ## .agents/
 
