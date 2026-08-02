@@ -2,7 +2,7 @@
 
 The MCPaimon Minecraft AI framework, assembled as a single Gradle multi project
 build. Every module shares one semantic version (`project-version`, currently
-`3.0.0`) and the group `io.github.mcpaimon`.
+`3.1.0`) and the group `io.github.mcpaimon`.
 
 ## Modules
 
@@ -15,6 +15,15 @@ build. Every module shares one semantic version (`project-version`, currently
 | spigotmc | `platforms/spigotmc/` | not published | SpigotMC plugin (`MCAgentsSpigotMC`). |
 | papermc | `platforms/papermc/` | not published | PaperMC plugin (`MCAgentsPaperMC`). |
 | foliamc | `platforms/foliamc/` | not published | FoliaMC plugin (`MCAgentsFoliaMC`). |
+| engine | `platforms/engine/` | not published | Universal plugin (`MCAgents`) — one jar for all three servers. |
+
+## Which jar to install
+
+`MCAgents.jar` from the `engine` module is the one to reach for: it detects
+whether it is running on SpigotMC, PaperMC, or Folia at startup and installs the
+matching scheduler and extension host, so the same file works on any of them.
+The three per-platform jars are still built for anyone who wants a smaller
+artifact targeted at one server.
 
 ## The provider
 
