@@ -1,6 +1,5 @@
 plugins {
     id 'java'
-    id 'maven-publish'
     id 'com.gradleup.shadow' version '9.4.1'
 }
 
@@ -77,25 +76,9 @@ base {
     archivesName = "MCAgentsSpigotMC"
 }
 
-// Shared registry, credentials, coordinates and common POM data come from the
-// root build.gradle; this block only declares what is unique to this module.
-def moduleArtifactId = "${rootProject.ext.artifactPrefix}-spigotmc"
-
-publishing {
-    publications {
-        shadow(MavenPublication) {
-            artifact shadowJar
-
-            // Published as io.github.mcpaimon:mcagents-spigotmc
-            artifactId = moduleArtifactId
-
-            pom {
-                name = moduleArtifactId
-                description = 'MCPaimon Plugin SpigotMC'
-            }
-        }
-    }
-}
+// This module is NOT published. It is distributed as a runnable plugin jar, so
+// it carries no maven-publish plugin and no publication; only the four library
+// modules (api, tools, common, bukkit) go to GitHub Packages.
 
 build.dependsOn shadowJar
 

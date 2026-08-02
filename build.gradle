@@ -41,6 +41,11 @@ subprojects {
 
     // Share the publishing registry and common POM metadata with every module
     // that publishes. Each module still declares its own publication(s).
+    //
+    // Only the four library modules (api, tools, common, bukkit) apply
+    // maven-publish, so only they are configured here. The platform modules are
+    // distributed as runnable plugin jars and must not be published: adding
+    // maven-publish to one is what would silently put it back on the registry.
     plugins.withId('maven-publish') {
         publishing {
             repositories {
