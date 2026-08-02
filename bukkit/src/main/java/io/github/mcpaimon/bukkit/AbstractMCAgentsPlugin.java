@@ -1,6 +1,7 @@
 package io.github.mcpaimon.bukkit;
 
 import io.github.mcpaimon.api.model.AIPlatform;
+import io.github.mcpaimon.bukkit.platform.PlatformSupport;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -26,12 +27,16 @@ import java.util.logging.Logger;
  * extensions. All of that lives here.</p>
  *
  * <p>What genuinely differs between platforms is how work is scheduled off the
- * main thread and which host context the extension manager runs on. A platform
- * module supplies exactly that, through {@link #createAsyncExecutor()},
- * {@link #enableExtensions(Executor)}, and {@link #disableExtensions(Executor)},
- * and inherits everything else. Those three hooks are also why this class does
+ * main thread and which host context the extension manager runs on. Both are
+ * gathered behind {@link PlatformSupport}, so a subclass supplies one object
+ * and inherits everything else. That single hook is also why this class does
  * not name an extension type: the extension API is platform specific, and this
  * module stays on the pure Bukkit API.</p>
+ *
+ * <p>Because the platform difference is one object rather than three
+ * overridden methods, it can be chosen at runtime as easily as at compile time.
+ * That is what lets the universal engine jar detect the running server and
+ * install the matching support, reusing this bootstrap unchanged.</p>
  */
 public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
 
@@ -46,6 +51,12 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
      * {@link #onEnable()} has built it, and after a failed enable.
      */
     private MCAgentsProvider provider;
+
+    /**
+     * The platform's scheduling and extension support, resolved once during
+     * enable and reused on disable; null when the plugin never enabled.
+     */
+    private PlatformSupport platformSupport;
 
     /**
      * The accounts currently in an AI chat session, shared with the command
@@ -67,36 +78,15 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     }
 
     /**
-     * Supplies the executor that runs work off the main thread on this
-     * platform.
+     * Supplies the support object for the platform this plugin runs on.
      *
-     * <p>Called once per lifecycle phase. On SpigotMC and PaperMC this is the
-     * asynchronous Bukkit scheduler; on Folia it is the global async
-     * scheduler.</p>
+     * <p>Called once during {@link #onEnable()}. A per-platform plugin returns
+     * its own implementation; the universal engine jar detects the running
+     * server and returns the matching one.</p>
      *
-     * @return The platform's asynchronous executor.
+     * @return The platform's support object.
      */
-    protected abstract Executor createAsyncExecutor();
-
-    /**
-     * Loads the extensions for this platform and registers their command.
-     *
-     * <p>Called at the end of a successful enable, once the provider and the
-     * core features are ready, so an extension can rely on both.</p>
-     *
-     * @param executor The asynchronous executor extensions are loaded on.
-     */
-    protected abstract void enableExtensions(Executor executor);
-
-    /**
-     * Unloads the extensions for this platform.
-     *
-     * @param executor The executor to unload on. It runs work asynchronously
-     *                 while the plugin is still enabled and inline once the
-     *                 server has begun shutting it down, because a disabled
-     *                 plugin can no longer schedule tasks.
-     */
-    protected abstract void disableExtensions(Executor executor);
+    protected abstract PlatformSupport createPlatformSupport();
 
     /**
      * Gets the provider that serves as the central API for AI workflows and
@@ -133,6 +123,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
             return;
         }
 
+        this.platformSupport = createPlatformSupport();
         this.provider = createProvider();
         registerConfiguredPlatforms();
         registerConsoleAccount();
@@ -141,7 +132,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
         MCAgentsCore.register(this, this.provider, this.aiChatSessions);
 
         logger.info("Loading extensions...");
-        enableExtensions(createAsyncExecutor());
+        this.platformSupport.enableExtensions(this, this.platformSupport.createAsyncExecutor(this));
 
         logger.info("MCAgents Plugin has been successfully enabled!");
     }
@@ -151,7 +142,9 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
      */
     @Override
     public void onDisable() {
-        disableExtensions(shutdownExecutor());
+        if (this.platformSupport != null) {
+            this.platformSupport.disableExtensions(this, shutdownExecutor());
+        }
 
         if (this.provider != null) {
             this.provider.shutdown().join();
@@ -300,7 +293,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
      * @return The shutdown executor.
      */
     private Executor shutdownExecutor() {
-        Executor async = createAsyncExecutor();
+        Executor async = this.platformSupport.createAsyncExecutor(this);
         return command -> {
             if (isEnabled()) {
                 async.execute(command);
