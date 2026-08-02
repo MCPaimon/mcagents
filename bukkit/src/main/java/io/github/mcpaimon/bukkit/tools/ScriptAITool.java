@@ -15,14 +15,41 @@ import java.util.concurrent.CompletableFuture;
  */
 public class ScriptAITool implements AITool {
 
+    /**
+     * The JSON codec used to hand the AI's arguments to the script.
+     */
     private static final Gson GSON = new Gson();
 
+    /**
+     * The tool name the AI calls this script by.
+     */
     private final String name;
+    /**
+     * The description the AI decides from.
+     */
     private final String description;
+    /**
+     * The JSON schema of the arguments the script accepts.
+     */
     private final String schema;
+    /**
+     * The categories this tool is offered under.
+     */
     private final List<String> categories;
+    /**
+     * The script executed when the tool runs.
+     */
     private final File scriptFile;
 
+    /**
+     * Constructs a tool backed by an external script.
+     *
+     * @param name        The tool name the AI calls it by.
+     * @param description The description the AI decides from.
+     * @param schema      The JSON schema of the script's arguments.
+     * @param categories  The categories the tool is offered under.
+     * @param scriptFile  The script to execute.
+     */
     public ScriptAITool(String name, String description, String schema, List<String> categories, File scriptFile) {
         this.name = name;
         this.description = description;
@@ -31,26 +58,31 @@ public class ScriptAITool implements AITool {
         this.scriptFile = scriptFile;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() {
         return name;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return description;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return schema;
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return categories;
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         return CompletableFuture.supplyAsync(() -> {

@@ -3,6 +3,7 @@ package io.github.mcpaimon.common;
 import io.github.mcpaimon.api.database.IAIDatabase;
 import io.github.mcpaimon.api.model.*;
 import io.github.mcpaimon.api.provider.IAIAccountProvider;
+import io.github.mcpaimon.common.client.MCAgentsAPIClient;
 import io.github.mcpaimon.tools.AITool;
 
 import javax.crypto.Cipher;
@@ -17,10 +18,25 @@ import java.util.function.BiFunction;
 import java.util.logging.Logger;
 
 /**
- * Provides the main workflow integration for the AI system, handling prompt sending,
- * tool execution loops, and managing core AI functionalities including platforms,
- * models, accounts, active sessions, tools, and categories.
- * API Tokens are automatically encrypted before being stored in the database.
+ * The single entry point to everything MCAgents can do.
+ *
+ * <p>This class is the whole public surface of the {@code common} module: it
+ * owns the storage backend and the AI workflow client, keeps both private, and
+ * exposes the operations built on top of them — registering platforms and
+ * models, managing accounts, tokens and active sessions, holding the tool and
+ * category registries, running the prompt and tool workflow, and writing
+ * logs.</p>
+ *
+ * <p>Nothing outside this module ever holds an {@link IAIDatabase} or a
+ * workflow client. Callers build a provider with
+ * {@link #create(String, Map, String, int, Logger)}, which selects the backend
+ * named by {@code database.type} and wires the default client, and then talk to
+ * this class only. That keeps the concrete backends and the HTTP client
+ * unreachable from the platform layer and leaves exactly one way to reach the
+ * AI.</p>
+ *
+ * <p>API tokens are encrypted with AES before they are stored and decrypted on
+ * read, so a backend never sees a token in plain text.</p>
  */
 public class MCAgentsProvider {
     /**
@@ -34,10 +50,23 @@ public class MCAgentsProvider {
     private final int maxWorkflowIterations;
     
     /**
-     * The database interface for data retrieval and storage.
+     * The storage backend every persistence call is delegated to.
+     *
+     * <p>Deliberately private: no module outside {@code common} ever holds an
+     * {@link IAIDatabase}, so the concrete backends stay unreachable and this
+     * class is the only way to persistence.</p>
      */
     private final IAIDatabase database;
-    
+
+    /**
+     * The client every call to an AI platform goes through.
+     *
+     * <p>Owned here rather than passed in per call, so the workflow methods
+     * take only the arguments that describe the request and no caller needs to
+     * know which client implementation is in use.</p>
+     */
+    private final IAIWorkflowClient workflowClient;
+
     /**
      * A thread-safe map storing registered AI tools by their names.
      */
@@ -79,16 +108,25 @@ public class MCAgentsProvider {
     private final Logger logger;
 
     /**
-     * Constructs a new MCAgentsProvider instance.
+     * Constructs a provider around a backend and a workflow client.
      *
-     * @param database              The database implementation.
-     * @param tokenSecret           The secret key string used for encryption.
-     * @param maxWorkflowIterations The maximum number of tool iterations to prevent infinite loops.
-     * @param logger                The plugin logger used for all console output. When {@code null}
-     *                              a logger named {@code MCAgents} is used as a fallback.
+     * <p>Package-private on purpose. A backend is built by
+     * {@link DatabaseFactory} and never handed out, so the only way in from
+     * outside this module is {@link #create(String, Map, String, int, Logger)}
+     * — which is what keeps this class the single source of truth. Tests inside
+     * this package use this constructor to inject a stub backend or client.</p>
+     *
+     * @param database              The storage backend to delegate persistence to.
+     * @param workflowClient        The client to reach AI platforms through.
+     * @param tokenSecret           The secret string API tokens are encrypted with.
+     * @param maxWorkflowIterations The maximum number of tool iterations per prompt,
+     *                              which stops a tool loop from running forever.
+     * @param logger                The plugin logger used for all console output. When
+     *                              {@code null} a logger named {@code MCAgents} is used.
      */
-    public MCAgentsProvider(IAIDatabase database, String tokenSecret, int maxWorkflowIterations, Logger logger) {
-        this.database = database;
+    MCAgentsProvider(IAIDatabase database, IAIWorkflowClient workflowClient, String tokenSecret, int maxWorkflowIterations, Logger logger) {
+        this.database = Objects.requireNonNull(database, "database");
+        this.workflowClient = Objects.requireNonNull(workflowClient, "workflowClient");
         this.secretKey = generateEncryptionKey(tokenSecret);
         this.secureRandom = new SecureRandom();
         this.maxWorkflowIterations = maxWorkflowIterations;
@@ -96,15 +134,45 @@ public class MCAgentsProvider {
     }
 
     /**
-     * Backward-compatible constructor for callers without a plugin logger. Falls back to a logger
-     * named {@code MCAgents}.
+     * Builds the storage backend named by {@code database.type}, wires the
+     * default AI workflow client, and returns the provider around both.
      *
-     * @param database              The database implementation.
-     * @param tokenSecret           The secret key string used for encryption.
-     * @param maxWorkflowIterations The maximum number of tool iterations to prevent infinite loops.
+     * <p>This is the sanctioned way to bring MCAgents up: neither the backend
+     * nor the client is ever handed out, so no caller can hold one and bypass
+     * this class. The returned provider is ready to use — a local backend
+     * creates its schema while it connects, and the central API server owns its
+     * own schema.</p>
+     *
+     * @param type                  The configured database type — {@code sqlite} (the
+     *                              default), {@code mysql}, {@code postgresql},
+     *                              {@code mongodb}, or {@code api}.
+     * @param options               The connection settings of that type's configuration
+     *                              section; see {@link DatabaseFactory} for the keys each
+     *                              type reads. The SQLite {@code file} option must already
+     *                              be a resolved path, because this module never guesses a
+     *                              plugin data folder.
+     * @param tokenSecret           The secret string API tokens are encrypted with.
+     * @param maxWorkflowIterations The maximum number of tool iterations per prompt.
+     * @param logger                The plugin logger used for all console output.
+     * @return The provider, ready for use.
+     * @throws IllegalArgumentException When the database type is unknown.
      */
-    public MCAgentsProvider(IAIDatabase database, String tokenSecret, int maxWorkflowIterations) {
-        this(database, tokenSecret, maxWorkflowIterations, Logger.getLogger("MCAgents"));
+    public static MCAgentsProvider create(String type, Map<String, Object> options, String tokenSecret, int maxWorkflowIterations, Logger logger) {
+        return new MCAgentsProvider(DatabaseFactory.create(type, options), new MCAgentsAPIClient(), tokenSecret, maxWorkflowIterations, logger);
+    }
+
+    /**
+     * Reports whether storage lives behind the MCAgents central API server
+     * rather than in a database this process reaches directly.
+     *
+     * <p>Lets the platform layer treat a remote store differently — waiting for
+     * it, or warning about it — without naming or importing a concrete
+     * backend.</p>
+     *
+     * @return True when the central API server backs this provider.
+     */
+    public boolean isRemoteStorage() {
+        return DatabaseFactory.isRemote(this.database);
     }
 
     /**
@@ -389,21 +457,28 @@ public class MCAgentsProvider {
     }
 
     /**
-     * @return The prompt registered under the given id, or {@code null} if none.
+     * Looks a registered prompt up by its id.
+     *
+     * @param id The prompt id.
+     * @return The prompt registered under that id, or {@code null} when none is.
      */
     public PromptEntry getPrompt(String id) {
         return this.prompts.get(id);
     }
 
     /**
-     * @return A snapshot of all registered prompt ids.
+     * Lists the ids of every registered prompt.
+     *
+     * @return A snapshot of the ids, unaffected by later registrations.
      */
     public List<String> getPromptIds() {
         return new ArrayList<>(this.prompts.keySet());
     }
 
     /**
-     * @return A snapshot of all registered prompt entries.
+     * Lists every registered prompt.
+     *
+     * @return A snapshot of the entries, unaffected by later registrations.
      */
     public List<PromptEntry> getPromptEntries() {
         return new ArrayList<>(this.prompts.values());
@@ -605,11 +680,10 @@ public class MCAgentsProvider {
      * @param platformId The ID of the AI platform.
      * @param modelId    The ID of the AI model.
      * @param prompt     The user's input prompt.
-     * @param aiClient   The client used to communicate with the AI API.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPrompt(IAIAccountProvider provider, int platformId, String modelId, String prompt, IAIWorkflowClient aiClient) {
-        return sendPrompt(provider.getAccountType(), provider.getAccountUuid(), platformId, modelId, prompt, aiClient, null);
+    public CompletableFuture<AIResponse> sendPrompt(IAIAccountProvider provider, int platformId, String modelId, String prompt) {
+        return sendPrompt(provider.getAccountType(), provider.getAccountUuid(), platformId, modelId, prompt, null);
     }
 
     /**
@@ -620,11 +694,10 @@ public class MCAgentsProvider {
      * @param platformId  The ID of the AI platform.
      * @param modelId     The ID of the AI model.
      * @param prompt      The user's input prompt.
-     * @param aiClient    The client used to communicate with the AI API.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, int platformId, String modelId, String prompt, IAIWorkflowClient aiClient) {
-        return sendPrompt(accountType, accountUuid, platformId, modelId, prompt, aiClient, null);
+    public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, int platformId, String modelId, String prompt) {
+        return sendPrompt(accountType, accountUuid, platformId, modelId, prompt, null);
     }
 
     /**
@@ -636,11 +709,10 @@ public class MCAgentsProvider {
      * @param platformId            The ID of the AI platform.
      * @param modelId               The ID of the AI model.
      * @param prompt                The user's input prompt.
-     * @param aiClient              The client used to communicate with the AI API.
      * @param preSummaryInterceptor A function to intercept and modify tool results before sending to the AI.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, int platformId, String modelId, String prompt, IAIWorkflowClient aiClient, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
+    public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, int platformId, String modelId, String prompt, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
         String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
 
         return this.fetchAccount(type, accountUuid, platformId).thenCompose(accountOpt -> {
@@ -655,7 +727,7 @@ public class MCAgentsProvider {
                 AIPlatform platform = platformOpt.get();
                 
                 // Start the multi-step execution loop
-                return executeWorkflowLoop(platform, modelId, account, prompt, "", 0, aiClient, preSummaryInterceptor, 0, 0, 0);
+                return executeWorkflowLoop(platform, modelId, account, prompt, "", 0, preSummaryInterceptor, 0, 0, 0);
             });
         });
     }
@@ -672,10 +744,9 @@ public class MCAgentsProvider {
      * @param modelId     The ID of the AI model.
      * @param history     The prior conversation turns, oldest first; may be empty for a new chat.
      * @param message     The new user message continuing the conversation.
-     * @param aiClient    The client used to communicate with the AI API.
      * @return A CompletableFuture containing the AI's reply.
      */
-    public CompletableFuture<AIResponse> continueChat(String accountType, String accountUuid, int platformId, String modelId, List<ChatMessage> history, String message, IAIWorkflowClient aiClient) {
+    public CompletableFuture<AIResponse> continueChat(String accountType, String accountUuid, int platformId, String modelId, List<ChatMessage> history, String message) {
         String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
         List<ChatMessage> priorTurns = (history == null) ? Collections.emptyList() : List.copyOf(history);
 
@@ -688,7 +759,7 @@ public class MCAgentsProvider {
             return this.database.getPlatform(platformId).thenCompose(platformOpt -> {
                 if (platformOpt.isEmpty()) return CompletableFuture.completedFuture(new AIResponse("Error: Platform not found.", 0, 0, 0));
 
-                return aiClient.continueChat(platformOpt.get(), modelId, account, priorTurns, message);
+                return this.workflowClient.continueChat(platformOpt.get(), modelId, account, priorTurns, message);
             });
         });
     }
@@ -707,11 +778,10 @@ public class MCAgentsProvider {
      * @param modelId     The ID of the AI model.
      * @param history     The prior conversation turns, oldest first; may be empty for a new chat.
      * @param message     The new user message continuing the conversation.
-     * @param aiClient    The client used to communicate with the AI API.
      * @return A CompletableFuture containing the AI's reply.
      */
-    public CompletableFuture<AIResponse> continueChatWithTools(String accountType, String accountUuid, int platformId, String modelId, List<ChatMessage> history, String message, IAIWorkflowClient aiClient) {
-        return sendPrompt(accountType, accountUuid, platformId, modelId, composeConversation(history, message), aiClient);
+    public CompletableFuture<AIResponse> continueChatWithTools(String accountType, String accountUuid, int platformId, String modelId, List<ChatMessage> history, String message) {
+        return sendPrompt(accountType, accountUuid, platformId, modelId, composeConversation(history, message));
     }
 
     /**
@@ -739,6 +809,61 @@ public class MCAgentsProvider {
     }
 
     /**
+     * Asks the AI which of the candidate tools fit a prompt, in one cheap call.
+     *
+     * <p>Only the candidates' names and descriptions are sent, never their JSON
+     * schemas, so the whole suggestion costs a single request no matter how
+     * many tools are offered. The account's active session decides which
+     * platform and model answer.</p>
+     *
+     * <p>This is advisory and never changes anything: the caller decides what
+     * to do with the names. It is also best effort — no active session, no
+     * platform, or any failure resolves to an empty list rather than an
+     * exceptional future, so a suggestion can never break the operation it was
+     * offered alongside.</p>
+     *
+     * @param account    The account whose active session answers the call.
+     * @param prompt     The prompt the candidates are matched against.
+     * @param candidates The tools to consider; an empty list resolves to an empty result.
+     * @return A future resolving to the names of the fitting tools, in candidate order.
+     */
+    public CompletableFuture<List<String>> suggestTools(AIAccount account, String prompt, List<AITool> candidates) {
+        List<AITool> offered = (candidates == null) ? Collections.emptyList() : List.copyOf(candidates);
+        if (account == null || offered.isEmpty()) {
+            return CompletableFuture.completedFuture(Collections.emptyList());
+        }
+
+        return getActiveSession(account.accountType(), account.accountUuid()).thenCompose(sessionOpt -> {
+            if (sessionOpt.isEmpty()) {
+                return CompletableFuture.completedFuture(Collections.<String>emptyList());
+            }
+            AIActiveSession session = sessionOpt.get();
+
+            return this.database.getPlatform(session.platformId()).thenCompose(platformOpt -> {
+                if (platformOpt.isEmpty()) {
+                    return CompletableFuture.completedFuture(Collections.<String>emptyList());
+                }
+                return this.workflowClient
+                        .selectTools(platformOpt.get(), session.modelId(), account, prompt, offered)
+                        .thenApply(result -> {
+                            List<String> selected = result.data();
+                            if (selected == null || selected.isEmpty()) {
+                                return Collections.<String>emptyList();
+                            }
+                            // Keep candidate order and drop anything the AI invented.
+                            List<String> fitting = new ArrayList<>();
+                            for (AITool candidate : offered) {
+                                if (selected.contains(candidate.getName())) {
+                                    fitting.add(candidate.getName());
+                                }
+                            }
+                            return fitting;
+                        });
+            });
+        }).exceptionally(e -> Collections.emptyList());
+    }
+
+    /**
      * Sends a prompt to the AI restricted to a specific set of tools, using a dynamic account provider.
      * This is a convenience overload that delegates to the full implementation without an interceptor.
      *
@@ -747,11 +872,10 @@ public class MCAgentsProvider {
      * @param modelId    The ID of the AI model.
      * @param prompt     The user's input prompt.
      * @param tools      The explicit set of tools the AI is allowed to use.
-     * @param aiClient   The client used to communicate with the AI API.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPromptWithTools(IAIAccountProvider provider, int platformId, String modelId, String prompt, List<AITool> tools, IAIWorkflowClient aiClient) {
-        return sendPromptWithTools(provider.getAccountType(), provider.getAccountUuid(), platformId, modelId, prompt, tools, aiClient, null);
+    public CompletableFuture<AIResponse> sendPromptWithTools(IAIAccountProvider provider, int platformId, String modelId, String prompt, List<AITool> tools) {
+        return sendPromptWithTools(provider.getAccountType(), provider.getAccountUuid(), platformId, modelId, prompt, tools, null);
     }
 
     /**
@@ -764,11 +888,10 @@ public class MCAgentsProvider {
      * @param modelId     The ID of the AI model.
      * @param prompt      The user's input prompt.
      * @param tools       The explicit set of tools the AI is allowed to use.
-     * @param aiClient    The client used to communicate with the AI API.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, int platformId, String modelId, String prompt, List<AITool> tools, IAIWorkflowClient aiClient) {
-        return sendPromptWithTools(accountType, accountUuid, platformId, modelId, prompt, tools, aiClient, null);
+    public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, int platformId, String modelId, String prompt, List<AITool> tools) {
+        return sendPromptWithTools(accountType, accountUuid, platformId, modelId, prompt, tools, null);
     }
 
     /**
@@ -785,11 +908,10 @@ public class MCAgentsProvider {
      * @param modelId               The ID of the AI model.
      * @param prompt                The user's input prompt.
      * @param tools                 The explicit set of tools the AI is allowed to use.
-     * @param aiClient              The client used to communicate with the AI API.
      * @param preSummaryInterceptor A function to intercept and modify tool results before sending to the AI.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, int platformId, String modelId, String prompt, List<AITool> tools, IAIWorkflowClient aiClient, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
+    public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, int platformId, String modelId, String prompt, List<AITool> tools, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
         String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
         List<AITool> providedTools = (tools == null) ? Collections.emptyList() : new ArrayList<>(tools);
 
@@ -805,7 +927,7 @@ public class MCAgentsProvider {
                 AIPlatform platform = platformOpt.get();
 
                 // Start the multi-step execution loop using only the provided tools
-                return executeWorkflowLoopWithTools(platform, modelId, account, prompt, providedTools, "", 0, aiClient, preSummaryInterceptor, 0, 0, 0);
+                return executeWorkflowLoopWithTools(platform, modelId, account, prompt, providedTools, "", 0, preSummaryInterceptor, 0, 0, 0);
             });
         });
     }
@@ -815,13 +937,13 @@ public class MCAgentsProvider {
      */
     private CompletableFuture<AIResponse> executeWorkflowLoop(
             AIPlatform platform, String modelId, AIAccount account, String originalPrompt, 
-            String accumulatedToolResults, int currentIteration, IAIWorkflowClient aiClient, 
+            String accumulatedToolResults, int currentIteration, 
             BiFunction<AIAccount, String, String> preSummaryInterceptor, 
             int accumulatedPromptTokens, int accumulatedCompletionTokens, int accumulatedTotalTokens) {
 
         // Force termination if the iteration limit is reached to prevent infinite loops
         if (currentIteration >= this.maxWorkflowIterations) {
-            return finalizeWorkflow(platform, modelId, account, originalPrompt, accumulatedToolResults, aiClient, preSummaryInterceptor, accumulatedPromptTokens, accumulatedCompletionTokens, accumulatedTotalTokens);
+            return finalizeWorkflow(platform, modelId, account, originalPrompt, accumulatedToolResults, preSummaryInterceptor, accumulatedPromptTokens, accumulatedCompletionTokens, accumulatedTotalTokens);
         }
 
         // Provide context to the AI so it knows what has already been executed
@@ -833,7 +955,7 @@ public class MCAgentsProvider {
         final String finalDecisionPrompt = decisionPrompt;
         
         // Step 1: AI selects, in a single call, every category relevant to the prompt.
-        return aiClient.decideCategories(platform, modelId, account, finalDecisionPrompt, this.getAllCategories()).thenCompose(categoryResult -> {
+        return this.workflowClient.decideCategories(platform, modelId, account, finalDecisionPrompt, this.getAllCategories()).thenCompose(categoryResult -> {
             List<AITool> categoryTools = new ArrayList<>();
             List<String> selectedCategories = categoryResult.data();
 
@@ -853,12 +975,12 @@ public class MCAgentsProvider {
             // No category matched any tool: nothing to run, so answer directly.
             if (categoryTools.isEmpty()) {
                 String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
-                return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, aiClient, preSummaryInterceptor, afterCategoryPromptTokens, afterCategoryCompletionTokens, afterCategoryTotalTokens);
+                return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, preSummaryInterceptor, afterCategoryPromptTokens, afterCategoryCompletionTokens, afterCategoryTotalTokens);
             }
 
             // Step 2: Narrow the candidate tools using only their names and descriptions (no JSON
             // schema), so the expensive full tool bodies are only sent for the finalists.
-            return aiClient.selectTools(platform, modelId, account, finalDecisionPrompt, categoryTools).thenCompose(nameResult -> {
+            return this.workflowClient.selectTools(platform, modelId, account, finalDecisionPrompt, categoryTools).thenCompose(nameResult -> {
                 List<String> selectedNames = nameResult.data();
                 List<AITool> selectedTools = new ArrayList<>();
                 if (selectedNames != null && !selectedNames.isEmpty()) {
@@ -876,12 +998,12 @@ public class MCAgentsProvider {
                 // The narrowing found nothing relevant: answer directly instead of sending full bodies.
                 if (selectedTools.isEmpty()) {
                     String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
-                    return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, aiClient, preSummaryInterceptor, afterSelectPromptTokens, afterSelectCompletionTokens, afterSelectTotalTokens);
+                    return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, preSummaryInterceptor, afterSelectPromptTokens, afterSelectCompletionTokens, afterSelectTotalTokens);
                 }
 
                 // Step 3 (final selection): send the full bodies (name, description, JSON schema) of
                 // only the selected tools so the AI can produce concrete tool calls with arguments.
-                return aiClient.decideTools(platform, modelId, account, finalDecisionPrompt, selectedTools).thenCompose(toolResult -> {
+                return this.workflowClient.decideTools(platform, modelId, account, finalDecisionPrompt, selectedTools).thenCompose(toolResult -> {
                     List<ToolCall> toolCalls = toolResult.data();
 
                     int newPromptTokens = afterSelectPromptTokens + toolResult.promptTokens();
@@ -891,7 +1013,7 @@ public class MCAgentsProvider {
                     // Trigger condition: AI decides to stop by not calling any tools
                     if (toolCalls == null || toolCalls.isEmpty()) {
                         String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
-                        return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, aiClient, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
+                        return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
                     }
 
                     // Execute the chosen tools
@@ -911,7 +1033,7 @@ public class MCAgentsProvider {
                         }
 
                         // Recursive call for the next iteration
-                        return executeWorkflowLoop(platform, modelId, account, originalPrompt, newResults.toString(), currentIteration + 1, aiClient, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
+                        return executeWorkflowLoop(platform, modelId, account, originalPrompt, newResults.toString(), currentIteration + 1, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
                     });
                 });
             });
@@ -926,12 +1048,12 @@ public class MCAgentsProvider {
     private CompletableFuture<AIResponse> executeWorkflowLoopWithTools(
             AIPlatform platform, String modelId, AIAccount account, String originalPrompt,
             List<AITool> providedTools, String accumulatedToolResults, int currentIteration,
-            IAIWorkflowClient aiClient, BiFunction<AIAccount, String, String> preSummaryInterceptor,
+            BiFunction<AIAccount, String, String> preSummaryInterceptor,
             int accumulatedPromptTokens, int accumulatedCompletionTokens, int accumulatedTotalTokens) {
 
         // Force termination if the iteration limit is reached to prevent infinite loops
         if (currentIteration >= this.maxWorkflowIterations) {
-            return finalizeWorkflow(platform, modelId, account, originalPrompt, accumulatedToolResults, aiClient, preSummaryInterceptor, accumulatedPromptTokens, accumulatedCompletionTokens, accumulatedTotalTokens);
+            return finalizeWorkflow(platform, modelId, account, originalPrompt, accumulatedToolResults, preSummaryInterceptor, accumulatedPromptTokens, accumulatedCompletionTokens, accumulatedTotalTokens);
         }
 
         // Provide context to the AI so it knows what has already been executed
@@ -949,7 +1071,7 @@ public class MCAgentsProvider {
         }
 
         // Skip category selection: let the AI choose only from the explicitly provided tools
-        return aiClient.decideTools(platform, modelId, account, finalDecisionPrompt, providedTools).thenCompose(toolResult -> {
+        return this.workflowClient.decideTools(platform, modelId, account, finalDecisionPrompt, providedTools).thenCompose(toolResult -> {
             List<ToolCall> toolCalls = toolResult.data();
 
             int newPromptTokens = accumulatedPromptTokens + toolResult.promptTokens();
@@ -959,7 +1081,7 @@ public class MCAgentsProvider {
             // Trigger condition: AI decides to stop by not calling any tools
             if (toolCalls == null || toolCalls.isEmpty()) {
                 String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
-                return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, aiClient, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
+                return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
             }
 
             // Execute the chosen tools, resolving them from the provided set
@@ -978,7 +1100,7 @@ public class MCAgentsProvider {
                 }
 
                 // Recursive call for the next iteration
-                return executeWorkflowLoopWithTools(platform, modelId, account, originalPrompt, providedTools, newResults.toString(), currentIteration + 1, aiClient, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
+                return executeWorkflowLoopWithTools(platform, modelId, account, originalPrompt, providedTools, newResults.toString(), currentIteration + 1, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
             });
         });
     }
@@ -988,7 +1110,7 @@ public class MCAgentsProvider {
      */
     private CompletableFuture<AIResponse> finalizeWorkflow(
             AIPlatform platform, String modelId, AIAccount account, String originalPrompt, 
-            String toolResults, IAIWorkflowClient aiClient, BiFunction<AIAccount, String, String> preSummaryInterceptor,
+            String toolResults, BiFunction<AIAccount, String, String> preSummaryInterceptor,
             int promptTokens, int completionTokens, int totalTokens) {
         
         String finalToolResults = toolResults;
@@ -996,7 +1118,7 @@ public class MCAgentsProvider {
             finalToolResults = preSummaryInterceptor.apply(account, finalToolResults);
         }
         
-        return aiClient.generateFinalSummary(platform, modelId, account, originalPrompt, finalToolResults).thenApply(finalResponse -> 
+        return this.workflowClient.generateFinalSummary(platform, modelId, account, originalPrompt, finalToolResults).thenApply(finalResponse -> 
             new AIResponse(
                 finalResponse.content(),
                 promptTokens + finalResponse.promptTokens(),
@@ -1031,23 +1153,41 @@ public class MCAgentsProvider {
     }
 
     /**
-     * Record representing a tool call decision from the AI.
+     * One tool call the AI decided to make.
+     *
+     * @param toolName  The name of the tool to run.
+     * @param arguments The arguments the AI supplied, keyed by parameter name.
      */
     public record ToolCall(String toolName, Map<String, Object> arguments) {}
     
     /**
-     * Record representing the final response text and token usages from the AI interaction.
+     * The answer an interaction produced, with what it cost.
+     *
+     * @param content          The answer text shown to the account.
+     * @param promptTokens     The tokens the request consumed.
+     * @param completionTokens The tokens the answer consumed.
+     * @param totalTokens      The two added together, as the platform reported them.
      */
     public record AIResponse(String content, int promptTokens, int completionTokens, int totalTokens) {}
 
     /**
-     * Record representing a single turn of an ongoing conversation. The role is either
-     * {@code user} (the account's message) or {@code assistant} (the AI's reply).
+     * A single turn of an ongoing conversation.
+     *
+     * @param role    Who spoke: {@code user} for the account's message,
+     *                {@code assistant} for the AI's reply.
+     * @param content What was said.
      */
     public record ChatMessage(String role, String content) {}
 
     /**
-     * Record representing the result of an AI workflow step, generic over its data type.
+     * The result of one workflow step, carrying its own token cost so the whole
+     * prompt can be accounted for across every step it took.
+     *
+     * @param <T>              The kind of decision this step produced.
+     * @param data             The decision itself.
+     * @param promptTokens     The tokens the step's request consumed.
+     * @param completionTokens The tokens the step's answer consumed.
+     * @param totalTokens      The two added together, as the platform reported them.
      */
     public record AIWorkflowResult<T>(T data, int promptTokens, int completionTokens, int totalTokens) {}
 
@@ -1056,8 +1196,16 @@ public class MCAgentsProvider {
      * should be limited to. An empty tool list means the full auto-selection workflow is used;
      * a non-empty list restricts the AI to those tools, which also makes the entry a
      * tool-specific test.
+     *
+     * @param id     The prompt id, unique within the registry.
+     * @param prompt The prompt text.
+     * @param tools  The tool names the prompt is limited to; empty runs the full workflow.
      */
     public record PromptEntry(String id, String prompt, List<String> tools) {
+        /**
+         * Normalizes the tool list so an entry always carries an immutable
+         * list, whether it was built with null, a mutable list, or none.
+         */
         public PromptEntry {
             tools = (tools == null) ? List.of() : List.copyOf(tools);
         }
@@ -1068,10 +1216,19 @@ public class MCAgentsProvider {
      * (which owns the concrete file formats), keeping this pure Java module format agnostic.
      */
     public interface StorageBackend {
-        /** Persists a category to {@code categories.json}. */
+        /**
+         * Persists a newly registered category.
+         *
+         * @param categoryId  The category id.
+         * @param description The description the AI selects the category by.
+         */
         void persistCategory(String categoryId, String description);
 
-        /** Persists a prompt to {@code prompts.json}. */
+        /**
+         * Persists a newly registered prompt.
+         *
+         * @param entry The prompt to write.
+         */
         void persistPrompt(PromptEntry entry);
     }
 
@@ -1079,8 +1236,46 @@ public class MCAgentsProvider {
      * Client interface for managing the AI workflow calls and generating summaries.
      */
     public interface IAIWorkflowClient {
+
+        /**
+         * Asks the AI which tool categories are relevant to a prompt, in one
+         * call, so only those categories' tools are considered afterwards.
+         *
+         * @param platform   The AI platform to call.
+         * @param modelId    The model to call.
+         * @param account    The account whose token authorizes the call.
+         * @param prompt     The prompt being answered.
+         * @param categories The registered categories, keyed by id, with the
+         *                   descriptions the AI decides from.
+         * @return A future resolving to the selected category ids and the call's token cost.
+         */
         CompletableFuture<AIWorkflowResult<List<String>>> decideCategories(AIPlatform platform, String modelId, AIAccount account, String prompt, Map<String, String> categories);
+
+        /**
+         * Sends the shortlisted tools with their full bodies and asks the AI
+         * which to call and with what arguments.
+         *
+         * @param platform The AI platform to call.
+         * @param modelId  The model to call.
+         * @param account  The account whose token authorizes the call.
+         * @param prompt   The prompt being answered.
+         * @param tools    The shortlisted tools, sent with name, description, and schema.
+         * @return A future resolving to the calls the AI wants made — empty when
+         *         it has enough to answer — and the call's token cost.
+         */
         CompletableFuture<AIWorkflowResult<List<ToolCall>>> decideTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools);
+
+        /**
+         * Asks the AI to turn the accumulated tool results into the answer the
+         * account actually sees.
+         *
+         * @param platform       The AI platform to call.
+         * @param modelId        The model to call.
+         * @param account        The account whose token authorizes the call.
+         * @param originalPrompt The prompt that started the workflow.
+         * @param toolResults    Everything the tools returned, as text.
+         * @return A future resolving to the final answer and its token cost.
+         */
         CompletableFuture<AIResponse> generateFinalSummary(AIPlatform platform, String modelId, AIAccount account, String originalPrompt, String toolResults);
 
         /**

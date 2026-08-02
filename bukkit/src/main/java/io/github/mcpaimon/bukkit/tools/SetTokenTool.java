@@ -18,18 +18,29 @@ import java.util.concurrent.CompletableFuture;
  */
 public class SetTokenTool implements AITool {
 
+    /**
+     * The provider this tool stores the token through.
+     */
     private final MCAgentsProvider provider;
 
+    /**
+     * Constructs the tool.
+     *
+     * @param provider The provider the tool stores the token through.
+     */
     public SetTokenTool(MCAgentsProvider provider) {
         this.provider = provider;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() { return "set_token"; }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() { return "Sets the AI token for the account. Provide 'platformName' (e.g., openai) to set it for a specific platform. Can optionally specify 'targetAccountType' and 'targetAccountUuid' to set for another entity like a clan."; }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -44,11 +55,13 @@ public class SetTokenTool implements AITool {
                 + "}";
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return List.of("account_management");
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         String token = (String) arguments.get("token");

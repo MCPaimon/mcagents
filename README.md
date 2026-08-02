@@ -2,19 +2,29 @@
 
 The MCPaimon Minecraft AI framework, assembled as a single Gradle multi project
 build. Every module shares one semantic version (`project-version`, currently
-`1.0.0`) and the group `io.github.mcpaimon`.
+`2.0.0`) and the group `io.github.mcpaimon`.
 
 ## Modules
 
 | Module | Path | Artifact | Description |
 |---|---|---|---|
-| api | `api/` | `io.github.mcpaimon:api` | Pure Java interfaces and immutable data models. |
+| api | `api/` | `io.github.mcpaimon:mcagents-api` | Pure Java interfaces and immutable data models. |
 | tools | `tools/` | `io.github.mcpaimon:mcagents-tools` | Pure Java tool creation contracts (the `AITool` interface). |
-| common | `common/` | `io.github.mcpaimon:common` | Cross platform data layer and remote API client. |
-| bukkit | `bukkit/` | `io.github.mcpaimon:bukkit` | Shared Bukkit platform core: the `/ai` command, chat listener, and built-in AI tools. |
-| spigotmc | `platforms/spigotmc/` | `io.github.mcpaimon:spigotmc` | SpigotMC plugin (`MCAgentsSpigotMC`). |
-| papermc | `platforms/papermc/` | `io.github.mcpaimon:papermc` | PaperMC plugin (`MCAgentsPaperMC`). |
-| foliamc | `platforms/foliamc/` | `io.github.mcpaimon:foliamc` | FoliaMC plugin (`MCAgentsFoliaMC`). |
+| common | `common/` | `io.github.mcpaimon:mcagents-common` | Cross platform data layer, AI workflow, and the `MCAgentsProvider` entry point. |
+| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | Shared Bukkit platform core: the `/ai` command, chat listener, and built-in AI tools. |
+| spigotmc | `platforms/spigotmc/` | not published | SpigotMC plugin (`MCAgentsSpigotMC`). |
+| papermc | `platforms/papermc/` | not published | PaperMC plugin (`MCAgentsPaperMC`). |
+| foliamc | `platforms/foliamc/` | not published | FoliaMC plugin (`MCAgentsFoliaMC`). |
+
+## The provider
+
+`MCAgentsProvider` is the single source of truth: it owns the storage backend
+and the AI workflow client, keeps both private, and is the only type the bukkit
+and platform layers talk to. Build one with `MCAgentsProvider.create(...)`,
+which selects the backend named by `database.type` — a concrete backend is
+never constructed by a caller. The rule is enforced by a test that fails the
+build when platform code names a backend, `IAIDatabase`, or the workflow
+client.
 
 ## Build
 
@@ -23,8 +33,10 @@ build. Every module shares one semantic version (`project-version`, currently
 ```
 
 Each `platforms/<target>` module produces a runnable plugin jar through the
-Shadow plugin. Publishing targets the `MCPaimon/mcagents` GitHub Packages
-repository and requires `GITHUB_ACTOR` and `GITHUB_TOKEN`.
+Shadow plugin. Publishing covers the four library modules (`api`, `tools`,
+`common`, `bukkit`) and targets the `MCPaimon/mcagents` GitHub Packages
+repository, requiring `GITHUB_ACTOR` and `GITHUB_TOKEN`. The platform modules
+are distributed as plugin jars, not as published artifacts.
 
 ## Databases
 
@@ -34,6 +46,7 @@ logs in the backend selected by `database.type` in `config.yml`:
 | Type | Backend |
 |---|---|
 | `sqlite` (default) | Local file database (`database.sqlite.file`). |
+| `mysql` | MySQL or MariaDB server (`database.mysql.*`). |
 | `postgresql` | PostgreSQL server (`database.postgresql.*`). |
 | `mongodb` | MongoDB server (`database.mongodb.uri`, `database.mongodb.database`). |
 | `api` | The central API server (see below). |
@@ -53,8 +66,9 @@ database:
     token: "your-api-token"
 ```
 
-The client (`io.github.mcpaimon.common.database.api.MCAgentsAPI`) talks to the
-server under the `/api/mcagents` route using a Bearer token. Extensions
+The backend behind that type talks to the server under the `/api/mcagents`
+route using a Bearer token; like every backend it is internal to the `common`
+module and reached only through `MCAgentsProvider`. Extensions
 (PlayerTools, ServerTools, and others) only add tools to this plugin — they do
 not need their own routes on the central server.
 

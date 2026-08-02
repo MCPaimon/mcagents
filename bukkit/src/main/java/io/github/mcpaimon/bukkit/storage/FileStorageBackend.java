@@ -32,11 +32,24 @@ import java.util.logging.Logger;
  */
 public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
 
+    /**
+     * The JSON codec used for both registries. Pretty printed because an
+     * operator edits the files by hand, and given a custom prompt reader so an
+     * entry written in the older shape still loads.
+     */
     private static final Gson GSON = new GsonBuilder()
             .setPrettyPrinting()
             .registerTypeAdapter(PromptJson.class, new PromptJsonDeserializer())
             .create();
+    /**
+     * The shape {@code categories.json} is parsed into: category id to
+     * description, insertion ordered so the file keeps its hand-written order.
+     */
     private static final Type CATEGORY_MAP_TYPE = new TypeToken<LinkedHashMap<String, String>>() {}.getType();
+    /**
+     * The shape {@code prompts.json} is parsed into: prompt id to entry,
+     * insertion ordered so the file keeps its hand-written order.
+     */
     private static final Type PROMPT_MAP_TYPE = new TypeToken<LinkedHashMap<String, PromptJson>>() {}.getType();
 
     /** JSON shape of one prompts.json entry: the prompt text and a list of tool names. */
@@ -55,6 +68,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
      * ignored so one bad entry never fails the whole file.
      */
     private static final class PromptJsonDeserializer implements JsonDeserializer<PromptJson> {
+        /** {@inheritDoc} */
         @Override
         public PromptJson deserialize(JsonElement json, Type typeOfT, JsonDeserializationContext context) {
             JsonObject obj = json.getAsJsonObject();
@@ -84,12 +98,27 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         return tools;
     }
 
+    /**
+     * The plugin data folder both registry files live in.
+     */
     private final File dataDir;
+    /**
+     * The {@code categories.json} file.
+     */
     private final File categoriesFile;
+    /**
+     * The {@code prompts.json} file holding the console's server prompts.
+     */
     private final File promptsFile;
+    /**
+     * The plugin logger used to report a file that could not be read or
+     * written.
+     */
     private final Logger logger;
 
     /**
+     * Constructs the backend over the two registry files in the data folder.
+     *
      * @param dataDir The plugin data folder ({@code plugins/MCAgents}).
      * @param logger  The plugin logger.
      */
@@ -100,6 +129,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         this.logger = logger;
     }
 
+    /** {@inheritDoc} */
     @Override
     public synchronized void persistCategory(String categoryId, String description) {
         try {
@@ -112,6 +142,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public synchronized void persistPrompt(PromptEntry entry) {
         try {
@@ -182,6 +213,15 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         logger.info("Migrated " + yaml.getKeys(false).size() + " entries from legacy " + legacyFile.getName() + " into prompts.json.");
     }
 
+    /**
+     * Reads {@code categories.json}.
+     *
+     * <p>A missing, unreadable, or malformed file yields an empty map rather
+     * than an exception, so a broken registry never stops the plugin from
+     * enabling.</p>
+     *
+     * @return The stored categories, empty when the file could not be read.
+     */
     private Map<String, String> readCategories() {
         if (!categoriesFile.exists()) {
             return new LinkedHashMap<>();
@@ -196,6 +236,12 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         }
     }
 
+    /**
+     * Reads {@code prompts.json}, tolerating a missing or malformed file the
+     * same way as the category file.
+     *
+     * @return The stored prompts, empty when the file could not be read.
+     */
     private synchronized Map<String, PromptJson> readPromptFile() {
         if (!promptsFile.exists()) {
             return new LinkedHashMap<>();
@@ -210,6 +256,13 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         }
     }
 
+    /**
+     * Writes the whole prompt registry back, creating the data folder first.
+     * A failure is logged rather than thrown, so a read-only data folder never
+     * breaks the operation that triggered the save.
+     *
+     * @param entries The registry to write.
+     */
     private synchronized void writePromptFile(Map<String, PromptJson> entries) {
         try {
             ensureDir();
@@ -219,6 +272,9 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
         }
     }
 
+    /**
+     * Creates the plugin data folder when it does not exist yet.
+     */
     private void ensureDir() {
         if (!dataDir.exists()) {
             dataDir.mkdirs();

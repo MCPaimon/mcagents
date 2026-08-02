@@ -26,6 +26,8 @@ public class PendingRequestManager {
     private final long timeoutMillis;
 
     /**
+     * Constructs the guard.
+     *
      * @param timeoutSeconds Seconds a request stays pending before the countdown
      *                       expires and the player may send again.
      */
@@ -55,6 +57,8 @@ public class PendingRequestManager {
     }
 
     /**
+     * Reports whether a player is still waiting on the AI.
+     *
      * @param playerUuid The player's UUID.
      * @return {@code true} while the player has a request within its countdown.
      */
@@ -64,6 +68,9 @@ public class PendingRequestManager {
     }
 
     /**
+     * Reports how long a waiting player still has to wait, for the message
+     * shown when they send too soon.
+     *
      * @param playerUuid The player's UUID.
      * @return Seconds left on the countdown before the player may send again,
      *         rounded up; {@code 0} when nothing is pending.

@@ -39,7 +39,15 @@ import java.util.logging.Logger;
  */
 public class TesterManager {
 
+    /**
+     * The JSON codec used to read and write {@code tester.json}, pretty printed
+     * because an operator edits it by hand.
+     */
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
+    /**
+     * The shape {@code tester.json} is parsed into: plugin name to prompt id to
+     * entry, insertion ordered so reports follow file order.
+     */
     private static final Type TESTER_MAP_TYPE =
             new TypeToken<LinkedHashMap<String, LinkedHashMap<String, TesterJson>>>() {}.getType();
 
@@ -53,20 +61,37 @@ public class TesterManager {
     /**
      * One resolved test: the prompt to send and the exact tool names it is limited to
      * (empty means the full tool selection workflow).
+     *
+     * @param id     The test id, unique within its plugin's section.
+     * @param prompt The prompt sent to the AI when the test runs.
+     * @param tools  The tool names the test is limited to; empty runs the full workflow.
      */
     public record TesterEntry(String id, String prompt, List<String> tools) {
+        /**
+         * Normalizes the tool list so an entry always carries an immutable
+         * list, whether it was built with null, a mutable list, or none.
+         */
         public TesterEntry {
             tools = (tools == null) ? List.of() : List.copyOf(tools);
         }
     }
 
+    /**
+     * The {@code tester.json} file this registry is backed by.
+     */
     private final File testerFile;
+    /**
+     * The plugin logger used to report an unreadable or malformed file.
+     */
     private final Logger logger;
 
     /** Plugin name -> (prompt id -> entry), insertion ordered for predictable reporting. */
     private final Map<String, Map<String, TesterEntry>> tests = new LinkedHashMap<>();
 
     /**
+     * Constructs the registry and loads it, writing the starter file first
+     * when {@code tester.json} does not exist yet.
+     *
      * @param dataDir The plugin data folder ({@code plugins/MCAgents}).
      * @param logger  The plugin logger.
      */
@@ -118,6 +143,8 @@ public class TesterManager {
     }
 
     /**
+     * Lists the plugins that have registered tests.
+     *
      * @return An insertion-ordered snapshot of the registered plugin names.
      */
     public synchronized Set<String> getPluginNames() {
@@ -125,6 +152,8 @@ public class TesterManager {
     }
 
     /**
+     * Reads every test one plugin registered.
+     *
      * @param plugin The plugin name (a top-level key in {@code tester.json}).
      * @return The tests registered for the plugin keyed by id, or {@code null} when the plugin has
      *         no section. The returned map is a copy and safe to iterate.
@@ -135,6 +164,8 @@ public class TesterManager {
     }
 
     /**
+     * Looks a single test up.
+     *
      * @param plugin The plugin name.
      * @param id     The test id within that plugin.
      * @return The matching test, or {@code null} when either the plugin or id is unknown.
@@ -145,6 +176,8 @@ public class TesterManager {
     }
 
     /**
+     * Lists the test ids one plugin registered.
+     *
      * @param plugin The plugin name.
      * @return The registered test ids for the plugin, or an empty list when the plugin is unknown.
      */
@@ -153,6 +186,15 @@ public class TesterManager {
         return pluginTests == null ? Collections.emptyList() : new ArrayList<>(pluginTests.keySet());
     }
 
+    /**
+     * Reads the raw contents of {@code tester.json}.
+     *
+     * <p>A missing, unreadable, or malformed file yields an empty map rather
+     * than an exception, so a broken registry never stops the plugin from
+     * enabling.</p>
+     *
+     * @return The parsed file, empty when it could not be read.
+     */
     private Map<String, LinkedHashMap<String, TesterJson>> readFile() {
         if (!testerFile.exists()) {
             return new LinkedHashMap<>();
@@ -167,6 +209,10 @@ public class TesterManager {
         }
     }
 
+    /**
+     * Writes the starter {@code tester.json}, a working example built from
+     * this plugin's own tools, on first run.
+     */
     private void writeDefault() {
         // A working example for the mcagents plugin itself, using real built-in tools.
         String defaultJson = """

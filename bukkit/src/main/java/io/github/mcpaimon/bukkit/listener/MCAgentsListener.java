@@ -28,11 +28,17 @@ import java.util.logging.Logger;
  */
 public class MCAgentsListener implements Listener {
 
+    /**
+     * The provider every message is answered through.
+     */
     private final MCAgentsProvider provider;
+    /**
+     * The accounts currently in an AI session, shared with the command that
+     * toggles them.
+     */
     private final Set<UUID> aiChatSessions;
     /** Subset of {@link #aiChatSessions} in stateless ask mode: tools, but no conversation memory. */
     private final Set<UUID> statelessSessions;
-    private final MCAgentsProvider.IAIWorkflowClient aiClient;
 
     /**
      * Tracker blocking normal players from overlapping AI requests until the
@@ -50,16 +56,34 @@ public class MCAgentsListener implements Listener {
      */
     private final Logger logger;
 
-    public MCAgentsListener(MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, MCAgentsProvider.IAIWorkflowClient aiClient, PendingRequestManager requestGuard, ChatMemoryManager chatMemory, Logger logger) {
+    /**
+     * Constructs the listener.
+     *
+     * @param provider          The provider messages are answered through.
+     * @param aiChatSessions    The accounts currently in an AI session.
+     * @param statelessSessions The subset of those sessions in ask mode.
+     * @param requestGuard      The one-request-at-a-time guard for normal players.
+     * @param chatMemory        The conversation memory of continued chat sessions.
+     * @param logger            The plugin logger used to report a failed log save.
+     */
+    public MCAgentsListener(MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, PendingRequestManager requestGuard, ChatMemoryManager chatMemory, Logger logger) {
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
         this.statelessSessions = statelessSessions;
-        this.aiClient = aiClient;
         this.requestGuard = requestGuard;
         this.chatMemory = chatMemory;
         this.logger = logger;
     }
 
+    /**
+     * Sends a player's chat message to the AI while they are in a session, and
+     * cancels the event so the message never reaches public chat.
+     *
+     * <p>Handled at highest priority so the message is claimed before another
+     * plugin can format or broadcast it.</p>
+     *
+     * @param event The chat event.
+     */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlayerChat(AsyncPlayerChatEvent event) {
         Player player = event.getPlayer();
@@ -77,6 +101,16 @@ public class MCAgentsListener implements Listener {
      * Feeds console input into the console's AI chat session. Bukkit delivers every console
      * line as a command, so while the console session is active each line is captured as a
      * chat message instead of being dispatched, until the console types quit or exit.
+     */
+    /**
+     * Sends a console line to the AI while a console session is active, and
+     * cancels the command so it is not also executed.
+     *
+     * <p>This is why other console commands are paused for the duration of a
+     * console session: every line typed is treated as a message to the AI until
+     * the session ends.</p>
+     *
+     * @param event The console command event.
      */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onServerCommand(ServerCommandEvent event) {
@@ -100,6 +134,12 @@ public class MCAgentsListener implements Listener {
         handleChatMessage(console, "console", MCAgentsCommand.CONSOLE_UUID, message, false);
     }
 
+    /**
+     * Ends a player's AI session when they leave, so a reconnecting player
+     * starts in normal chat rather than silently talking to the AI.
+     *
+     * @param event The quit event.
+     */
     @EventHandler
     public void onPlayerQuit(PlayerQuitEvent event) {
         UUID playerUuid = event.getPlayer().getUniqueId();
@@ -143,14 +183,6 @@ public class MCAgentsListener implements Listener {
 
         sender.sendMessage(ChatColor.YELLOW + "[You -> AI]: " + ChatColor.WHITE + message);
 
-        if (this.aiClient == null) {
-            if (guarded) {
-                this.requestGuard.finish(sessionId);
-            }
-            sender.sendMessage(ChatColor.RED + "[System Error]: AI Client is not configured. Cannot process request.");
-            return;
-        }
-
         sender.sendMessage(ChatColor.GRAY + "[System]: Processing your request...");
 
         // Fetch dynamic Active Session from Database
@@ -168,8 +200,8 @@ public class MCAgentsListener implements Listener {
 
             // Ask mode answers each message on its own; chat mode carries the prior turns.
             CompletableFuture<MCAgentsProvider.AIResponse> replyFuture = stateless
-                    ? this.provider.sendPrompt(accountType, sessionId.toString(), session.platformId(), session.modelId(), message, this.aiClient)
-                    : this.provider.continueChatWithTools(accountType, sessionId.toString(), session.platformId(), session.modelId(), this.chatMemory.history(sessionId), message, this.aiClient);
+                    ? this.provider.sendPrompt(accountType, sessionId.toString(), session.platformId(), session.modelId(), message)
+                    : this.provider.continueChatWithTools(accountType, sessionId.toString(), session.platformId(), session.modelId(), this.chatMemory.history(sessionId), message);
 
             replyFuture
                     .thenAccept(response -> {

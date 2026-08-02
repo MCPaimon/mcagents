@@ -1,3 +1,5 @@
+import org.gradle.api.tasks.PathSensitivity
+
 plugins {
     id 'java'
     id 'maven-publish'
@@ -15,6 +17,26 @@ dependencies {
     compileOnly 'org.mongodb:mongodb-driver-sync:5.7.0'
 
     compileOnly 'com.google.code.gson:gson:2.14.0'
+
+    testImplementation project(':api')
+    testImplementation project(':tools')
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:6.1.0'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:6.1.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
+
+    // ArchitectureBoundaryTest reads the bukkit and platform sources to prove
+    // they only reach the AI and storage through MCAgentsProvider. Those files
+    // are not on this module's compile classpath, so they have to be declared
+    // as task inputs — otherwise Gradle considers the test up to date and a
+    // newly introduced violation would slip through un-run.
+    inputs.files(
+        fileTree("${rootDir}/bukkit/src/main/java") { include '**/*.java' },
+        fileTree("${rootDir}/platforms") { include '*/src/main/java/**/*.java' }
+    ).withPropertyName('platformSources').withPathSensitivity(PathSensitivity.RELATIVE)
 }
 
 base {

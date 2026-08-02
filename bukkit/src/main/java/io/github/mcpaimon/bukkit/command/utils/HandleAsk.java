@@ -23,6 +23,12 @@ import java.util.concurrent.CompletableFuture;
 public class HandleAsk {
 
     /**
+     * Prevents instantiation: this class is a holder of a static subcommand handler.
+     */
+    private HandleAsk() {
+    }
+
+    /**
      * Toggles stateless AI ask mode for the sender. Unlike {@code /ai chat}, ask mode keeps no
      * conversation memory: while it is active every chat message (or console line) is answered on
      * its own, with tools but without the prior turns as context, until the sender types quit or
@@ -136,8 +142,8 @@ public class HandleAsk {
             };
 
             CompletableFuture<MCAgentsProvider.AIResponse> responseFuture = (tools == null)
-                    ? command.getProvider().sendPrompt(type, uuid, session.platformId(), session.modelId(), promptText, command.getAiClient(), interceptor)
-                    : command.getProvider().sendPromptWithTools(type, uuid, session.platformId(), session.modelId(), promptText, tools, command.getAiClient(), interceptor);
+                    ? command.getProvider().sendPrompt(type, uuid, session.platformId(), session.modelId(), promptText, interceptor)
+                    : command.getProvider().sendPromptWithTools(type, uuid, session.platformId(), session.modelId(), promptText, tools, interceptor);
 
             return responseFuture.thenAccept(response -> {
                 sender.sendMessage(ChatColor.AQUA + "[MCAgents] " + response.content());

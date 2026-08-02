@@ -14,6 +14,12 @@ import java.util.Optional;
 public class HandleTokenSet {
 
     /**
+     * Prevents instantiation: this class is a holder of a static subcommand handler.
+     */
+    private HandleTokenSet() {
+    }
+
+    /**
      * Invokes the logic to set an API token for an account and platform.
      *
      * @param command The main MCAgentsCommand instance.

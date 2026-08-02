@@ -34,9 +34,25 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
     /** Base back-off (ms); the delay grows linearly per attempt. */
     private static final long RETRY_BACKOFF_MILLIS = 300L;
 
+    /**
+     * The HTTP client every platform call is issued on. Shared across calls so
+     * connections are pooled and reused.
+     */
     private final HttpClient httpClient;
+
+    /**
+     * The JSON codec used to build request bodies and read responses.
+     */
     private final Gson gson;
 
+
+    /**
+     * Constructs a client with a fresh connection pool.
+     *
+     * <p>The target URL is not fixed here: it is read from the
+     * {@code AIPlatform} of each call, so one client serves every configured
+     * platform.</p>
+     */
     public MCAgentsAPIClient() {
         this.httpClient = HttpClient.newBuilder().build();
         this.gson = new Gson();
@@ -241,6 +257,7 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         return new int[]{promptTokens, completionTokens, totalTokens};
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<String>>> decideCategories(AIPlatform platform, String modelId, AIAccount account, String prompt, Map<String, String> categories) {
         if (categories == null || categories.isEmpty()) {
@@ -340,6 +357,7 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<String>>> selectTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools) {
         if (tools == null || tools.isEmpty()) {
@@ -432,6 +450,7 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<MCAgentsProvider.AIWorkflowResult<List<MCAgentsProvider.ToolCall>>> decideTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools) {
         return CompletableFuture.supplyAsync(() -> {
@@ -585,6 +604,7 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<MCAgentsProvider.AIResponse> generateFinalSummary(AIPlatform platform, String modelId, AIAccount account, String originalPrompt, String toolResults) {
         return CompletableFuture.supplyAsync(() -> {

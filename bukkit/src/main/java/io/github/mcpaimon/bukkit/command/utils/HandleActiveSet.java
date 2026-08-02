@@ -15,6 +15,12 @@ import java.util.Optional;
 public class HandleActiveSet {
 
     /**
+     * Prevents instantiation: this class is a holder of a static subcommand handler.
+     */
+    private HandleActiveSet() {
+    }
+
+    /**
      * Invokes the logic to set a user's active AI session.
      *
      * @param command The main MCAgentsCommand instance.

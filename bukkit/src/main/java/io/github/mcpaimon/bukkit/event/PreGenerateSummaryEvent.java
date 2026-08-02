@@ -10,9 +10,23 @@ import org.bukkit.event.HandlerList;
  * This event is fired asynchronously.
  */
 public class PreGenerateSummaryEvent extends Event {
+    /**
+     * The handler list every listener of this event is registered on.
+     */
     private static final HandlerList HANDLERS = new HandlerList();
+    /**
+     * The account the prompt is being answered for.
+     */
     private final AIAccount account;
+    /**
+     * The original prompt, offered as read-only context for a listener
+     * deciding what to add.
+     */
     private final String prompt;
+    /**
+     * The accumulated tool results the AI will summarize. A listener may
+     * rewrite this to add context before the final answer is written.
+     */
     private String toolResults;
 
     /**
@@ -78,11 +92,18 @@ public class PreGenerateSummaryEvent extends Event {
         }
     }
 
+    /** {@inheritDoc} */
     @Override
     public HandlerList getHandlers() {
         return HANDLERS;
     }
 
+    /**
+     * Gets the handler list, as Bukkit's event registration requires of every
+     * event class.
+     *
+     * @return The shared handler list of this event type.
+     */
     public static HandlerList getHandlerList() {
         return HANDLERS;
     }

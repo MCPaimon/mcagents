@@ -1,8 +1,6 @@
 package io.github.mcpaimon.bukkit.tools;
 
 import io.github.mcpaimon.api.model.AIAccount;
-import io.github.mcpaimon.api.model.AIActiveSession;
-import io.github.mcpaimon.api.model.AIPlatform;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import io.github.mcpaimon.tools.AITool;
 
@@ -26,29 +24,35 @@ import java.util.concurrent.CompletableFuture;
  */
 public class CreatePromptTool implements AITool {
 
+    /**
+     * The provider this tool saves prompts through and asks for tool
+     * suggestions.
+     */
     private final MCAgentsProvider provider;
 
     /**
-     * Workflow client used for the single tool suggestion call after a save;
-     * {@code null} disables suggestions.
+     * Constructs the tool.
+     *
+     * @param provider The provider used to save the prompt and to look up
+     *                 fitting tools afterwards.
      */
-    private final MCAgentsProvider.IAIWorkflowClient aiClient;
-
-    public CreatePromptTool(MCAgentsProvider provider, MCAgentsProvider.IAIWorkflowClient aiClient) {
+    public CreatePromptTool(MCAgentsProvider provider) {
         this.provider = provider;
-        this.aiClient = aiClient;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() {
         return "create_prompt";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return "Creates and saves a new reusable prompt, optionally limited to specific tools. The console saves server prompts into prompts.json; players save personal prompts into the database. Existing prompt ids are never overwritten. The result may include a batched suggestion of fitting tools; they are not added automatically and require the owner's confirmation.";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -62,11 +66,13 @@ public class CreatePromptTool implements AITool {
                 + "}";
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return List.of("system_management", "admin");
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         String id = asString(arguments.get("id"));
@@ -138,55 +144,30 @@ public class CreatePromptTool implements AITool {
      * @return The save message, with the batched suggestion when any tool fits.
      */
     private CompletableFuture<String> appendSuggestions(String saved, String id, String prompt, List<String> chosenTools, AIAccount account) {
-        if (aiClient == null) {
-            return CompletableFuture.completedFuture(saved);
-        }
         List<AITool> candidates = new ArrayList<>();
         for (AITool tool : provider.getAllRegisteredTools()) {
             if (!chosenTools.contains(tool.getName())) {
                 candidates.add(tool);
             }
         }
-        if (candidates.isEmpty()) {
-            return CompletableFuture.completedFuture(saved);
-        }
 
-        return provider.getActiveSession(account.accountType(), account.accountUuid()).thenCompose(sessionOpt -> {
-            if (sessionOpt.isEmpty()) {
-                return CompletableFuture.completedFuture(saved);
+        return provider.suggestTools(account, prompt, candidates).thenApply(suggested -> {
+            if (suggested.isEmpty()) {
+                return saved;
             }
-            AIActiveSession session = sessionOpt.get();
-            return provider.getPlatforms().thenCompose(platforms -> {
-                AIPlatform platform = platforms.stream()
-                        .filter(p -> p.id() == session.platformId())
-                        .findFirst()
-                        .orElse(null);
-                if (platform == null) {
-                    return CompletableFuture.completedFuture(saved);
-                }
-                return aiClient.selectTools(platform, session.modelId(), account, prompt, candidates).thenApply(result -> {
-                    List<String> names = result.data();
-                    if (names == null || names.isEmpty()) {
-                        return saved;
-                    }
-                    List<String> suggested = new ArrayList<>();
-                    for (AITool candidate : candidates) {
-                        if (names.contains(candidate.getName())) {
-                            suggested.add(candidate.getName());
-                        }
-                    }
-                    if (suggested.isEmpty()) {
-                        return saved;
-                    }
-                    return saved + " Suggestion: these registered tools might fit this prompt: "
-                            + String.join(", ", suggested)
-                            + ". They were NOT added. Ask the owner whether to add any of them, and only call add_prompt_tools for prompt '"
-                            + id + "' after the owner confirms; do not add them on your own.";
-                });
-            });
-        }).exceptionally(e -> saved);
+            return saved + " Suggestion: these registered tools might fit this prompt: "
+                    + String.join(", ", suggested)
+                    + ". They were NOT added. Ask the owner whether to add any of them, and only call add_prompt_tools for prompt '"
+                    + id + "' after the owner confirms; do not add them on your own.";
+        });
     }
 
+    /**
+     * Reads a tool argument as text.
+     *
+     * @param value The raw argument the AI supplied.
+     * @return The value as a string, or null when the argument is absent.
+     */
     private static String asString(Object value) {
         return value == null ? null : value.toString();
     }

@@ -18,22 +18,33 @@ import java.util.concurrent.CompletableFuture;
  */
 public class AddPromptToolsTool implements AITool {
 
+    /**
+     * The provider this tool updates the prompt through.
+     */
     private final MCAgentsProvider provider;
 
+    /**
+     * Constructs the tool.
+     *
+     * @param provider The provider the tool updates the prompt through.
+     */
     public AddPromptToolsTool(MCAgentsProvider provider) {
         this.provider = provider;
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getName() {
         return "add_prompt_tools";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return "Adds tools to an existing reusable prompt. Only call this after the prompt owner has explicitly confirmed which suggested tools to add; never add tools the owner has not agreed to. The console updates prompts.json; players update their own personal prompt.";
     }
 
+    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -46,11 +57,13 @@ public class AddPromptToolsTool implements AITool {
                 + "}";
     }
 
+    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return List.of("system_management", "admin");
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
         String id = asString(arguments.get("id"));
@@ -119,6 +132,12 @@ public class AddPromptToolsTool implements AITool {
         return merged;
     }
 
+    /**
+     * Reads a tool argument as text.
+     *
+     * @param value The raw argument the AI supplied.
+     * @return The value as a string, or null when the argument is absent.
+     */
     private static String asString(Object value) {
         return value == null ? null : value.toString();
     }

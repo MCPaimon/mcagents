@@ -17,12 +17,22 @@ import java.util.List;
  */
 public class MCAgentsTabCompleter implements TabCompleter {
 
+    /**
+     * The command whose platform and model caches the suggestions are read
+     * from, so completion never queries the database.
+     */
     private final MCAgentsCommand command;
 
+    /**
+     * Constructs the completer.
+     *
+     * @param command The command supplying the cached platforms and models.
+     */
     public MCAgentsTabCompleter(MCAgentsCommand command) {
         this.command = command;
     }
 
+    /** {@inheritDoc} */
     @Override
     public @Nullable List<String> onTabComplete(@NotNull CommandSender sender, @NotNull Command cmd, @NotNull String label, @NotNull String[] args) {
         List<String> rawCompletions = new ArrayList<>();

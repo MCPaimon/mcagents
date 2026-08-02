@@ -8,6 +8,9 @@ import java.util.concurrent.ExecutionException;
  */
 public final class AIErrors {
 
+    /**
+     * Prevents instantiation: this class is a holder of static error helpers.
+     */
     private AIErrors() {
     }
 

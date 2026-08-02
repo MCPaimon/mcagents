@@ -11,15 +11,29 @@ import io.github.mcpaimon.common.MCAgentsProvider.PromptEntry;
  */
 public class PromptManager {
 
+    /**
+     * The provider holding the in-memory prompt registry.
+     */
     private final MCAgentsProvider provider;
+    /**
+     * The backing {@code prompts.json} store, reread on reload.
+     */
     private final FileStorageBackend storageBackend;
 
+    /**
+     * Constructs the manager.
+     *
+     * @param provider       The provider holding the prompt registry.
+     * @param storageBackend The store the registry is loaded from.
+     */
     public PromptManager(MCAgentsProvider provider, FileStorageBackend storageBackend) {
         this.provider = provider;
         this.storageBackend = storageBackend;
     }
 
     /**
+     * Looks a registered prompt up by its id.
+     *
      * @param key The prompt id.
      * @return The prompt entry, or {@code null} if none is registered under the key.
      */

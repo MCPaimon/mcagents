@@ -154,32 +154,68 @@ public class MCAgentsAPI implements IAIDatabase {
         return obj.has(key) && !obj.get(key).isJsonNull() ? obj.get(key).getAsString() : null;
     }
 
+    /**
+     * Maps a platform object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AIPlatform}.
+     */
     private AIPlatform toPlatform(JsonObject o) {
         return new AIPlatform(o.get("id").getAsInt(), str(o, "display_name"), str(o, "url"),
                 parseInstant(str(o, "created_at")), parseInstant(str(o, "updated_at")));
     }
 
+    /**
+     * Maps a model object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AIModel}.
+     */
     private AIModel toModel(JsonObject o) {
         return new AIModel(o.get("platform_id").getAsInt(), str(o, "model_id"),
                 parseInstant(str(o, "created_at")), parseInstant(str(o, "updated_at")));
     }
 
+    /**
+     * Maps a account object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AIAccount}.
+     */
     private AIAccount toAccount(JsonObject o) {
         return new AIAccount(str(o, "account_type"), str(o, "account_uuid"), o.get("platform_id").getAsInt(),
                 str(o, "token"), parseInstant(str(o, "created_at")), parseInstant(str(o, "updated_at")));
     }
 
+    /**
+     * Maps a active session object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AIActiveSession}.
+     */
     private AIActiveSession toSession(JsonObject o) {
         return new AIActiveSession(str(o, "account_type"), str(o, "account_uuid"), o.get("platform_id").getAsInt(),
                 str(o, "model_id"), parseInstant(str(o, "created_at")), parseInstant(str(o, "updated_at")));
     }
 
+    /**
+     * Maps a log entry object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AILog}.
+     */
     private AILog toLog(JsonObject o) {
         return new AILog(o.get("id").getAsLong(), str(o, "account_type"), str(o, "account_uuid"),
                 o.get("platform_id").getAsInt(), str(o, "model_id"), str(o, "chat_history"),
                 o.get("token_total_usage").getAsInt(), parseInstant(str(o, "created_at")));
     }
 
+    /**
+     * Maps a prompt object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AIPrompt}.
+     */
     private AIPrompt toPrompt(JsonObject o) {
         String tools = str(o, "tools");
         return new AIPrompt(str(o, "account_type"), str(o, "account_uuid"), str(o, "prompt_id"),
@@ -187,18 +223,21 @@ public class MCAgentsAPI implements IAIDatabase {
                 parseInstant(str(o, "created_at")), parseInstant(str(o, "updated_at")));
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> initialize() {
         // The remote server owns its own schema lifecycle; nothing to do here.
         return CompletableFuture.completedFuture(null);
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> close() {
         // The shared HTTP client requires no explicit teardown.
         return CompletableFuture.completedFuture(null);
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<AIPlatform> createPlatform(String displayName, String url) {
         return CompletableFuture.supplyAsync(() -> {
@@ -209,6 +248,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIPlatform>> getPlatform(int id) {
         return CompletableFuture.supplyAsync(() -> {
@@ -218,6 +258,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<List<AIPlatform>> getAllPlatforms() {
         return CompletableFuture.supplyAsync(() -> {
@@ -232,6 +273,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<AIModel> createModel(int platformId, String modelId) {
         return CompletableFuture.supplyAsync(() -> {
@@ -242,6 +284,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<List<AIModel>> getModelsByPlatform(int platformId) {
         return CompletableFuture.supplyAsync(() -> {
@@ -256,6 +299,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIModel>> getModel(int platformId, String modelId) {
         return CompletableFuture.supplyAsync(() -> {
@@ -265,6 +309,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<AIAccount> createOrUpdateAccount(String accountType, String accountUuid, int platformId, String token) {
         return CompletableFuture.supplyAsync(() -> {
@@ -277,6 +322,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIAccount>> getAccount(String accountType, String accountUuid, int platformId) {
         return CompletableFuture.supplyAsync(() -> {
@@ -287,6 +333,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> deleteAccount(String accountType, String accountUuid) {
         return CompletableFuture.runAsync(() -> {
@@ -298,6 +345,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> setActiveSession(String accountType, String accountUuid, int platformId, String modelId) {
         return CompletableFuture.runAsync(() -> {
@@ -313,6 +361,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIActiveSession>> getActiveSession(String accountType, String accountUuid) {
         return CompletableFuture.supplyAsync(() -> {
@@ -323,6 +372,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<AILog> insertLog(String accountType, String accountUuid, int platformId, String modelId, String chatHistory, int tokenTotalUsage) {
         return CompletableFuture.supplyAsync(() -> {
@@ -337,6 +387,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<List<AILog>> getLogsByAccount(String accountType, String accountUuid, int limit) {
         return CompletableFuture.supplyAsync(() -> {
@@ -352,6 +403,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<AIPrompt> createPrompt(String accountType, String accountUuid, String promptId, String prompt, String tools) {
         return CompletableFuture.supplyAsync(() -> {
@@ -365,6 +417,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIPrompt>> getPrompt(String accountType, String accountUuid, String promptId) {
         return CompletableFuture.supplyAsync(() -> {
@@ -375,6 +428,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<List<AIPrompt>> getPromptsByAccount(String accountType, String accountUuid) {
         return CompletableFuture.supplyAsync(() -> {
@@ -390,6 +444,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Optional<AIPrompt>> updatePromptTools(String accountType, String accountUuid, String promptId, String tools) {
         return CompletableFuture.supplyAsync(() -> {
@@ -404,6 +459,7 @@ public class MCAgentsAPI implements IAIDatabase {
         });
     }
 
+    /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> deletePrompt(String accountType, String accountUuid, String promptId) {
         return CompletableFuture.runAsync(() -> {

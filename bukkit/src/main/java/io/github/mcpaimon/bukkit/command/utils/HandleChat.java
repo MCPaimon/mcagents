@@ -13,6 +13,12 @@ import java.util.UUID;
 public class HandleChat {
 
     /**
+     * Prevents instantiation: this class is a holder of a static subcommand handler.
+     */
+    private HandleChat() {
+    }
+
+    /**
      * Toggles the continued AI chat mode for the sender. While enabled, every chat message
      * (or console input line) continues the same conversation until the sender types
      * quit or exit.

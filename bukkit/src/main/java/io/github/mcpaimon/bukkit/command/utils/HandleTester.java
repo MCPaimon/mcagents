@@ -39,6 +39,9 @@ public class HandleTester {
     /** File-system-safe timestamp for the per-run report directory. */
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 
+    /**
+     * Prevents instantiation: this class is a holder of a static subcommand handler.
+     */
     private HandleTester() {
     }
 
@@ -162,14 +165,14 @@ public class HandleTester {
         String testerUuid = MCAgentsCommand.TESTER_UUID.toString();
 
         CompletableFuture<MCAgentsProvider.AIResponse> resultFuture = tools.isEmpty()
-                ? provider.sendPrompt("tester", testerUuid, platformId, model, promptText, command.getAiClient())
-                : provider.sendPromptWithTools("tester", testerUuid, platformId, model, promptText, tools, command.getAiClient());
+                ? provider.sendPrompt("tester", testerUuid, platformId, model, promptText)
+                : provider.sendPromptWithTools("tester", testerUuid, platformId, model, promptText, tools);
 
         return resultFuture.thenCompose(result -> {
             String resultText = result.content();
             // A second, tool-free call asks the model to evaluate its own test output.
             String summaryPrompt = buildSummaryPrompt(promptText, resultText);
-            return provider.sendPromptWithTools("tester", testerUuid, platformId, model, summaryPrompt, List.of(), command.getAiClient())
+            return provider.sendPromptWithTools("tester", testerUuid, platformId, model, summaryPrompt, List.of())
                     .<Void>handle((summaryResponse, throwable) -> {
                         String summaryText = (throwable != null || summaryResponse == null)
                                 ? "Summary generation failed: " + (throwable != null ? AIErrors.rootMessage(throwable) : "no response")
@@ -224,6 +227,12 @@ public class HandleTester {
         return name == null ? "unnamed" : name.replaceAll("[^A-Za-z0-9_.-]", "_");
     }
 
+    /**
+     * Reports whether a configured value is missing or empty.
+     *
+     * @param value The value to check.
+     * @return True when the value is null or contains only whitespace.
+     */
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }

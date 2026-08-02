@@ -10,13 +10,42 @@ import org.bukkit.event.HandlerList;
  * This event is fired asynchronously.
  */
 public class ChangeTokenEvent extends Event implements Cancellable {
+    /**
+     * The handler list every listener of this event is registered on.
+     */
     private static final HandlerList HANDLERS = new HandlerList();
+    /**
+     * Whether a listener has vetoed the action. The tool reports the veto to
+     * the AI instead of carrying it out.
+     */
     private boolean cancelled = false;
+    /**
+     * The message the AI is told when the action is vetoed. Carries a default
+     * so a listener may cancel without explaining itself.
+     */
     private String cancelReason = "Action blocked by server policy or another plugin.";
+    /**
+     * The account whose AI call triggered this action.
+     */
     private final AIAccount executorAccount;
+    /**
+     * The type of the account being acted on, which is not always the
+     * executor's own.
+     */
     private final String targetAccountType;
+    /**
+     * The identifier of the account being acted on.
+     */
     private final String targetAccountUuid;
+    /**
+     * The platform whose token is being replaced, or null to apply the change
+     * to the account's active session.
+     */
     private final String platformName;
+    /**
+     * The replacement token, in plain text: it is encrypted only once it passes
+     * the provider.
+     */
     private final String newToken;
 
     /**
@@ -82,11 +111,13 @@ public class ChangeTokenEvent extends Event implements Cancellable {
         return newToken;
     }
 
+    /** {@inheritDoc} */
     @Override
     public boolean isCancelled() {
         return cancelled;
     }
 
+    /** {@inheritDoc} */
     @Override
     public void setCancelled(boolean cancel) {
         this.cancelled = cancel;
@@ -110,11 +141,18 @@ public class ChangeTokenEvent extends Event implements Cancellable {
         this.cancelReason = cancelReason;
     }
 
+    /** {@inheritDoc} */
     @Override
     public HandlerList getHandlers() {
         return HANDLERS;
     }
 
+    /**
+     * Gets the handler list, as Bukkit's event registration requires of every
+     * event class.
+     *
+     * @return The shared handler list of this event type.
+     */
     public static HandlerList getHandlerList() {
         return HANDLERS;
     }
