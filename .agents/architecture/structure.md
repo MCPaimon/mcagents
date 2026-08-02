@@ -2,7 +2,7 @@
 
 `mcagents` is a single Gradle multi project build that produces the MCPaimon
 Minecraft AI framework. Every module shares one semantic version
-(`project-version` in `gradle.properties`, currently `3.0.0`) and the group
+(`project-version` in `gradle.properties`, currently `3.1.0`) and the group
 `io.github.mcpaimon`. Inter module dependencies are wired with Gradle project
 references, not published coordinates.
 
@@ -17,6 +17,7 @@ references, not published coordinates.
 | spigotmc | `platforms/spigotmc/` | not published | SpigotMC entry point. Shaded into the runnable `MCAgentsSpigotMC` jar. |
 | papermc | `platforms/papermc/` | not published | PaperMC entry point. Shaded into the runnable `MCAgentsPaperMC` jar. |
 | foliamc | `platforms/foliamc/` | not published | FoliaMC entry point, respecting regionised threading. Shaded into the runnable `MCAgentsFoliaMC` jar. |
+| engine | `platforms/engine/` | not published | Universal entry point. Bundles the other three platform modules, detects the running server at enable time, and installs the matching `PlatformSupport`. Shaded into the runnable `MCAgents` jar. |
 
 ## Boundaries
 
@@ -41,12 +42,17 @@ references, not published coordinates.
   lifecycle and `MCAgentsCore` the feature wiring — and keep the platform
   modules thin.
 - Platform modules (`spigotmc`, `papermc`, `foliamc`) are thin entry points plus
-  resources. Each extends `AbstractMCAgentsPlugin` and implements only
-  `createAsyncExecutor`, `enableExtensions`, and `disableExtensions` — anything
-  else that appears in all three belongs in `bukkit` instead. They depend on
-  `api` and `common` and the relevant `io.github.mcengine` artifacts, and shade
-  their runtime classpath into the plugin jar. They do NOT publish. Per platform
-  threading rules live under `.agents/platforms/<platform>/concurrency.md`.
+  resources. Each supplies one `PlatformSupport` implementation — the async
+  executor and the extension host context — and its `MCAgentsPlugin` does
+  nothing but return it. Anything that would appear in all three belongs in
+  `bukkit` instead. They depend on `api` and `common` and the relevant
+  `io.github.mcengine` artifacts, and shade their runtime classpath into the
+  plugin jar. They do NOT publish. Per platform threading rules live under
+  `.agents/platforms/<platform>/concurrency.md`.
+- `engine` is the universal entry point: it bundles the other three platform
+  modules, detects the running server by reflection, and installs the matching
+  `PlatformSupport`. It holds no platform logic of its own, so a new platform
+  means a new `PlatformSupport`, not a new bootstrap. Keep it that way.
 
 ## Dependencies
 

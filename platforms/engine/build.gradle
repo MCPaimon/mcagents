@@ -1,0 +1,164 @@
+plugins {
+    id 'java'
+    id 'com.gradleup.shadow' version '9.4.1'
+}
+
+repositories {
+    mavenCentral()
+    maven {
+        name = "spigotmc-repo"
+        url = "https://hub.spigotmc.org/nexus/content/repositories/snapshots/"
+
+        content {
+            includeGroup 'org.bukkit'
+            includeGroup 'org.spigotmc'
+        }
+    }
+}
+
+dependencies {
+    implementation project(':api')
+    implementation project(':tools')
+    implementation project(':common')
+    implementation project(':bukkit')
+
+    // The three platform modules are bundled so the universal jar carries every
+    // PlatformSupport implementation and can install the right one at runtime.
+    implementation project(':platforms:spigotmc')
+    implementation project(':platforms:papermc')
+    implementation project(':platforms:foliamc')
+
+    // Database drivers the server does not ship. Declared compileOnly and
+    // downloaded at runtime through the plugin.yml `libraries` section rather
+    // than shaded into the plugin jar.
+    compileOnly 'com.zaxxer:HikariCP:7.0.2'
+    compileOnly 'org.mongodb:mongodb-driver-sync:5.7.0'
+
+    // Compile against the Spigot API alone. This module's own source touches
+    // nothing platform specific: it detects the running server by reflection
+    // and hands the work to a bundled PlatformSupport, whose Paper and Folia
+    // calls live in the platform modules that already compile against those
+    // APIs. Declaring all three here is impossible anyway — they provide the
+    // same capability and Gradle rejects them as a mutually exclusive conflict.
+    compileOnly 'org.spigotmc:spigot-api:26.1.2-R0.1-SNAPSHOT'
+}
+
+// Captured at configuration time so the resource exclusion below stays
+// configuration-cache friendly (it closes over a plain String, not the project).
+def ownResourcesDir = sourceSets.main.output.resourcesDir.absolutePath
+
+jar {
+    enabled = false
+}
+
+// Disable Gradle Module Metadata generation to keep the shadow jar authoritative
+tasks.withType(GenerateModuleMetadata).configureEach {
+    enabled = false
+}
+
+// The three platform modules disable their thin jar in favour of a shadowJar
+// written to the same path. Their shadowJars must exist before this module
+// compiles against their PlatformSupport classes and bundles them, so wire the
+// ordering explicitly rather than relying on Gradle's task heuristics.
+['spigotmc', 'papermc', 'foliamc'].each { platform ->
+    tasks.named('compileJava') { dependsOn ":platforms:${platform}:shadowJar" }
+    tasks.named('shadowJar') { dependsOn ":platforms:${platform}:shadowJar" }
+}
+
+shadowJar {
+    archiveClassifier.set('')
+    mergeServiceFiles()
+
+    // Ensure all implementation dependencies are shadowed
+    configurations = [project.configurations.runtimeClasspath]
+
+    relocate "io.github.mcengine", "io.github.mcpaimon"
+
+    // Each bundled platform jar ships its own plugin.yml and config.yml. Keep
+    // only this module's descriptors, emitted into its own resources output,
+    // and drop every copy pulled in from a dependency jar so the universal jar
+    // carries a single, authoritative plugin.yml and config.yml.
+    filesMatching(['plugin.yml', 'config.yml']) {
+        if (!it.file.absolutePath.startsWith(ownResourcesDir)) {
+            it.exclude()
+        }
+    }
+}
+
+processResources {
+    def props = [
+        version: project.version,
+        group: project.group,
+        name: 'MCAgents'
+    ]
+    inputs.properties props
+    filteringCharset 'UTF-8'
+    filesMatching('plugin.yml') {
+        expand props
+    }
+}
+
+base {
+    archivesName = "MCAgents"
+}
+
+// This module is NOT published. Like the other platform modules it is
+// distributed as a runnable plugin jar, so it carries no maven-publish plugin
+// and no publication.
+
+build.dependsOn shadowJar
+
+tasks.register('exportJar') {
+    dependsOn shadowJar
+
+    // Capture values at configuration time to support Configuration Cache
+    def exportPath = System.getenv("ENGINE_PLUGIN_JAR_PATH")
+    def projectName = rootProject.name
+    def shadowJarFile = shadowJar.archiveFile
+    def rootBuildDir = rootProject.layout.buildDirectory.get().asFile
+
+    doLast {
+        // Export to root build directory
+        if (!rootBuildDir.exists()) {
+            rootBuildDir.mkdirs()
+        }
+        def sourceFile = shadowJarFile.get().asFile
+        def rootTargetFile = new File(rootBuildDir, sourceFile.name)
+
+        java.nio.file.Files.copy(
+            sourceFile.toPath(),
+            rootTargetFile.toPath(),
+            java.nio.file.StandardCopyOption.REPLACE_EXISTING
+        )
+        println "Exported ${sourceFile.name} to root build directory"
+
+        // Export to local test server path if environment variable is provided
+        if (exportPath != null && !exportPath.isEmpty()) {
+            def destDir = new File(exportPath)
+            if (destDir.exists() && destDir.isDirectory()) {
+                // Delete existing jars starting with projectName
+                destDir.listFiles().each { f ->
+                    if (f.name.startsWith(projectName) && f.name.endsWith(".jar")) {
+                        println "Deleting existing plugin jar: ${f.name}"
+                        f.delete()
+                    }
+                }
+
+                // Copy the new jar using Java NIO for Configuration Cache compatibility
+                def targetFile = new File(destDir, sourceFile.name)
+
+                java.nio.file.Files.copy(
+                    sourceFile.toPath(),
+                    targetFile.toPath(),
+                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
+                )
+
+                println "Exported ${sourceFile.name} to ${exportPath}"
+            } else {
+                println "Export path does not exist or is not a directory: ${exportPath}"
+            }
+        }
+    }
+}
+
+build.finalizedBy exportJar
