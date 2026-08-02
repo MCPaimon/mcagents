@@ -136,8 +136,8 @@ public class HandleAsk {
             };
 
             CompletableFuture<MCAgentsProvider.AIResponse> responseFuture = (tools == null)
-                    ? command.getProvider().sendPrompt(type, uuid, session.platformId(), session.modelId(), promptText, command.getAiClient(), interceptor)
-                    : command.getProvider().sendPromptWithTools(type, uuid, session.platformId(), session.modelId(), promptText, tools, command.getAiClient(), interceptor);
+                    ? command.getProvider().sendPrompt(type, uuid, session.platformId(), session.modelId(), promptText, interceptor)
+                    : command.getProvider().sendPromptWithTools(type, uuid, session.platformId(), session.modelId(), promptText, tools, interceptor);
 
             return responseFuture.thenAccept(response -> {
                 sender.sendMessage(ChatColor.AQUA + "[MCAgents] " + response.content());

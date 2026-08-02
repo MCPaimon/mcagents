@@ -18,7 +18,6 @@ import io.github.mcpaimon.bukkit.tools.DeleteTokenTool;
 import io.github.mcpaimon.bukkit.tools.GetTokenTool;
 import io.github.mcpaimon.bukkit.tools.SetTokenTool;
 import io.github.mcpaimon.common.MCAgentsProvider;
-import io.github.mcpaimon.common.client.MCAgentsAPIClient;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
 
@@ -50,9 +49,6 @@ public final class MCAgentsCore {
      * @param aiChatSessions The shared set of players currently in AI chat mode.
      */
     public static void register(JavaPlugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions) {
-        // API client used by the command handlers and the chat listener
-        MCAgentsAPIClient aiClient = new MCAgentsAPIClient();
-
         // Persist categories and prompts under plugins/MCAgents
         File mcagentsDir = plugin.getDataFolder();
         FileStorageBackend storageBackend = new FileStorageBackend(mcagentsDir, plugin.getLogger());
@@ -77,7 +73,7 @@ public final class MCAgentsCore {
         TesterManager testerManager = new TesterManager(mcagentsDir, plugin.getLogger());
 
         // 1. Wire the /ai command declared in plugin.yml
-        MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, statelessSessions, aiClient, promptManager, pendingRequests, chatMemory, testerManager);
+        MCAgentsCommand aiCommandExecutor = new MCAgentsCommand(plugin, provider, aiChatSessions, statelessSessions, promptManager, pendingRequests, chatMemory, testerManager);
         MCAgentsTabCompleter aiTabCompleter = new MCAgentsTabCompleter(aiCommandExecutor);
 
         PluginCommand aiCommand = plugin.getCommand("ai");
@@ -90,7 +86,7 @@ public final class MCAgentsCore {
 
         // 2. Register the chat listener
         plugin.getServer().getPluginManager().registerEvents(
-                new MCAgentsListener(provider, aiChatSessions, statelessSessions, aiClient, pendingRequests, chatMemory, plugin.getLogger()), plugin);
+                new MCAgentsListener(provider, aiChatSessions, statelessSessions, pendingRequests, chatMemory, plugin.getLogger()), plugin);
 
         // 3. Load and register categories dynamically from JSON
         File categoriesFile = new File(mcagentsDir, "categories.json");
@@ -107,7 +103,7 @@ public final class MCAgentsCore {
         ));
         provider.registerTool(new DeleteTokenTool(provider));
         provider.registerTool(new GetTokenTool(provider));
-        provider.registerTool(new CreatePromptTool(provider, aiClient));
+        provider.registerTool(new CreatePromptTool(provider));
         provider.registerTool(new AddPromptToolsTool(provider));
 
         // 5. Load custom script tools from the external directory

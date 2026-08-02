@@ -8,7 +8,6 @@ import io.github.mcpaimon.bukkit.manager.PendingRequestManager;
 import io.github.mcpaimon.bukkit.manager.PromptManager;
 import io.github.mcpaimon.bukkit.manager.TesterManager;
 import io.github.mcpaimon.common.MCAgentsProvider;
-import io.github.mcpaimon.common.client.MCAgentsAPIClient;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
@@ -62,11 +61,6 @@ public class MCAgentsCommand implements CommandExecutor {
     private final Set<UUID> statelessSessions;
 
     /**
-     * The HTTP client wrapper used to execute requests to the AI API.
-     */
-    private final MCAgentsAPIClient aiClient;
-    
-    /**
      * Manager responsible for loading and supplying reusable prompts.
      */
     private final PromptManager promptManager;
@@ -98,12 +92,11 @@ public class MCAgentsCommand implements CommandExecutor {
      */
     private final ConcurrentHashMap<Integer, List<AIModel>> modelCache = new ConcurrentHashMap<>();
 
-    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, MCAgentsAPIClient aiClient, PromptManager promptManager, PendingRequestManager pendingRequests, ChatMemoryManager chatMemory, TesterManager testerManager) {
+    public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, PromptManager promptManager, PendingRequestManager pendingRequests, ChatMemoryManager chatMemory, TesterManager testerManager) {
         this.plugin = plugin;
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
         this.statelessSessions = statelessSessions;
-        this.aiClient = aiClient;
         this.promptManager = promptManager;
         this.pendingRequests = pendingRequests;
         this.chatMemory = chatMemory;
@@ -129,7 +122,6 @@ public class MCAgentsCommand implements CommandExecutor {
     public MCAgentsProvider getProvider() { return provider; }
     public Set<UUID> getAiChatSessions() { return aiChatSessions; }
     public Set<UUID> getStatelessSessions() { return statelessSessions; }
-    public MCAgentsAPIClient getAiClient() { return aiClient; }
     public PromptManager getPromptManager() { return promptManager; }
     public PendingRequestManager getPendingRequests() { return pendingRequests; }
     public ChatMemoryManager getChatMemory() { return chatMemory; }

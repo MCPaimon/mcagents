@@ -32,7 +32,6 @@ public class MCAgentsListener implements Listener {
     private final Set<UUID> aiChatSessions;
     /** Subset of {@link #aiChatSessions} in stateless ask mode: tools, but no conversation memory. */
     private final Set<UUID> statelessSessions;
-    private final MCAgentsProvider.IAIWorkflowClient aiClient;
 
     /**
      * Tracker blocking normal players from overlapping AI requests until the
@@ -50,11 +49,10 @@ public class MCAgentsListener implements Listener {
      */
     private final Logger logger;
 
-    public MCAgentsListener(MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, MCAgentsProvider.IAIWorkflowClient aiClient, PendingRequestManager requestGuard, ChatMemoryManager chatMemory, Logger logger) {
+    public MCAgentsListener(MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, PendingRequestManager requestGuard, ChatMemoryManager chatMemory, Logger logger) {
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
         this.statelessSessions = statelessSessions;
-        this.aiClient = aiClient;
         this.requestGuard = requestGuard;
         this.chatMemory = chatMemory;
         this.logger = logger;
@@ -143,14 +141,6 @@ public class MCAgentsListener implements Listener {
 
         sender.sendMessage(ChatColor.YELLOW + "[You -> AI]: " + ChatColor.WHITE + message);
 
-        if (this.aiClient == null) {
-            if (guarded) {
-                this.requestGuard.finish(sessionId);
-            }
-            sender.sendMessage(ChatColor.RED + "[System Error]: AI Client is not configured. Cannot process request.");
-            return;
-        }
-
         sender.sendMessage(ChatColor.GRAY + "[System]: Processing your request...");
 
         // Fetch dynamic Active Session from Database
@@ -168,8 +158,8 @@ public class MCAgentsListener implements Listener {
 
             // Ask mode answers each message on its own; chat mode carries the prior turns.
             CompletableFuture<MCAgentsProvider.AIResponse> replyFuture = stateless
-                    ? this.provider.sendPrompt(accountType, sessionId.toString(), session.platformId(), session.modelId(), message, this.aiClient)
-                    : this.provider.continueChatWithTools(accountType, sessionId.toString(), session.platformId(), session.modelId(), this.chatMemory.history(sessionId), message, this.aiClient);
+                    ? this.provider.sendPrompt(accountType, sessionId.toString(), session.platformId(), session.modelId(), message)
+                    : this.provider.continueChatWithTools(accountType, sessionId.toString(), session.platformId(), session.modelId(), this.chatMemory.history(sessionId), message);
 
             replyFuture
                     .thenAccept(response -> {
