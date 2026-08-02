@@ -26,9 +26,9 @@ This file is the entry point for any agent working in this repository. Read it f
 | tools/ | `tools` | Pure Java tool creation contracts (the `AITool` interface), published as `mcagents-tools`. |
 | common/ | `common` | Cross platform data layer (SQLite, MySQL, PostgreSQL, MongoDB, central API) and AI workflow, published as `mcagents-common`. `MCAgentsProvider` is the whole public surface: it owns the backend and the workflow client, keeps both private, and is built with `MCAgentsProvider.create`. The package-private `DatabaseFactory` is the only place naming a concrete backend. |
 | bukkit/ | `bukkit` | Shared Bukkit platform core, published as `mcagents-bukkit`: `AbstractMCAgentsPlugin` (the shared enable and disable lifecycle), the `/ai` command (including `/ai tester`), chat listener, events, prompt manager, tester manager, and built-in AI tools. |
-| platforms/spigotmc/ | `spigotmc` | SpigotMC entry point; builds `MCAgentsSpigotMC`. Not published. |
-| platforms/papermc/ | `papermc` | PaperMC entry point; builds `MCAgentsPaperMC`. Not published. |
-| platforms/foliamc/ | `foliamc` | FoliaMC entry point; builds `MCAgentsFoliaMC`. Not published. |
+| platforms/spigotmc/ | `spigotmc` | SpigotMC entry point extending `AbstractMCAgentsPlugin`; builds `MCAgentsSpigotMC`. Not published. |
+| platforms/papermc/ | `papermc` | PaperMC entry point extending `AbstractMCAgentsPlugin`; builds `MCAgentsPaperMC`. Not published. |
+| platforms/foliamc/ | `foliamc` | FoliaMC entry point extending `AbstractMCAgentsPlugin`; builds `MCAgentsFoliaMC`. Not published. |
 
 ## Tests
 

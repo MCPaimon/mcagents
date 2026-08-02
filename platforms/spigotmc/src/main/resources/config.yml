@@ -17,6 +17,12 @@ database:
   type: "sqlite"
   sqlite:
     file: "mcagents.db"
+  mysql:
+    host: "localhost"
+    port: 3306
+    database: "mcagents"
+    username: "root"
+    password: "password"
   postgresql:
     host: "localhost"
     port: 5432

@@ -2,7 +2,7 @@
 
 `mcagents` is a single Gradle multi project build that produces the MCPaimon
 Minecraft AI framework. Every module shares one semantic version
-(`project-version` in `gradle.properties`, currently `2.0.0`) and the group
+(`project-version` in `gradle.properties`, currently `3.0.0`) and the group
 `io.github.mcpaimon`. Inter module dependencies are wired with Gradle project
 references, not published coordinates.
 
@@ -41,10 +41,12 @@ references, not published coordinates.
   lifecycle and `MCAgentsCore` the feature wiring — and keep the platform
   modules thin.
 - Platform modules (`spigotmc`, `papermc`, `foliamc`) are thin entry points plus
-  resources. They depend on `api` and `common` and the relevant
-  `io.github.mcengine` artifacts, and shade their runtime classpath into the
-  plugin jar. Per platform threading rules live under
-  `.agents/platforms/<platform>/concurrency.md`.
+  resources. Each extends `AbstractMCAgentsPlugin` and implements only
+  `createAsyncExecutor`, `enableExtensions`, and `disableExtensions` — anything
+  else that appears in all three belongs in `bukkit` instead. They depend on
+  `api` and `common` and the relevant `io.github.mcengine` artifacts, and shade
+  their runtime classpath into the plugin jar. They do NOT publish. Per platform
+  threading rules live under `.agents/platforms/<platform>/concurrency.md`.
 
 ## Dependencies
 
