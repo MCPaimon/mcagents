@@ -58,6 +58,15 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     private final Set<UUID> aiChatSessions = ConcurrentHashMap.newKeySet();
 
     /**
+     * Constructs the shared bootstrap.
+     *
+     * <p>Called implicitly by a platform entry point extending this class;
+     * Bukkit constructs the plugin itself, so nothing else instantiates it.</p>
+     */
+    protected AbstractMCAgentsPlugin() {
+    }
+
+    /**
      * Supplies the executor that runs work off the main thread on this
      * platform.
      *

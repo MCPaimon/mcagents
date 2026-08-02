@@ -10,11 +10,31 @@ import org.bukkit.event.HandlerList;
  * This event is fired asynchronously.
  */
 public class CreatePlatformEvent extends Event implements Cancellable {
+    /**
+     * The handler list every listener of this event is registered on.
+     */
     private static final HandlerList HANDLERS = new HandlerList();
+    /**
+     * Whether a listener has vetoed the action. The tool reports the veto to
+     * the AI instead of carrying it out.
+     */
     private boolean cancelled = false;
+    /**
+     * The message the AI is told when the action is vetoed. Carries a default
+     * so a listener may cancel without explaining itself.
+     */
     private String cancelReason = "Action blocked by server policy or another plugin.";
+    /**
+     * The account whose AI call is registering the platform.
+     */
     private final AIAccount account;
+    /**
+     * The display name the new platform will be registered under.
+     */
     private final String platformName;
+    /**
+     * The base URL of the new platform's API.
+     */
     private final String url;
 
     /**
@@ -94,6 +114,12 @@ public class CreatePlatformEvent extends Event implements Cancellable {
         return HANDLERS;
     }
 
+    /**
+     * Gets the handler list, as Bukkit's event registration requires of every
+     * event class.
+     *
+     * @return The shared handler list of this event type.
+     */
     public static HandlerList getHandlerList() {
         return HANDLERS;
     }

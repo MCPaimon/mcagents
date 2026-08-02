@@ -18,8 +18,16 @@ import java.util.concurrent.CompletableFuture;
  */
 public class SetTokenTool implements AITool {
 
+    /**
+     * The provider this tool stores the token through.
+     */
     private final MCAgentsProvider provider;
 
+    /**
+     * Constructs the tool.
+     *
+     * @param provider The provider the tool stores the token through.
+     */
     public SetTokenTool(MCAgentsProvider provider) {
         this.provider = provider;
     }

@@ -162,6 +162,12 @@ public class CreatePromptTool implements AITool {
         });
     }
 
+    /**
+     * Reads a tool argument as text.
+     *
+     * @param value The raw argument the AI supplied.
+     * @return The value as a string, or null when the argument is absent.
+     */
     private static String asString(Object value) {
         return value == null ? null : value.toString();
     }

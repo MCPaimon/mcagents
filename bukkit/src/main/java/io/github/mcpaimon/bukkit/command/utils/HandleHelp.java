@@ -10,6 +10,12 @@ import org.bukkit.entity.Player;
 public class HandleHelp {
 
     /**
+     * Prevents instantiation: this class is a holder of a static subcommand handler.
+     */
+    private HandleHelp() {
+    }
+
+    /**
      * Invokes the display of available commands tailored to the sender's permissions.
      *
      * @param sender The sender receiving the help menu.

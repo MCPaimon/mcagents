@@ -18,8 +18,16 @@ import java.util.concurrent.CompletableFuture;
  */
 public class DeleteTokenTool implements AITool {
 
+    /**
+     * The provider this tool removes the token through.
+     */
     private final MCAgentsProvider provider;
 
+    /**
+     * Constructs the tool.
+     *
+     * @param provider The provider the tool removes the token through.
+     */
     public DeleteTokenTool(MCAgentsProvider provider) {
         this.provider = provider;
     }

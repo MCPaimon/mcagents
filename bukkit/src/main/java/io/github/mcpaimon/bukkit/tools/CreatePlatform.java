@@ -17,8 +17,16 @@ import java.util.concurrent.CompletableFuture;
  */
 public class CreatePlatform implements AITool {
 
+    /**
+     * The provider this tool registers the platform through.
+     */
     private final MCAgentsProvider provider;
 
+    /**
+     * Constructs the tool.
+     *
+     * @param provider The provider the tool registers the platform through.
+     */
     public CreatePlatform(MCAgentsProvider provider) {
         this.provider = provider;
     }

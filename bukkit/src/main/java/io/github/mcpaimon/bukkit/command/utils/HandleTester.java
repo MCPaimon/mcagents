@@ -39,6 +39,9 @@ public class HandleTester {
     /** File-system-safe timestamp for the per-run report directory. */
     private static final DateTimeFormatter TIMESTAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm-ss");
 
+    /**
+     * Prevents instantiation: this class is a holder of a static subcommand handler.
+     */
     private HandleTester() {
     }
 
@@ -224,6 +227,12 @@ public class HandleTester {
         return name == null ? "unnamed" : name.replaceAll("[^A-Za-z0-9_.-]", "_");
     }
 
+    /**
+     * Reports whether a configured value is missing or empty.
+     *
+     * @param value The value to check.
+     * @return True when the value is null or contains only whitespace.
+     */
     private static boolean isBlank(String value) {
         return value == null || value.isBlank();
     }

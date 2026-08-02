@@ -92,6 +92,18 @@ public class MCAgentsCommand implements CommandExecutor {
      */
     private final ConcurrentHashMap<Integer, List<AIModel>> modelCache = new ConcurrentHashMap<>();
 
+    /**
+     * Constructs the executor and warms the platform and model caches.
+     *
+     * @param plugin            The plugin instance, used for server and data folder context.
+     * @param provider          The provider every prompt and query goes through.
+     * @param aiChatSessions    The accounts currently in an AI session.
+     * @param statelessSessions The subset of those sessions in ask mode.
+     * @param promptManager     The reusable prompt registry.
+     * @param pendingRequests   The one-request-at-a-time guard for normal players.
+     * @param chatMemory        The conversation memory of continued chat sessions.
+     * @param testerManager     The automated test registry.
+     */
     public MCAgentsCommand(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, PromptManager promptManager, PendingRequestManager pendingRequests, ChatMemoryManager chatMemory, TesterManager testerManager) {
         this.plugin = plugin;
         this.provider = provider;
@@ -118,15 +130,75 @@ public class MCAgentsCommand implements CommandExecutor {
 
     // Getters for utility classes to access dependencies
 
+    /**
+     * Gets the plugin instance.
+     *
+     * @return The plugin.
+     */
     public Plugin getPlugin() { return plugin; }
+
+    /**
+     * Gets the provider every prompt and query goes through.
+     *
+     * @return The provider.
+     */
     public MCAgentsProvider getProvider() { return provider; }
+
+    /**
+     * Gets the accounts currently in an AI session.
+     *
+     * @return The live session set.
+     */
     public Set<UUID> getAiChatSessions() { return aiChatSessions; }
+
+    /**
+     * Gets the sessions in stateless ask mode.
+     *
+     * @return The live subset of ask-mode sessions.
+     */
     public Set<UUID> getStatelessSessions() { return statelessSessions; }
+
+    /**
+     * Gets the reusable prompt registry.
+     *
+     * @return The prompt manager.
+     */
     public PromptManager getPromptManager() { return promptManager; }
+
+    /**
+     * Gets the guard holding normal players to one request at a time.
+     *
+     * @return The pending request manager.
+     */
     public PendingRequestManager getPendingRequests() { return pendingRequests; }
+
+    /**
+     * Gets the conversation memory of continued chat sessions.
+     *
+     * @return The chat memory manager.
+     */
     public ChatMemoryManager getChatMemory() { return chatMemory; }
+
+    /**
+     * Gets the automated test registry.
+     *
+     * @return The tester manager.
+     */
     public TesterManager getTesterManager() { return testerManager; }
+
+    /**
+     * Gets the cached platforms, refreshed asynchronously by
+     * {@link #refreshCache()}.
+     *
+     * @return An immutable snapshot of the registered platforms.
+     */
     public List<AIPlatform> getPlatformCache() { return platformCache; }
+
+    /**
+     * Gets the cached models, keyed by platform id.
+     *
+     * @return The live model cache.
+     */
     public ConcurrentHashMap<Integer, List<AIModel>> getModelCache() { return modelCache; }
 
     /**

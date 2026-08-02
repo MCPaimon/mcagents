@@ -32,6 +32,8 @@ public class ChatMemoryManager {
     private final Map<UUID, Conversation> conversations = new ConcurrentHashMap<>();
 
     /**
+     * Constructs the memory.
+     *
      * @param provider The central provider used to persist chat logs.
      * @param logger   The plugin logger for reporting failed log saves.
      */
@@ -96,30 +98,74 @@ public class ChatMemoryManager {
      * append turns while command and event threads read them.
      */
     private static final class Conversation {
+        /**
+         * The platform answering this conversation, fixed when it started.
+         */
         private final int platformId;
+        /**
+         * The model answering this conversation, fixed when it started.
+         */
         private final String modelId;
+        /**
+         * Every turn so far, oldest first, alternating user message and AI
+         * reply.
+         */
         private final List<MCAgentsProvider.ChatMessage> turns = new ArrayList<>();
+        /**
+         * The tokens this conversation has consumed in total, written to the
+         * log when the session ends.
+         */
         private int totalTokens;
 
+        /**
+         * Starts a conversation against one platform and model.
+         *
+         * @param platformId The platform that answers it.
+         * @param modelId    The model that answers it.
+         */
         private Conversation(int platformId, String modelId) {
             this.platformId = platformId;
             this.modelId = modelId;
         }
 
+        /**
+         * Records one exchange and its token cost.
+         *
+         * @param userMessage The message the account sent.
+         * @param aiReply     The reply the AI gave.
+         * @param tokens      The tokens the exchange consumed.
+         */
         private synchronized void append(String userMessage, String aiReply, int tokens) {
             turns.add(new MCAgentsProvider.ChatMessage("user", userMessage));
             turns.add(new MCAgentsProvider.ChatMessage("assistant", aiReply));
             totalTokens += tokens;
         }
 
+        /**
+         * Copies the turns so far, so a caller can read them while the
+         * conversation continues.
+         *
+         * @return An immutable copy of the turns, oldest first.
+         */
         private synchronized List<MCAgentsProvider.ChatMessage> snapshot() {
             return List.copyOf(turns);
         }
 
+        /**
+         * Reports whether anything has been said yet, which decides if a log
+         * is worth writing.
+         *
+         * @return True once the conversation has at least one turn.
+         */
         private synchronized boolean hasHistory() {
             return !turns.isEmpty();
         }
 
+        /**
+         * Renders the conversation as the plain text the log stores.
+         *
+         * @return The transcript, with each turn on its own labelled line.
+         */
         private synchronized String transcript() {
             StringBuilder history = new StringBuilder();
             for (MCAgentsProvider.ChatMessage turn : turns) {
@@ -132,14 +178,29 @@ public class ChatMemoryManager {
             return history.toString().trim();
         }
 
+        /**
+         * Gets the tokens consumed so far.
+         *
+         * @return The running total.
+         */
         private synchronized int getTotalTokens() {
             return totalTokens;
         }
 
+        /**
+         * Gets the platform answering this conversation.
+         *
+         * @return The platform id.
+         */
         private int getPlatformId() {
             return platformId;
         }
 
+        /**
+         * Gets the model answering this conversation.
+         *
+         * @return The model identifier.
+         */
         private String getModelId() {
             return modelId;
         }

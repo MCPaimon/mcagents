@@ -37,6 +37,9 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class MCAgentsCore {
 
+    /**
+     * Prevents instantiation: this class is a holder of static wiring.
+     */
     private MCAgentsCore() {
     }
 

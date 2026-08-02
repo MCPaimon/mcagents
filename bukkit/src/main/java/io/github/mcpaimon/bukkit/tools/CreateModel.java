@@ -19,9 +19,22 @@ import java.util.function.Function;
  */
 public class CreateModel implements AITool {
 
+    /**
+     * The provider this tool registers the model through.
+     */
     private final MCAgentsProvider provider;
+    /**
+     * Reads the model ids already registered under a platform, so an existing
+     * model is reported rather than registered twice.
+     */
     private final Function<Integer, CompletableFuture<List<String>>> getModelIdsFunc;
 
+    /**
+     * Constructs the tool.
+     *
+     * @param provider         The provider the model is registered through.
+     * @param getModelIdsFunc  Supplies the model ids a platform already carries.
+     */
     public CreateModel(MCAgentsProvider provider, Function<Integer, CompletableFuture<List<String>>> getModelIdsFunc) {
         this.provider = provider;
         this.getModelIdsFunc = getModelIdsFunc;

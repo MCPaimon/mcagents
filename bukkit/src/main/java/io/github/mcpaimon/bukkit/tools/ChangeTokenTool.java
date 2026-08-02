@@ -19,8 +19,16 @@ import java.util.concurrent.CompletableFuture;
  */
 public class ChangeTokenTool implements AITool {
 
+    /**
+     * The provider this tool replaces the token through.
+     */
     private final MCAgentsProvider provider;
 
+    /**
+     * Constructs the tool.
+     *
+     * @param provider The provider the tool replaces the token through.
+     */
     public ChangeTokenTool(MCAgentsProvider provider) {
         this.provider = provider;
     }

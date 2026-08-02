@@ -457,21 +457,28 @@ public class MCAgentsProvider {
     }
 
     /**
-     * @return The prompt registered under the given id, or {@code null} if none.
+     * Looks a registered prompt up by its id.
+     *
+     * @param id The prompt id.
+     * @return The prompt registered under that id, or {@code null} when none is.
      */
     public PromptEntry getPrompt(String id) {
         return this.prompts.get(id);
     }
 
     /**
-     * @return A snapshot of all registered prompt ids.
+     * Lists the ids of every registered prompt.
+     *
+     * @return A snapshot of the ids, unaffected by later registrations.
      */
     public List<String> getPromptIds() {
         return new ArrayList<>(this.prompts.keySet());
     }
 
     /**
-     * @return A snapshot of all registered prompt entries.
+     * Lists every registered prompt.
+     *
+     * @return A snapshot of the entries, unaffected by later registrations.
      */
     public List<PromptEntry> getPromptEntries() {
         return new ArrayList<>(this.prompts.values());
@@ -1146,23 +1153,41 @@ public class MCAgentsProvider {
     }
 
     /**
-     * Record representing a tool call decision from the AI.
+     * One tool call the AI decided to make.
+     *
+     * @param toolName  The name of the tool to run.
+     * @param arguments The arguments the AI supplied, keyed by parameter name.
      */
     public record ToolCall(String toolName, Map<String, Object> arguments) {}
     
     /**
-     * Record representing the final response text and token usages from the AI interaction.
+     * The answer an interaction produced, with what it cost.
+     *
+     * @param content          The answer text shown to the account.
+     * @param promptTokens     The tokens the request consumed.
+     * @param completionTokens The tokens the answer consumed.
+     * @param totalTokens      The two added together, as the platform reported them.
      */
     public record AIResponse(String content, int promptTokens, int completionTokens, int totalTokens) {}
 
     /**
-     * Record representing a single turn of an ongoing conversation. The role is either
-     * {@code user} (the account's message) or {@code assistant} (the AI's reply).
+     * A single turn of an ongoing conversation.
+     *
+     * @param role    Who spoke: {@code user} for the account's message,
+     *                {@code assistant} for the AI's reply.
+     * @param content What was said.
      */
     public record ChatMessage(String role, String content) {}
 
     /**
-     * Record representing the result of an AI workflow step, generic over its data type.
+     * The result of one workflow step, carrying its own token cost so the whole
+     * prompt can be accounted for across every step it took.
+     *
+     * @param <T>              The kind of decision this step produced.
+     * @param data             The decision itself.
+     * @param promptTokens     The tokens the step's request consumed.
+     * @param completionTokens The tokens the step's answer consumed.
+     * @param totalTokens      The two added together, as the platform reported them.
      */
     public record AIWorkflowResult<T>(T data, int promptTokens, int completionTokens, int totalTokens) {}
 
@@ -1171,8 +1196,16 @@ public class MCAgentsProvider {
      * should be limited to. An empty tool list means the full auto-selection workflow is used;
      * a non-empty list restricts the AI to those tools, which also makes the entry a
      * tool-specific test.
+     *
+     * @param id     The prompt id, unique within the registry.
+     * @param prompt The prompt text.
+     * @param tools  The tool names the prompt is limited to; empty runs the full workflow.
      */
     public record PromptEntry(String id, String prompt, List<String> tools) {
+        /**
+         * Normalizes the tool list so an entry always carries an immutable
+         * list, whether it was built with null, a mutable list, or none.
+         */
         public PromptEntry {
             tools = (tools == null) ? List.of() : List.copyOf(tools);
         }
@@ -1183,10 +1216,19 @@ public class MCAgentsProvider {
      * (which owns the concrete file formats), keeping this pure Java module format agnostic.
      */
     public interface StorageBackend {
-        /** Persists a category to {@code categories.json}. */
+        /**
+         * Persists a newly registered category.
+         *
+         * @param categoryId  The category id.
+         * @param description The description the AI selects the category by.
+         */
         void persistCategory(String categoryId, String description);
 
-        /** Persists a prompt to {@code prompts.json}. */
+        /**
+         * Persists a newly registered prompt.
+         *
+         * @param entry The prompt to write.
+         */
         void persistPrompt(PromptEntry entry);
     }
 
@@ -1194,8 +1236,46 @@ public class MCAgentsProvider {
      * Client interface for managing the AI workflow calls and generating summaries.
      */
     public interface IAIWorkflowClient {
+
+        /**
+         * Asks the AI which tool categories are relevant to a prompt, in one
+         * call, so only those categories' tools are considered afterwards.
+         *
+         * @param platform   The AI platform to call.
+         * @param modelId    The model to call.
+         * @param account    The account whose token authorizes the call.
+         * @param prompt     The prompt being answered.
+         * @param categories The registered categories, keyed by id, with the
+         *                   descriptions the AI decides from.
+         * @return A future resolving to the selected category ids and the call's token cost.
+         */
         CompletableFuture<AIWorkflowResult<List<String>>> decideCategories(AIPlatform platform, String modelId, AIAccount account, String prompt, Map<String, String> categories);
+
+        /**
+         * Sends the shortlisted tools with their full bodies and asks the AI
+         * which to call and with what arguments.
+         *
+         * @param platform The AI platform to call.
+         * @param modelId  The model to call.
+         * @param account  The account whose token authorizes the call.
+         * @param prompt   The prompt being answered.
+         * @param tools    The shortlisted tools, sent with name, description, and schema.
+         * @return A future resolving to the calls the AI wants made — empty when
+         *         it has enough to answer — and the call's token cost.
+         */
         CompletableFuture<AIWorkflowResult<List<ToolCall>>> decideTools(AIPlatform platform, String modelId, AIAccount account, String prompt, List<AITool> tools);
+
+        /**
+         * Asks the AI to turn the accumulated tool results into the answer the
+         * account actually sees.
+         *
+         * @param platform       The AI platform to call.
+         * @param modelId        The model to call.
+         * @param account        The account whose token authorizes the call.
+         * @param originalPrompt The prompt that started the workflow.
+         * @param toolResults    Everything the tools returned, as text.
+         * @return A future resolving to the final answer and its token cost.
+         */
         CompletableFuture<AIResponse> generateFinalSummary(AIPlatform platform, String modelId, AIAccount account, String originalPrompt, String toolResults);
 
         /**

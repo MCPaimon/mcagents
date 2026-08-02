@@ -22,6 +22,16 @@ import java.util.logging.Logger;
  */
 public class CustomToolLoader {
 
+    /**
+     * Prevents instantiation: this class is a holder of static tool loading helpers.
+     */
+    private CustomToolLoader() {
+    }
+
+    /**
+     * The JSON codec used to read and write the category file, pretty printed
+     * because an operator edits it by hand.
+     */
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
 
     /**
@@ -109,6 +119,18 @@ public class CustomToolLoader {
         }
     }
 
+    /**
+     * Registers one script tool from its Markdown definition.
+     *
+     * <p>The definition names the tool, describes it, lists its categories,
+     * and carries its argument schema. A file missing any of those is
+     * reported and skipped, so one broken definition never stops the
+     * others from loading.</p>
+     *
+     * @param mdFile   The Markdown definition to read.
+     * @param provider The provider the tool is registered with.
+     * @param logger   The plugin logger used to report a broken definition.
+     */
     private static void loadToolFromMarkdown(File mdFile, MCAgentsProvider provider, Logger logger) {
         try {
             String content = Files.readString(mdFile.toPath(), StandardCharsets.UTF_8);
@@ -160,6 +182,13 @@ public class CustomToolLoader {
         }
     }
 
+    /**
+     * Reads the single-line value of a tag from a tool definition.
+     *
+     * @param content The definition's text.
+     * @param tag     The tag to read, for example {@code [NAME]}.
+     * @return The value, or null when the tag is absent.
+     */
     private static String extractTag(String content, String tag) {
         String searchTag = tag + ":";
         int index = content.indexOf(searchTag);
@@ -170,6 +199,13 @@ public class CustomToolLoader {
         return content.substring(start, end).trim();
     }
 
+    /**
+     * Reads the argument schema, which runs from the {@code [SCHEMA]} tag to
+     * the end of the definition because JSON spans many lines.
+     *
+     * @param content The definition's text.
+     * @return The schema, or null when the tag is absent.
+     */
     private static String extractSchema(String content) {
         int start = content.indexOf("[SCHEMA]:");
         if (start == -1) return null;

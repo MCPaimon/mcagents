@@ -154,32 +154,68 @@ public class MCAgentsAPI implements IAIDatabase {
         return obj.has(key) && !obj.get(key).isJsonNull() ? obj.get(key).getAsString() : null;
     }
 
+    /**
+     * Maps a platform object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AIPlatform}.
+     */
     private AIPlatform toPlatform(JsonObject o) {
         return new AIPlatform(o.get("id").getAsInt(), str(o, "display_name"), str(o, "url"),
                 parseInstant(str(o, "created_at")), parseInstant(str(o, "updated_at")));
     }
 
+    /**
+     * Maps a model object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AIModel}.
+     */
     private AIModel toModel(JsonObject o) {
         return new AIModel(o.get("platform_id").getAsInt(), str(o, "model_id"),
                 parseInstant(str(o, "created_at")), parseInstant(str(o, "updated_at")));
     }
 
+    /**
+     * Maps a account object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AIAccount}.
+     */
     private AIAccount toAccount(JsonObject o) {
         return new AIAccount(str(o, "account_type"), str(o, "account_uuid"), o.get("platform_id").getAsInt(),
                 str(o, "token"), parseInstant(str(o, "created_at")), parseInstant(str(o, "updated_at")));
     }
 
+    /**
+     * Maps a active session object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AIActiveSession}.
+     */
     private AIActiveSession toSession(JsonObject o) {
         return new AIActiveSession(str(o, "account_type"), str(o, "account_uuid"), o.get("platform_id").getAsInt(),
                 str(o, "model_id"), parseInstant(str(o, "created_at")), parseInstant(str(o, "updated_at")));
     }
 
+    /**
+     * Maps a log entry object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AILog}.
+     */
     private AILog toLog(JsonObject o) {
         return new AILog(o.get("id").getAsLong(), str(o, "account_type"), str(o, "account_uuid"),
                 o.get("platform_id").getAsInt(), str(o, "model_id"), str(o, "chat_history"),
                 o.get("token_total_usage").getAsInt(), parseInstant(str(o, "created_at")));
     }
 
+    /**
+     * Maps a prompt object of the server's JSON response onto the model.
+     *
+     * @param o The JSON object as the server returned it.
+     * @return The {@link AIPrompt}.
+     */
     private AIPrompt toPrompt(JsonObject o) {
         String tools = str(o, "tools");
         return new AIPrompt(str(o, "account_type"), str(o, "account_uuid"), str(o, "prompt_id"),

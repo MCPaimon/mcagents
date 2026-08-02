@@ -107,39 +107,83 @@ public class MCAgentsMongoDB implements IAIDatabase {
     /**
      * Reads a BSON date field as an {@link Instant}, falling back to now when absent.
      */
+    /**
+     * Reads a timestamp field, falling back to now when the document predates
+     * that field.
+     *
+     * @param doc The document to read from.
+     * @param key The field name.
+     * @return The stored instant, or the current instant when the field is absent.
+     */
     private static Instant instant(Document doc, String key) {
         Date value = doc.getDate(key);
         return value == null ? Instant.now() : value.toInstant();
     }
 
+    /**
+     * Maps a stored platform document onto the model.
+     *
+     * @param d The document as MongoDB returned it.
+     * @return The {@link AIPlatform}.
+     */
     private static AIPlatform toPlatform(Document d) {
         return new AIPlatform(d.getInteger("id"), d.getString("display_name"), d.getString("url"),
                 instant(d, "created_at"), instant(d, "updated_at"));
     }
 
+    /**
+     * Maps a stored model document onto the model.
+     *
+     * @param d The document as MongoDB returned it.
+     * @return The {@link AIModel}.
+     */
     private static AIModel toModel(Document d) {
         return new AIModel(d.getInteger("platform_id"), d.getString("model_id"),
                 instant(d, "created_at"), instant(d, "updated_at"));
     }
 
+    /**
+     * Maps a stored account document onto the model.
+     *
+     * @param d The document as MongoDB returned it.
+     * @return The {@link AIAccount}.
+     */
     private static AIAccount toAccount(Document d) {
         return new AIAccount(d.getString("account_type"), d.getString("account_uuid"),
                 d.getInteger("platform_id"), d.getString("token"),
                 instant(d, "created_at"), instant(d, "updated_at"));
     }
 
+    /**
+     * Maps a stored active session document onto the model.
+     *
+     * @param d The document as MongoDB returned it.
+     * @return The {@link AIActiveSession}.
+     */
     private static AIActiveSession toSession(Document d) {
         return new AIActiveSession(d.getString("account_type"), d.getString("account_uuid"),
                 d.getInteger("platform_id"), d.getString("model_id"),
                 instant(d, "created_at"), instant(d, "updated_at"));
     }
 
+    /**
+     * Maps a stored log entry document onto the model.
+     *
+     * @param d The document as MongoDB returned it.
+     * @return The {@link AILog}.
+     */
     private static AILog toLog(Document d) {
         return new AILog(d.getLong("id"), d.getString("account_type"), d.getString("account_uuid"),
                 d.getInteger("platform_id"), d.getString("model_id"), d.getString("chat_history"),
                 d.getInteger("token_total_usage"), instant(d, "created_at"));
     }
 
+    /**
+     * Maps a stored prompt document onto the model.
+     *
+     * @param d The document as MongoDB returned it.
+     * @return The {@link AIPrompt}.
+     */
     private static AIPrompt toPrompt(Document d) {
         String tools = d.getString("tools");
         return new AIPrompt(d.getString("account_type"), d.getString("account_uuid"),

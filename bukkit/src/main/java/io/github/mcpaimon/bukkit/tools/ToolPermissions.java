@@ -14,6 +14,9 @@ import java.util.UUID;
  */
 final class ToolPermissions {
 
+    /**
+     * Prevents instantiation: this class is a holder of static permission checks.
+     */
     private ToolPermissions() {
     }
 

@@ -10,6 +10,12 @@ import org.bukkit.command.CommandSender;
 public class HandleReload {
 
     /**
+     * Prevents instantiation: this class is a holder of a static subcommand handler.
+     */
+    private HandleReload() {
+    }
+
+    /**
      * Invokes the reload action for the prompt registry.
      *
      * @param command The main MCAgentsCommand instance.

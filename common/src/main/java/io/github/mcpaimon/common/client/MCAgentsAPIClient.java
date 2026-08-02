@@ -34,9 +34,25 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
     /** Base back-off (ms); the delay grows linearly per attempt. */
     private static final long RETRY_BACKOFF_MILLIS = 300L;
 
+    /**
+     * The HTTP client every platform call is issued on. Shared across calls so
+     * connections are pooled and reused.
+     */
     private final HttpClient httpClient;
+
+    /**
+     * The JSON codec used to build request bodies and read responses.
+     */
     private final Gson gson;
 
+
+    /**
+     * Constructs a client with a fresh connection pool.
+     *
+     * <p>The target URL is not fixed here: it is read from the
+     * {@code AIPlatform} of each call, so one client serves every configured
+     * platform.</p>
+     */
     public MCAgentsAPIClient() {
         this.httpClient = HttpClient.newBuilder().build();
         this.gson = new Gson();

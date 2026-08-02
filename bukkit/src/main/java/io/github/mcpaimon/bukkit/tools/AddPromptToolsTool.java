@@ -18,8 +18,16 @@ import java.util.concurrent.CompletableFuture;
  */
 public class AddPromptToolsTool implements AITool {
 
+    /**
+     * The provider this tool updates the prompt through.
+     */
     private final MCAgentsProvider provider;
 
+    /**
+     * Constructs the tool.
+     *
+     * @param provider The provider the tool updates the prompt through.
+     */
     public AddPromptToolsTool(MCAgentsProvider provider) {
         this.provider = provider;
     }
@@ -124,6 +132,12 @@ public class AddPromptToolsTool implements AITool {
         return merged;
     }
 
+    /**
+     * Reads a tool argument as text.
+     *
+     * @param value The raw argument the AI supplied.
+     * @return The value as a string, or null when the argument is absent.
+     */
     private static String asString(Object value) {
         return value == null ? null : value.toString();
     }

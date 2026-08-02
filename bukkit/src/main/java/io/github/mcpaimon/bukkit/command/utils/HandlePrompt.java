@@ -20,6 +20,12 @@ import java.util.List;
  */
 public class HandlePrompt {
 
+    /**
+     * Prevents instantiation: this class is a holder of a static subcommand handler.
+     */
+    private HandlePrompt() {
+    }
+
     /** The console prompt id used when none is supplied on the command line. */
     private static final String DEFAULT_PROMPT_ID = "example";
 
