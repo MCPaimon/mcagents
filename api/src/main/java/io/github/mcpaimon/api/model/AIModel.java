@@ -3,7 +3,17 @@ package io.github.mcpaimon.api.model;
 import java.time.Instant;
 
 /**
- * Represents the ai_models table.
+ * One model offered by a platform, mirroring a row of the {@code ai_models}
+ * table.
+ *
+ * <p>A model belongs to exactly one platform and is identified by the name that
+ * platform's API expects, so the identifier is passed through to the provider
+ * unchanged.</p>
+ *
+ * @param platformId The id of the platform offering this model.
+ * @param modelId    The model identifier as the platform's API names it.
+ * @param createdAt  When the model was registered.
+ * @param updatedAt  When the model entry was last changed.
  */
 public record AIModel(
     int platformId,
