@@ -1,6 +1,7 @@
 package io.github.mcpaimon.bukkit;
 
 import io.github.mcpaimon.api.model.AIPlatform;
+import io.github.mcpaimon.bukkit.platform.PlatformSupport;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -12,25 +13,30 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executor;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * The plugin entry point, shared by every platform.
+ * Shared bootstrap for every platform plugin entry point.
  *
- * <p>The whole enable and disable lifecycle lives here: read the configuration,
- * bring storage up through {@link MCAgentsProvider}, register the platforms and
- * models the configuration names, configure the console account, and wire the
- * core features.</p>
+ * <p>The enable and disable lifecycle is identical on SpigotMC, PaperMC, and
+ * Folia: read the configuration, bring storage up through
+ * {@link MCAgentsProvider}, register the platforms and models the configuration
+ * names, configure the console account, and wire the core features. All of that
+ * lives here.</p>
  *
- * <p>There is one class rather than one per platform because nothing in this
- * plugin is platform specific any more. It stays on the pure Bukkit API and
- * does its own asynchronous work through {@link java.util.concurrent.CompletableFuture},
- * never through a server scheduler — so the same class is correct on SpigotMC,
- * PaperMC, and Folia alike, and each platform module supplies only its
- * {@code plugin.yml}.</p>
+ * <p>What genuinely differs between platforms is how work is scheduled off the
+ * main thread. That is gathered behind {@link PlatformSupport}, so a subclass
+ * supplies one object and inherits everything else, and this module stays on
+ * the pure Bukkit API without naming a Paper or Folia type.</p>
+ *
+ * <p>Because the platform difference is one object rather than three
+ * overridden methods, it can be chosen at runtime as easily as at compile time.
+ * That is what lets the universal engine jar detect the running server and
+ * install the matching support, reusing this bootstrap unchanged.</p>
  */
-public class MCAgentsPlugin extends JavaPlugin {
+public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
 
     /**
      * The UUID the console's account and active session are stored under. The
@@ -45,6 +51,12 @@ public class MCAgentsPlugin extends JavaPlugin {
     private MCAgentsProvider provider;
 
     /**
+     * The platform's scheduling support, resolved once during enable; null when
+     * the plugin never enabled.
+     */
+    private PlatformSupport platformSupport;
+
+    /**
      * The accounts currently in an AI chat session, shared with the command
      * that toggles them and the listener that reads them.
      *
@@ -55,13 +67,24 @@ public class MCAgentsPlugin extends JavaPlugin {
     private final Set<UUID> aiChatSessions = ConcurrentHashMap.newKeySet();
 
     /**
-     * Constructs the plugin.
+     * Constructs the shared bootstrap.
      *
-     * <p>Called by Bukkit, which loads the class named by {@code plugin.yml};
-     * nothing else instantiates it.</p>
+     * <p>Called implicitly by a platform entry point extending this class;
+     * Bukkit constructs the plugin itself, so nothing else instantiates it.</p>
      */
-    public MCAgentsPlugin() {
+    protected AbstractMCAgentsPlugin() {
     }
+
+    /**
+     * Supplies the support object for the platform this plugin runs on.
+     *
+     * <p>Called once during {@link #onEnable()}. A per-platform plugin returns
+     * its own implementation; the universal engine jar detects the running
+     * server and returns the matching one.</p>
+     *
+     * @return The platform's support object.
+     */
+    protected abstract PlatformSupport createPlatformSupport();
 
     /**
      * Gets the provider that serves as the central API for AI workflows and
@@ -83,6 +106,26 @@ public class MCAgentsPlugin extends JavaPlugin {
     }
 
     /**
+     * Gets an executor that runs work off the main thread correctly on this
+     * server.
+     *
+     * <p>The plugin's own persistence and AI calls do not need it — those run on
+     * {@link java.util.concurrent.CompletableFuture} and its threads. Use this
+     * for work that has to be handed back to the server, so the same call is
+     * right on Folia, where the Bukkit scheduler does not exist, as on
+     * SpigotMC.</p>
+     *
+     * @return The platform's asynchronous executor.
+     * @throws IllegalStateException When the plugin has not enabled yet.
+     */
+    public Executor getAsyncExecutor() {
+        if (this.platformSupport == null) {
+            throw new IllegalStateException("The plugin has not enabled yet; no platform support is installed.");
+        }
+        return this.platformSupport.createAsyncExecutor(this);
+    }
+
+    /**
      * Boots the plugin: brings storage up through the provider, applies the
      * configured platforms, models, and console account, and registers the core
      * features.
@@ -98,6 +141,7 @@ public class MCAgentsPlugin extends JavaPlugin {
             return;
         }
 
+        this.platformSupport = createPlatformSupport();
         this.provider = createProvider();
         registerConfiguredPlatforms();
         registerConsoleAccount();
@@ -249,4 +293,5 @@ public class MCAgentsPlugin extends JavaPlugin {
                     logger.info("Console AI Account successfully configured.");
                 }));
     }
+
 }

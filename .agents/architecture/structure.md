@@ -13,11 +13,11 @@ references, not published coordinates.
 | api | `api/` | `io.github.mcpaimon:mcagents-api` | Pure Java interfaces and immutable data models (`IAIDatabase`, the `AI*` models). Async contracts via `CompletableFuture`. |
 | tools | `tools/` | `io.github.mcpaimon:mcagents-tools` | Pure Java tool creation contracts: the `AITool` interface. Depends on `api` only. |
 | common | `common/` | `io.github.mcpaimon:mcagents-common` | Pure Java cross platform data layer: SQLite, MySQL, PostgreSQL, MongoDB and central API backends, the workflow client, and `MCAgentsProvider`. Depends on `api` and `tools`. |
-| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | Shared Bukkit platform core: `MCAgentsPlugin` (the entry point every platform jar declares), the `/ai` command and handlers, chat listener, events, prompt test manager, tab completer, and built-in AI tools reused by every platform. Compiles against the Spigot API. Depends on `api` and `common`; never on a platform module. |
+| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | Shared Bukkit platform core: `AbstractMCAgentsPlugin`, the `/ai` command and handlers, chat listener, events, prompt test manager, tab completer, and built-in AI tools reused by every platform. Compiles against the Spigot API. Depends on `api` and `common`; never on a platform module. |
 | spigotmc | `platforms/spigotmc/` | not published | SpigotMC entry point. Shaded into the runnable `MCAgentsSpigotMC` jar. |
 | papermc | `platforms/papermc/` | not published | PaperMC entry point. Shaded into the runnable `MCAgentsPaperMC` jar. |
 | foliamc | `platforms/foliamc/` | not published | FoliaMC entry point, respecting regionised threading. Shaded into the runnable `MCAgentsFoliaMC` jar. |
-| engine | `platforms/engine/` | not published | Universal packaging. One runnable `MCAgents` jar for every platform; no source of its own. |
+| engine | `platforms/engine/` | not published | Universal entry point. Bundles the other three platform modules, detects the running server at enable time, and installs the matching `PlatformSupport`. Shaded into the runnable `MCAgents` jar. |
 
 ## Boundaries
 
@@ -38,20 +38,23 @@ references, not published coordinates.
   never reach past it. `ArchitectureBoundaryTest` in `common` fails the build if
   bukkit or a platform module names `IAIDatabase`, a backend, or the client.
 - `bukkit` holds shared platform logic on the pure Bukkit API. Push shared
-  bootstrap up here — `MCAgentsPlugin` owns the enable and disable lifecycle and
-  `MCAgentsCore` the feature wiring — and keep the platform modules thin.
-- Platform modules (`spigotmc`, `papermc`, `foliamc`, `engine`) are packaging
-  only: a `plugin.yml`, a `config.yml`, and a build that shades the modules into
-  a runnable jar. They carry NO Java source. Every one of them declares
-  `io.github.mcpaimon.bukkit.MCAgentsPlugin` as its main class, because nothing
-  in the plugin is platform specific.
-- Keep it that way. If a platform ever needs behaviour of its own, put the
-  abstraction in `bukkit` and let the platform module supply the one object that
-  differs — do not grow a second bootstrap. Per platform threading rules live
-  under `.agents/platforms/<platform>/concurrency.md`.
-- The plugin never calls a server scheduler. Asynchronous work goes through
-  `CompletableFuture` on the pure Java layer's own threads, which is what makes
-  a single plugin class correct on Folia as well as Spigot.
+  bootstrap up here — `AbstractMCAgentsPlugin` owns the enable and disable
+  lifecycle and `MCAgentsCore` the feature wiring — and keep the platform
+  modules thin.
+- Platform modules (`spigotmc`, `papermc`, `foliamc`) are thin entry points plus
+  resources. Each supplies one `PlatformSupport` implementation — the platform's
+  async executor — and its `MCAgentsPlugin` does nothing but return it. Anything
+  that would appear in all three belongs in `bukkit` instead. They shade their
+  runtime classpath into the plugin jar and do NOT publish. Per platform
+  threading rules live under `.agents/platforms/<platform>/concurrency.md`.
+- `engine` is the universal entry point: it bundles the other three platform
+  modules, detects the running server by reflection, and installs the matching
+  `PlatformSupport`. It holds no platform logic of its own, so a new platform
+  means a new `PlatformSupport`, not a new bootstrap. Keep it that way.
+- The plugin's own persistence and AI calls never touch a server scheduler —
+  they run on `CompletableFuture` and its threads. `PlatformSupport` exists for
+  work that must be handed back to the server correctly on every platform, and
+  is reached through `AbstractMCAgentsPlugin.getAsyncExecutor()`.
 
 ## Dependencies
 
