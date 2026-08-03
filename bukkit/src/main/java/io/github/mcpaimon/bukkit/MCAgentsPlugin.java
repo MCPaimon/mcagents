@@ -1,7 +1,6 @@
 package io.github.mcpaimon.bukkit;
 
 import io.github.mcpaimon.api.model.AIPlatform;
-import io.github.mcpaimon.bukkit.platform.PlatformSupport;
 import io.github.mcpaimon.common.MCAgentsProvider;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -13,32 +12,25 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executor;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
- * Shared bootstrap for every platform plugin entry point.
+ * The plugin entry point, shared by every platform.
  *
- * <p>The enable and disable lifecycle is identical on SpigotMC, PaperMC, and
- * Folia: read the configuration, bring storage up through
- * {@link MCAgentsProvider}, register the platforms and models the configuration
- * names, configure the console account, wire the core features, and load the
- * extensions. All of that lives here.</p>
+ * <p>The whole enable and disable lifecycle lives here: read the configuration,
+ * bring storage up through {@link MCAgentsProvider}, register the platforms and
+ * models the configuration names, configure the console account, and wire the
+ * core features.</p>
  *
- * <p>What genuinely differs between platforms is how work is scheduled off the
- * main thread and which host context the extension manager runs on. Both are
- * gathered behind {@link PlatformSupport}, so a subclass supplies one object
- * and inherits everything else. That single hook is also why this class does
- * not name an extension type: the extension API is platform specific, and this
- * module stays on the pure Bukkit API.</p>
- *
- * <p>Because the platform difference is one object rather than three
- * overridden methods, it can be chosen at runtime as easily as at compile time.
- * That is what lets the universal engine jar detect the running server and
- * install the matching support, reusing this bootstrap unchanged.</p>
+ * <p>There is one class rather than one per platform because nothing in this
+ * plugin is platform specific any more. It stays on the pure Bukkit API and
+ * does its own asynchronous work through {@link java.util.concurrent.CompletableFuture},
+ * never through a server scheduler — so the same class is correct on SpigotMC,
+ * PaperMC, and Folia alike, and each platform module supplies only its
+ * {@code plugin.yml}.</p>
  */
-public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
+public class MCAgentsPlugin extends JavaPlugin {
 
     /**
      * The UUID the console's account and active session are stored under. The
@@ -53,12 +45,6 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     private MCAgentsProvider provider;
 
     /**
-     * The platform's scheduling and extension support, resolved once during
-     * enable and reused on disable; null when the plugin never enabled.
-     */
-    private PlatformSupport platformSupport;
-
-    /**
      * The accounts currently in an AI chat session, shared with the command
      * that toggles them and the listener that reads them.
      *
@@ -69,24 +55,13 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     private final Set<UUID> aiChatSessions = ConcurrentHashMap.newKeySet();
 
     /**
-     * Constructs the shared bootstrap.
+     * Constructs the plugin.
      *
-     * <p>Called implicitly by a platform entry point extending this class;
-     * Bukkit constructs the plugin itself, so nothing else instantiates it.</p>
+     * <p>Called by Bukkit, which loads the class named by {@code plugin.yml};
+     * nothing else instantiates it.</p>
      */
-    protected AbstractMCAgentsPlugin() {
+    public MCAgentsPlugin() {
     }
-
-    /**
-     * Supplies the support object for the platform this plugin runs on.
-     *
-     * <p>Called once during {@link #onEnable()}. A per-platform plugin returns
-     * its own implementation; the universal engine jar detects the running
-     * server and returns the matching one.</p>
-     *
-     * @return The platform's support object.
-     */
-    protected abstract PlatformSupport createPlatformSupport();
 
     /**
      * Gets the provider that serves as the central API for AI workflows and
@@ -109,8 +84,8 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
 
     /**
      * Boots the plugin: brings storage up through the provider, applies the
-     * configured platforms, models, and console account, registers the core
-     * features, and loads the extensions.
+     * configured platforms, models, and console account, and registers the core
+     * features.
      */
     @Override
     public void onEnable() {
@@ -123,7 +98,6 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
             return;
         }
 
-        this.platformSupport = createPlatformSupport();
         this.provider = createProvider();
         registerConfiguredPlatforms();
         registerConsoleAccount();
@@ -131,21 +105,14 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
         // Built-in core features: the /ai command, chat listener, categories, and tools.
         MCAgentsCore.register(this, this.provider, this.aiChatSessions);
 
-        logger.info("Loading extensions...");
-        this.platformSupport.enableExtensions(this, this.platformSupport.createAsyncExecutor(this));
-
         logger.info("MCAgents Plugin has been successfully enabled!");
     }
 
     /**
-     * Shuts the plugin down: unloads the extensions, then closes storage.
+     * Shuts the plugin down, closing storage.
      */
     @Override
     public void onDisable() {
-        if (this.platformSupport != null) {
-            this.platformSupport.disableExtensions(this, shutdownExecutor());
-        }
-
         if (this.provider != null) {
             this.provider.shutdown().join();
         }
@@ -281,25 +248,5 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
                     this.provider.setActiveSession("console", CONSOLE_UUID, platform.id(), modelId).join();
                     logger.info("Console AI Account successfully configured.");
                 }));
-    }
-
-    /**
-     * Builds the executor extensions are unloaded on.
-     *
-     * <p>Runs asynchronously while the plugin is still enabled, so unloading
-     * never blocks the main thread, and inline once the server has disabled it,
-     * because a disabled plugin can no longer schedule tasks.</p>
-     *
-     * @return The shutdown executor.
-     */
-    private Executor shutdownExecutor() {
-        Executor async = this.platformSupport.createAsyncExecutor(this);
-        return command -> {
-            if (isEnabled()) {
-                async.execute(command);
-            } else {
-                command.run();
-            }
-        };
     }
 }

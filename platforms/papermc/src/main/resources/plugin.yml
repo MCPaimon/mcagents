@@ -1,6 +1,6 @@
 name: ${name}
 version: ${version}
-main: io.github.mcpaimon.papermc.MCAgentsPlugin
+main: io.github.mcpaimon.bukkit.MCAgentsPlugin
 api-version: '1.20'
 author: MCPaimon
 description: A plugin for PaperMC
@@ -10,15 +10,6 @@ commands:
     description: Main command for MCAgents
     usage: /ai <ask|chat|active|token|prompt|reload|help>
     aliases: [mcagents]
-  mcaiextension:
-    description: Manage MCExtension plugins
-    usage: /mcaiextension <load|unload|reload|list>
-    permission: mcaiextension.admin
-
-permissions:
-  mcaiextension.admin:
-    description: Allows management of MCExtension plugins
-    default: op
 
 libraries:
   - com.zaxxer:HikariCP:7.0.2
