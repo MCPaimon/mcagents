@@ -19,13 +19,11 @@ build. Every module shares one semantic version (`project-version`, currently
 
 ## Which jar to install
 
-`MCAgents.jar` from the `engine` module is the one to reach for: it runs on
-SpigotMC, PaperMC, and Folia alike. Nothing in the plugin is platform specific
-— it stays on the pure Bukkit API and does its asynchronous work through
-`CompletableFuture` rather than a server scheduler — so one jar is simply
-correct everywhere. The three per-platform jars are still built for anyone who
-prefers one aimed at a single server; they carry the same code and differ only
-in their `plugin.yml`.
+`MCAgents.jar` from the `engine` module is the one to reach for: it detects
+whether it is running on SpigotMC, PaperMC, or Folia at startup and installs the
+matching scheduling support, so the same file works on any of them. The three
+per-platform jars are still built for anyone who wants a smaller artifact
+targeted at one server.
 
 ## The provider
 

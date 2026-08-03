@@ -22,14 +22,24 @@ dependencies {
     implementation project(':common')
     implementation project(':bukkit')
 
+    // The three platform modules are bundled so the universal jar carries every
+    // PlatformSupport implementation and can install the right one at runtime.
+    implementation project(':platforms:spigotmc')
+    implementation project(':platforms:papermc')
+    implementation project(':platforms:foliamc')
+
     // Database drivers the server does not ship. Declared compileOnly and
     // downloaded at runtime through the plugin.yml `libraries` section rather
     // than shaded into the plugin jar.
     compileOnly 'com.zaxxer:HikariCP:7.0.2'
     compileOnly 'org.mongodb:mongodb-driver-sync:5.7.0'
 
-    // The Bukkit API this module's resources are declared against. It carries
-    // no source of its own; the plugin class is shaded in from :bukkit.
+    // Compile against the Spigot API alone. This module's own source touches
+    // nothing platform specific: it detects the running server by reflection
+    // and hands the work to a bundled PlatformSupport, whose Folia calls live
+    // in the module that already compiles against that API. Declaring all three
+    // here is impossible anyway — they provide the same capability and Gradle
+    // rejects them as a mutually exclusive conflict.
     compileOnly 'org.spigotmc:spigot-api:26.1.2-R0.1-SNAPSHOT'
 }
 
@@ -46,6 +56,15 @@ tasks.withType(GenerateModuleMetadata).configureEach {
     enabled = false
 }
 
+// The three platform modules disable their thin jar in favour of a shadowJar
+// written to the same path. Their shadowJars must exist before this module
+// compiles against their PlatformSupport classes and bundles them, so wire the
+// ordering explicitly rather than relying on Gradle's task heuristics.
+['spigotmc', 'papermc', 'foliamc'].each { platform ->
+    tasks.named('compileJava') { dependsOn ":platforms:${platform}:shadowJar" }
+    tasks.named('shadowJar') { dependsOn ":platforms:${platform}:shadowJar" }
+}
+
 shadowJar {
     archiveClassifier.set('')
     mergeServiceFiles()
@@ -53,8 +72,10 @@ shadowJar {
     // Ensure all implementation dependencies are shadowed
     configurations = [project.configurations.runtimeClasspath]
 
-    // Keep only this module's own descriptors, emitted into its resources
-    // output, so a copy pulled in from a dependency jar can never shadow them.
+    // Each bundled platform jar ships its own plugin.yml and config.yml. Keep
+    // only this module's descriptors, emitted into its own resources output,
+    // and drop every copy pulled in from a dependency jar so the universal jar
+    // carries a single, authoritative plugin.yml and config.yml.
     filesMatching(['plugin.yml', 'config.yml']) {
         if (!it.file.absolutePath.startsWith(ownResourcesDir)) {
             it.exclude()
