@@ -2,7 +2,7 @@
 
 The MCPaimon Minecraft AI framework, assembled as a single Gradle multi project
 build. Every module shares one semantic version (`project-version`, currently
-`3.1.0`) and the group `io.github.mcpaimon`.
+`4.0.0`) and the group `io.github.mcpaimon`.
 
 ## Modules
 
@@ -19,11 +19,13 @@ build. Every module shares one semantic version (`project-version`, currently
 
 ## Which jar to install
 
-`MCAgents.jar` from the `engine` module is the one to reach for: it detects
-whether it is running on SpigotMC, PaperMC, or Folia at startup and installs the
-matching scheduler and extension host, so the same file works on any of them.
-The three per-platform jars are still built for anyone who wants a smaller
-artifact targeted at one server.
+`MCAgents.jar` from the `engine` module is the one to reach for: it runs on
+SpigotMC, PaperMC, and Folia alike. Nothing in the plugin is platform specific
+— it stays on the pure Bukkit API and does its asynchronous work through
+`CompletableFuture` rather than a server scheduler — so one jar is simply
+correct everywhere. The three per-platform jars are still built for anyone who
+prefers one aimed at a single server; they carry the same code and differ only
+in their `plugin.yml`.
 
 ## The provider
 
@@ -267,11 +269,21 @@ plugin follows to register its own tests in `tester.json`.
 
 ## Extensions
 
+Other plugins add their own AI tools through `MCAgentsProvider` — see
+[`TOOL_CREATOR.md`](TOOL_CREATOR.md) for the contract and
+[`TESTER_CREATOR.md`](TESTER_CREATOR.md) for registering their tests.
+
 | Repository | Purpose |
 |---|---|
 | [`extension-playertools`](https://github.com/MCPaimon/extension-playertools) | Player information and administration tools. |
 | [`extension-servertools`](https://github.com/MCPaimon/extension-servertools) | Server status and performance tools. |
 | [`extension-template`](https://github.com/MCPaimon/extension-template) | Boilerplate for building new extensions. |
+
+> **As of 4.0.0 the MCExtension loader is gone.** The plugin no longer bundles
+> `MCEngine/mcextension`, so it does not load extension jars itself and the
+> `/mcaiextension` command no longer exists. An extension that was loaded that
+> way needs to run as an ordinary plugin and register its tools through the
+> provider.
 
 See [`AGENTS.md`](AGENTS.md), [`SKILLS.md`](SKILLS.md), and the [`.agents/`](.agents)
 folder for contributor instructions.
