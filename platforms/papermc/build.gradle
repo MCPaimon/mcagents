@@ -6,14 +6,6 @@ plugins {
 repositories {
     mavenCentral()
     maven {
-        name = "MCEngine"
-        url = "https://maven.pkg.github.com/MCEngine/mcextension"
-        credentials {
-            username = System.getenv('GITHUB_ACTOR')
-            password = System.getenv('GITHUB_TOKEN')
-        }
-    }
-    maven {
         name = "papermc-repo"
         url = "https://repo.papermc.io/repository/maven-public/"
     }
@@ -25,10 +17,6 @@ dependencies {
     implementation project(':tools')
     implementation project(':bukkit')
     implementation project(':common')
-    // MCEngine artifacts use static published versions
-    implementation 'io.github.mcengine:manager:2026.0.6-5'
-    implementation 'io.github.mcengine:papermc:2026.0.6-5'
-
     compileOnly 'com.zaxxer:HikariCP:7.0.2'
     compileOnly 'org.mongodb:mongodb-driver-sync:5.7.0'
     compileOnly 'org.xerial:sqlite-jdbc:3.53.0.0'
@@ -51,8 +39,6 @@ shadowJar {
 
     // Ensure all implementation dependencies are shadowed
     configurations = [project.configurations.runtimeClasspath]
-
-    relocate "io.github.mcengine", "io.github.mcpaimon"
 }
 
 processResources {
