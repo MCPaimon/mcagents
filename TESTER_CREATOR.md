@@ -21,9 +21,9 @@ It is a map of **plugin name → test id → test entry**. Each plugin owns a to
       "prompt": "What is my current AI token status?",
       "tools": ["get_token"]
     },
-    "create_platform_and_model": {
-      "prompt": "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, then register the model gpt-4o under it.",
-      "tools": ["create_platform", "create_model"]
+    "create_model": {
+      "prompt": "Register the OpenRouter model deepseek/deepseek-v4-flash.",
+      "tools": ["create_model"]
     }
   }
 }
@@ -54,18 +54,17 @@ Tests never touch a player's or the console's account. They run against a dedica
 
 ```yaml
 tester:
-  platform: openrouter
   model: deepseek/deepseek-v4-flash
   token: "your-tester-token"
 ```
 
-- `tester.platform` must be one of the entries defined under `platforms` in `config.yml` (that is where its URL comes from).
+- `tester.model` must be a model OpenRouter serves; both values are read from `config.yml` on every run, so nothing is stored for the tester account.
 - `tester.model` is passed straight through to the provider, so it does not need to be pre-registered.
 - `tester.token` is the API token spent by the tests.
 
 ## 5. Running Tests and Reading Reports
 
-The command is restricted to **operators and the console** because it spends the tester token and writes files. Tab completion suggests the registered plugin names, then that plugin's test ids.
+The command is restricted to holders of `mcpaimon.mcagents.command.tester` (operators by default) because it spends the tester token and writes files. Tab completion suggests the registered plugin names, then that plugin's test ids.
 
 - `/ai tester <plugin>` — run every test registered for the plugin.
 - `/ai tester <plugin> <id>` — run a single test by id.
