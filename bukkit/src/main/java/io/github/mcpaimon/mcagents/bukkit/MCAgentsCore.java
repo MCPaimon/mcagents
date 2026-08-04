@@ -11,7 +11,6 @@ import io.github.mcpaimon.mcagents.bukkit.tabcompleter.MCAgentsTabCompleter;
 import io.github.mcpaimon.mcagents.bukkit.tools.AddPromptToolsTool;
 import io.github.mcpaimon.mcagents.bukkit.tools.ChangeTokenTool;
 import io.github.mcpaimon.mcagents.bukkit.tools.CreateModel;
-import io.github.mcpaimon.mcagents.bukkit.tools.CreatePlatform;
 import io.github.mcpaimon.mcagents.bukkit.tools.CreatePromptTool;
 import io.github.mcpaimon.mcagents.bukkit.tools.CustomToolLoader;
 import io.github.mcpaimon.mcagents.bukkit.tools.DeleteTokenTool;
@@ -98,9 +97,8 @@ public final class MCAgentsCore {
         // 4. Register built-in tools
         provider.registerTool(new ChangeTokenTool(provider));
         provider.registerTool(new SetTokenTool(provider));
-        provider.registerTool(new CreatePlatform(provider));
-        provider.registerTool(new CreateModel(provider, pid ->
-                provider.getModels(pid).thenApply(models ->
+        provider.registerTool(new CreateModel(provider, () ->
+                provider.getModels().thenApply(models ->
                         models.stream().map(m -> m.modelId()).toList()
                 )
         ));

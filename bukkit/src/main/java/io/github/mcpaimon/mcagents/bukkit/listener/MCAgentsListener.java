@@ -191,7 +191,7 @@ public class MCAgentsListener implements Listener {
                 if (guarded) {
                     this.requestGuard.finish(sessionId);
                 }
-                sender.sendMessage(ChatColor.RED + "[System Error]: No active AI session found. Please use '/ai active set <platform> <model>' first.");
+                sender.sendMessage(ChatColor.RED + "[System Error]: No active AI session found. Please use '/ai active set <model>' first.");
                 return;
             }
 
@@ -200,8 +200,8 @@ public class MCAgentsListener implements Listener {
 
             // Ask mode answers each message on its own; chat mode carries the prior turns.
             CompletableFuture<MCAgentsProvider.AIResponse> replyFuture = stateless
-                    ? this.provider.sendPrompt(accountType, sessionId.toString(), session.platformId(), session.modelId(), message)
-                    : this.provider.continueChatWithTools(accountType, sessionId.toString(), session.platformId(), session.modelId(), this.chatMemory.history(sessionId), message);
+                    ? this.provider.sendPrompt(accountType, sessionId.toString(), session.modelId(), message)
+                    : this.provider.continueChatWithTools(accountType, sessionId.toString(), session.modelId(), this.chatMemory.history(sessionId), message);
 
             replyFuture
                     .thenAccept(response -> {
@@ -218,7 +218,7 @@ public class MCAgentsListener implements Listener {
                         // stateless ask mode keeps no memory, so every completed turn is logged to
                         // the database immediately as its own chat entry.
                         if (!stateless) {
-                            this.chatMemory.recordExchange(sessionId, session.platformId(), session.modelId(), message, response.content(), response.totalTokens());
+                            this.chatMemory.recordExchange(sessionId, session.modelId(), message, response.content(), response.totalTokens());
                         } else {
                             logAskTurn(accountType, sessionId, session, message, response);
                         }
@@ -248,7 +248,7 @@ public class MCAgentsListener implements Listener {
      *
      * @param accountType The account type owning the session ({@code player} or {@code console}).
      * @param sessionId   The session UUID (the player's UUID or the console UUID).
-     * @param session     The active session supplying the platform and model for the log entry.
+     * @param session     The active session supplying the model for the log entry.
      * @param message     The message the user asked.
      * @param response    The AI's reply, carrying the content and token usage to log.
      */
@@ -257,7 +257,6 @@ public class MCAgentsListener implements Listener {
         this.provider.insertLog(
                 accountType,
                 sessionId.toString(),
-                session.platformId(),
                 session.modelId(),
                 chatHistory,
                 response.totalTokens()

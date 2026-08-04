@@ -157,7 +157,7 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
     /**
      * Loads all prompts from {@code prompts.json} into the provider. On first run the file is
      * created with default entries (a free-form example plus tool-limited examples covering
-     * one, two, and three tools), and any entries found in the legacy {@code prompts.yml} and
+     * one and two tools), and any entries found in the legacy {@code prompts.yml} and
      * {@code test_tools.yml} files are migrated into it.
      *
      * @param provider The provider to load prompts into.
@@ -169,16 +169,11 @@ public class FileStorageBackend implements MCAgentsProvider.StorageBackend {
                     "What is the weather like in Bangkok right now, and what time is it on the server?", List.of()));
             entries.put("mcai_token_get", new PromptJson(
                     "What is my current AI token status?", List.of("get_token")));
-            entries.put("mcai_platform_create", new PromptJson(
-                    "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1.", List.of("create_platform")));
             entries.put("mcai_model_create", new PromptJson(
-                    "Register the model gpt-4o under the OpenAI platform.", List.of("create_model")));
+                    "Register the OpenRouter model deepseek/deepseek-v4-flash.", List.of("create_model")));
             entries.put("example_two_tools", new PromptJson(
-                    "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, then register the model gpt-4o under it.",
-                    List.of("create_platform", "create_model")));
-            entries.put("example_three_tools", new PromptJson(
-                    "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, register the model gpt-4o under it, then tell me my current AI token status.",
-                    List.of("create_platform", "create_model", "get_token")));
+                    "Register the OpenRouter model deepseek/deepseek-v4-flash, then tell me my current AI token status.",
+                    List.of("create_model", "get_token")));
 
             migrateLegacyYaml(entries, new File(dataDir, "prompts.yml"));
             migrateLegacyYaml(entries, new File(dataDir, "test_tools.yml"));

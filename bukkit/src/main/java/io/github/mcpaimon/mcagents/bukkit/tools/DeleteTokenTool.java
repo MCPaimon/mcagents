@@ -1,7 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
 import io.github.mcpaimon.mcagents.api.model.AIAccount;
-import io.github.mcpaimon.mcagents.api.model.AIPlatform;
 import io.github.mcpaimon.mcagents.tools.AITool;
 import io.github.mcpaimon.mcagents.bukkit.event.DeleteTokenEvent;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
@@ -38,7 +37,7 @@ public class DeleteTokenTool implements AITool {
 
     /** {@inheritDoc} */
     @Override
-    public String getDescription() { return "Deletes (resets) the AI token for the account. Provide 'platformName' (e.g., openai) to delete it for a specific platform. Can optionally specify 'targetAccountType' and 'targetAccountUuid' to delete for another entity like a clan."; }
+    public String getDescription() { return "Deletes (resets) the account's OpenRouter API token. Can optionally specify 'targetAccountType' and 'targetAccountUuid' to delete for another entity like a clan."; }
 
     /** {@inheritDoc} */
     @Override
@@ -46,7 +45,6 @@ public class DeleteTokenTool implements AITool {
         return "{"
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
-                + "    \"platformName\": { \"type\": \"string\", \"description\": \"The name of the platform\" },"
                 + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to modify (e.g., player, console, clan).\" },"
                 + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account.\" }"
                 + "  }"
@@ -62,7 +60,6 @@ public class DeleteTokenTool implements AITool {
     /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
-        String platformName = (String) arguments.get("platformName");
         Object rawTargetType = arguments.get("targetAccountType");
         Object rawTargetUuid = arguments.get("targetAccountUuid");
         String targetType = rawTargetType != null ? (String) rawTargetType : account.accountType();
@@ -74,31 +71,14 @@ public class DeleteTokenTool implements AITool {
             return CompletableFuture.completedFuture(denied.get());
         }
 
-        DeleteTokenEvent event = new DeleteTokenEvent(account, targetType, targetUuid, platformName);
+        DeleteTokenEvent event = new DeleteTokenEvent(account, targetType, targetUuid);
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
             return CompletableFuture.completedFuture("Error: " + event.getCancelReason());
         }
 
-        if (platformName != null && !platformName.isBlank()) {
-            return provider.getPlatforms().thenCompose(platforms -> {
-                Optional<AIPlatform> targetOpt = platforms.stream()
-                        .filter(p -> p.displayName().equalsIgnoreCase(platformName))
-                        .findFirst();
-
-                if (targetOpt.isEmpty()) {
-                    return CompletableFuture.completedFuture("Error: Unknown platform '" + platformName + "'.");
-                }
-
-                int pId = targetOpt.get().id();
-
-                return provider.setupAccount(targetType, targetUuid, pId, "")
-                        .thenApply(updatedAccount -> "Success. The token for '" + platformName + "' has been deleted for account type [" + targetType + "].");
-            });
-        }
-
         // Reset token to empty string to effectively "delete" it
-        return provider.setupAccount(targetType, targetUuid, account.platformId(), "")
-                .thenApply(updatedAccount -> "Success. The token for the active session has been deleted for account type [" + targetType + "].");
+        return provider.setupAccount(targetType, targetUuid, "")
+                .thenApply(updatedAccount -> "Success. The OpenRouter token has been deleted for account type [" + targetType + "].");
     }
 }

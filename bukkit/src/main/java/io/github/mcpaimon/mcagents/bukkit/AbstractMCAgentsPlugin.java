@@ -1,6 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit;
 
-import io.github.mcpaimon.mcagents.api.model.AIPlatform;
+import io.github.mcpaimon.mcagents.api.model.AIModel;
 import io.github.mcpaimon.mcagents.bukkit.platform.PlatformSupport;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.configuration.ConfigurationSection;
@@ -22,7 +22,7 @@ import java.util.logging.Logger;
  *
  * <p>The enable and disable lifecycle is identical on SpigotMC, PaperMC, and
  * Folia: read the configuration, bring storage up through
- * {@link MCAgentsProvider}, register the platforms and models the configuration
+ * {@link MCAgentsProvider}, register the OpenRouter models the configuration
  * names, configure the console account, and wire the core features. All of that
  * lives here.</p>
  *
@@ -127,7 +127,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
 
     /**
      * Boots the plugin: brings storage up through the provider, applies the
-     * configured platforms, models, and console account, and registers the core
+     * configured OpenRouter models and console account, and registers the core
      * features.
      */
     @Override
@@ -143,7 +143,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
 
         this.platformSupport = createPlatformSupport();
         this.provider = createProvider();
-        registerConfiguredPlatforms();
+        registerConfiguredModels();
         registerConsoleAccount();
 
         // Built-in core features: the /ai command, chat listener, categories, and tools.
@@ -210,60 +210,44 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     }
 
     /**
-     * Registers every platform and model listed under {@code platforms} in
-     * {@code config.yml}, skipping the ones already stored.
+     * Registers every model listed under {@code openrouter.models} in
+     * {@code config.yml}, skipping the ones already stored, and makes the first
+     * of them the server default.
      *
-     * <p>Each entry is {@code name,url,model1,model2,...}: the first two fields
-     * describe the platform and every field after them is one of its models.
-     * A malformed entry is reported and skipped rather than failing the
-     * enable.</p>
+     * <p>OpenRouter itself needs no entry: it is the only platform MCAgents
+     * talks to and the provider registers it on first use. All that is left to
+     * configure is which of its models the server offers.</p>
      */
-    private void registerConfiguredPlatforms() {
+    private void registerConfiguredModels() {
         Logger logger = getLogger();
-        List<String> configured = getConfig().getStringList("platforms");
+        List<String> configured = getConfig().getStringList("openrouter.models");
 
         if (configured.isEmpty()) {
-            logger.warning("No platforms defined in config.yml or 'platforms' list is empty.");
+            logger.warning("No models defined in config.yml under 'openrouter.models'; '/ai active set' will have nothing to offer.");
             return;
         }
 
         try {
-            List<AIPlatform> existing = this.provider.getPlatforms().join();
+            List<String> existing = this.provider.getModels().join().stream().map(AIModel::modelId).toList();
 
             for (String entry : configured) {
-                String[] parts = entry.split(",");
-                if (parts.length < 3) {
-                    logger.warning("Invalid format in config.yml -> platforms. Expected 'name,url,model1,model2...', but got: " + entry);
+                String model = entry.trim();
+                if (model.isEmpty()) {
                     continue;
                 }
-
-                String name = parts[0].trim();
-                String url = parts[1].trim();
-
-                AIPlatform target = existing.stream()
-                        .filter(p -> p.displayName().equalsIgnoreCase(name))
-                        .findFirst()
-                        .orElse(null);
-
-                if (target == null) {
-                    target = this.provider.registerPlatform(name, url).join();
-                    existing.add(target);
-                    logger.info("Auto-registered new platform: " + name);
-                } else {
-                    logger.info("Found existing platform: " + name);
+                if (existing.stream().anyMatch(model::equalsIgnoreCase)) {
+                    logger.info("Found existing OpenRouter model: " + model);
+                    continue;
                 }
-
-                // Everything after the URL is a model of this platform.
-                for (int i = 2; i < parts.length; i++) {
-                    String model = parts[i].trim();
-                    if (!model.isEmpty()) {
-                        this.provider.registerModel(target.id(), model).join();
-                        logger.info("Auto-registered model: " + model + " for platform: " + name);
-                    }
-                }
+                this.provider.registerModel(model).join();
+                logger.info("Auto-registered OpenRouter model: " + model);
             }
+
+            // The first configured model answers for an account that has not
+            // selected one of its own.
+            this.provider.setDefaultModel(configured.get(0).trim());
         } catch (Exception e) {
-            logger.log(Level.SEVERE, "Error during auto-creating platforms/models", e);
+            logger.log(Level.SEVERE, "Error during auto-creating OpenRouter models", e);
         }
     }
 
@@ -271,27 +255,20 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
      * Gives the console its token and active session from the {@code console}
      * section of {@code config.yml}.
      *
-     * <p>Does nothing when the section is absent, or when it names a platform
-     * that is not registered.</p>
+     * <p>Does nothing when the section is absent.</p>
      */
     private void registerConsoleAccount() {
-        if (!getConfig().contains("console.platform")) {
+        if (!getConfig().contains("console.token")) {
             return;
         }
 
-        String platformName = getConfig().getString("console.platform");
         String modelId = getConfig().getString("console.model");
         String token = getConfig().getString("console.token");
         Logger logger = getLogger();
 
-        this.provider.getPlatforms().thenAccept(platforms -> platforms.stream()
-                .filter(p -> p.displayName().equalsIgnoreCase(platformName))
-                .findFirst()
-                .ifPresent(platform -> {
-                    this.provider.setupAccount("console", CONSOLE_UUID, platform.id(), token).join();
-                    this.provider.setActiveSession("console", CONSOLE_UUID, platform.id(), modelId).join();
-                    logger.info("Console AI Account successfully configured.");
-                }));
+        this.provider.setupAccount("console", CONSOLE_UUID, token)
+                .thenCompose(account -> this.provider.setActiveSession("console", CONSOLE_UUID, modelId))
+                .thenRun(() -> logger.info("Console AI Account successfully configured."));
     }
 
 }

@@ -12,6 +12,7 @@ import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BiFunction;
@@ -22,10 +23,15 @@ import java.util.logging.Logger;
  *
  * <p>This class is the whole public surface of the {@code common} module: it
  * owns the storage backend and the AI workflow client, keeps both private, and
- * exposes the operations built on top of them — registering platforms and
- * models, managing accounts, tokens and active sessions, holding the tool and
- * category registries, running the prompt and tool workflow, and writing
- * logs.</p>
+ * exposes the operations built on top of them — registering models, managing
+ * accounts, tokens and active sessions, holding the tool and category
+ * registries, running the prompt and tool workflow, and writing logs.</p>
+ *
+ * <p>MCAgents talks to exactly one AI provider: OpenRouter. It is registered
+ * on first use by {@link #getOpenRouterPlatform()} and every account, session,
+ * and log hangs off it, so nothing above this class ever selects a platform.
+ * Models stay configurable, because OpenRouter serves many of them behind the
+ * one endpoint.</p>
  *
  * <p>Nothing outside this module ever holds an {@link IAIDatabase} or a
  * workflow client. Callers build a provider with
@@ -43,6 +49,35 @@ public class MCAgentsProvider {
      * The default account type used if none is specified.
      */
     private static final String DEFAULT_ACCOUNT_TYPE = "player";
+
+    /**
+     * The display name the single supported AI platform is stored under.
+     */
+    public static final String OPENROUTER_NAME = "openrouter";
+
+    /**
+     * The base URL of the OpenRouter API, the only endpoint MCAgents calls.
+     */
+    public static final String OPENROUTER_URL = "https://openrouter.ai/api/v1";
+
+    /**
+     * The answer returned when a prompt is sent without a usable token.
+     */
+    private static final String MISSING_TOKEN_ERROR = "Error: No API token found. Please register your token first.";
+
+    /**
+     * The stored OpenRouter platform once it has been resolved, so the row is
+     * looked up (or created) once rather than on every prompt. Volatile because
+     * workflow callbacks resolve it from several threads.
+     */
+    private volatile AIPlatform openRouterPlatform;
+
+    /**
+     * The model answering for an account that has not selected one of its own;
+     * set by the platform layer from {@code openrouter.models} in the
+     * configuration. Blank until then, which simply means no fallback exists.
+     */
+    private volatile String defaultModelId = "";
 
     /**
      * The maximum number of tool execution iterations allowed per prompt to prevent infinite loops.
@@ -258,86 +293,126 @@ public class MCAgentsProvider {
     }
 
     /**
-     * Registers a new AI platform in the database.
+     * Resolves the single AI platform MCAgents talks to, registering it on
+     * first use.
      *
-     * @param displayName The display name of the AI platform.
-     * @param url         The base URL of the AI platform API.
-     * @return A CompletableFuture containing the newly created AIPlatform object.
+     * <p>OpenRouter is the only supported provider, so nothing above this class
+     * chooses a platform: every account, session, model, and log hangs off the
+     * row returned here. The result is cached, so the lookup happens once per
+     * server start rather than once per prompt.</p>
+     *
+     * @return A future completing with the stored OpenRouter platform.
      */
-    public CompletableFuture<AIPlatform> registerPlatform(String displayName, String url) { 
-        return this.database.createPlatform(displayName, url); 
+    public CompletableFuture<AIPlatform> getOpenRouterPlatform() {
+        AIPlatform cached = this.openRouterPlatform;
+        if (cached != null) {
+            return CompletableFuture.completedFuture(cached);
+        }
+        return this.database.getAllPlatforms().thenCompose(platforms -> {
+            Optional<AIPlatform> existing = platforms.stream()
+                    .filter(p -> OPENROUTER_NAME.equalsIgnoreCase(p.displayName()))
+                    .findFirst();
+            if (existing.isPresent()) {
+                this.openRouterPlatform = existing.get();
+                return CompletableFuture.completedFuture(existing.get());
+            }
+            return this.database.createPlatform(OPENROUTER_NAME, OPENROUTER_URL).thenApply(created -> {
+                this.openRouterPlatform = created;
+                return created;
+            });
+        });
     }
 
     /**
-     * Registers a new AI model under a specific platform.
+     * Sets the model used by an account that has not selected one of its own.
      *
-     * @param platformId The ID of the platform to associate the model with.
-     * @param modelId    The identifier of the AI model.
+     * <p>Supplied by the platform layer from the configured OpenRouter models,
+     * so a caller with no active session (the tool suggestion pass, for
+     * instance) still has a model to run on.</p>
+     *
+     * @param modelId The fallback model identifier; blank disables the fallback.
+     */
+    public void setDefaultModel(String modelId) {
+        this.defaultModelId = (modelId == null) ? "" : modelId;
+    }
+
+    /**
+     * Gets the model used by an account that has not selected one of its own.
+     *
+     * @return The fallback model identifier, blank when none is configured.
+     */
+    public String getDefaultModel() {
+        return this.defaultModelId;
+    }
+
+    /**
+     * Registers a model offered by OpenRouter.
+     *
+     * @param modelId The identifier of the AI model, as OpenRouter names it.
      * @return A CompletableFuture containing the newly created AIModel object.
      */
-    public CompletableFuture<AIModel> registerModel(int platformId, String modelId) { 
-        return this.database.createModel(platformId, modelId); 
+    public CompletableFuture<AIModel> registerModel(String modelId) {
+        return getOpenRouterPlatform().thenCompose(platform -> this.database.createModel(platform.id(), modelId));
     }
-    
+
     /**
-     * Creates or updates an AI account for a specific user and platform.
-     * The token is securely encrypted before storage.
+     * Creates or updates an AI account, encrypting the token before storage.
      *
      * @param accountType The type of the account (e.g., "player").
      * @param accountUuid The unique identifier of the account owner.
-     * @param platformId  The ID of the associated platform.
-     * @param token       The API token for the platform.
+     * @param token       The OpenRouter API token.
      * @return A CompletableFuture containing the updated or created AIAccount object.
      */
-    public CompletableFuture<AIAccount> setupAccount(String accountType, String accountUuid, int platformId, String token) { 
+    public CompletableFuture<AIAccount> setupAccount(String accountType, String accountUuid, String token) {
         String encryptedToken = encrypt(token);
-        return this.database.createOrUpdateAccount(accountType, accountUuid, platformId, encryptedToken)
-            .thenApply(acc -> new AIAccount(
-                acc.accountType(), 
-                acc.accountUuid(), 
-                acc.platformId(), 
-                decrypt(acc.token()), 
-                acc.createdAt(), 
-                acc.updatedAt()
-            )); 
+        return getOpenRouterPlatform().thenCompose(platform ->
+            this.database.createOrUpdateAccount(accountType, accountUuid, platform.id(), encryptedToken)
+                .thenApply(acc -> new AIAccount(
+                    acc.accountType(),
+                    acc.accountUuid(),
+                    acc.platformId(),
+                    decrypt(acc.token()),
+                    acc.createdAt(),
+                    acc.updatedAt()
+                )));
     }
-    
+
     /**
      * Fetches an existing AI account from the database and decrypts its token.
      *
      * @param accountType The type of the account.
      * @param accountUuid The unique identifier of the account owner.
-     * @param platformId  The ID of the associated platform.
      * @return A CompletableFuture containing an Optional AIAccount.
      */
-    public CompletableFuture<Optional<AIAccount>> fetchAccount(String accountType, String accountUuid, int platformId) { 
-        return this.database.getAccount(accountType, accountUuid, platformId).thenApply(opt -> {
-            if (opt.isPresent()) {
-                AIAccount acc = opt.get();
-                return Optional.of(new AIAccount(
-                    acc.accountType(), 
-                    acc.accountUuid(), 
-                    acc.platformId(), 
-                    decrypt(acc.token()), 
-                    acc.createdAt(), 
-                    acc.updatedAt()
-                ));
-            }
-            return opt;
-        });
+    public CompletableFuture<Optional<AIAccount>> fetchAccount(String accountType, String accountUuid) {
+        return getOpenRouterPlatform().thenCompose(platform ->
+            this.database.getAccount(accountType, accountUuid, platform.id()).thenApply(opt -> {
+                if (opt.isPresent()) {
+                    AIAccount acc = opt.get();
+                    return Optional.of(new AIAccount(
+                        acc.accountType(),
+                        acc.accountUuid(),
+                        acc.platformId(),
+                        decrypt(acc.token()),
+                        acc.createdAt(),
+                        acc.updatedAt()
+                    ));
+                }
+                return opt;
+            }));
     }
 
     /**
-     * Sets the active AI session for a specific account.
+     * Sets the model an account is currently talking to.
      *
      * @param accountType The type of the account.
      * @param accountUuid The unique identifier of the account owner.
-     * @param platformId  The ID of the platform to be used.
      * @param modelId     The identifier of the model to be used.
      * @return A CompletableFuture representing the completion of the operation.
      */
-    public CompletableFuture<Void> setActiveSession(String accountType, String accountUuid, int platformId, String modelId) {
-        return this.database.setActiveSession(accountType, accountUuid, platformId, modelId);
+    public CompletableFuture<Void> setActiveSession(String accountType, String accountUuid, String modelId) {
+        return getOpenRouterPlatform().thenCompose(platform ->
+            this.database.setActiveSession(accountType, accountUuid, platform.id(), modelId));
     }
 
     /**
@@ -662,28 +737,72 @@ public class MCAgentsProvider {
      *
      * @param accountType     The type of the account.
      * @param accountUuid     The unique identifier of the account owner.
-     * @param platformId      The ID of the associated platform.
      * @param modelId         The identifier of the AI model.
      * @param chatHistory     The accumulated chat history string.
      * @param tokenTotalUsage The total token usage for the session.
      * @return A CompletableFuture containing the saved AILog object.
      */
-    public CompletableFuture<AILog> insertLog(String accountType, String accountUuid, int platformId, String modelId, String chatHistory, int tokenTotalUsage) {
-        return this.database.insertLog(accountType, accountUuid, platformId, modelId, chatHistory, tokenTotalUsage);
+    public CompletableFuture<AILog> insertLog(String accountType, String accountUuid, String modelId, String chatHistory, int tokenTotalUsage) {
+        return getOpenRouterPlatform().thenCompose(platform ->
+            this.database.insertLog(accountType, accountUuid, platform.id(), modelId, chatHistory, tokenTotalUsage));
+    }
+
+    /**
+     * Resolves the credential an account's own prompts run with: the token it
+     * stored and the model its active session selected.
+     *
+     * <p>Used for accounts whose credential lives in storage — players and any
+     * third party owner. The console does not go through here: its model and
+     * token are read from the plugin configuration and passed in as a
+     * credential built by the caller.</p>
+     *
+     * <p>Resolves to empty only when the account has no active session. A
+     * missing token still resolves, carrying a blank token, so the caller can
+     * tell "no model selected" apart from "no token registered".</p>
+     *
+     * @param accountType The type of the account.
+     * @param accountUuid The unique identifier of the account owner.
+     * @return A future completing with the credential, or empty when the account has no active session.
+     */
+    public CompletableFuture<Optional<AICredential>> resolveCredential(String accountType, String accountUuid) {
+        String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
+        return getActiveSession(type, accountUuid).thenCompose(sessionOpt -> {
+            if (sessionOpt.isEmpty()) {
+                return CompletableFuture.completedFuture(Optional.<AICredential>empty());
+            }
+            String modelId = sessionOpt.get().modelId();
+            return fetchAccount(type, accountUuid).thenApply(accountOpt -> Optional.of(new AICredential(
+                    type,
+                    accountUuid,
+                    modelId,
+                    accountOpt.map(AIAccount::token).orElse(""))));
+        });
+    }
+
+    /**
+     * Builds the account object a workflow hands to its tools from a resolved
+     * credential.
+     *
+     * <p>The token is carried in memory only: a credential the caller resolved
+     * itself (the console's, read from the configuration) is never written
+     * back to storage by this path.</p>
+     */
+    private static AIAccount toAccount(AICredential credential, int platformId) {
+        Instant now = Instant.now();
+        return new AIAccount(credential.accountType(), credential.accountUuid(), platformId, credential.token(), now, now);
     }
 
     /**
      * Sends a prompt to the AI using a dynamic account provider.
      * This is highly recommended for cross-plugin compatibility (e.g., Clan plugins, Discord bots).
      *
-     * @param provider   The dynamic account provider instance.
-     * @param platformId The ID of the AI platform.
-     * @param modelId    The ID of the AI model.
-     * @param prompt     The user's input prompt.
+     * @param provider The dynamic account provider instance.
+     * @param modelId  The ID of the AI model.
+     * @param prompt   The user's input prompt.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPrompt(IAIAccountProvider provider, int platformId, String modelId, String prompt) {
-        return sendPrompt(provider.getAccountType(), provider.getAccountUuid(), platformId, modelId, prompt, null);
+    public CompletableFuture<AIResponse> sendPrompt(IAIAccountProvider provider, String modelId, String prompt) {
+        return sendPrompt(provider.getAccountType(), provider.getAccountUuid(), modelId, prompt, null);
     }
 
     /**
@@ -691,45 +810,49 @@ public class MCAgentsProvider {
      *
      * @param accountType The type of account.
      * @param accountUuid The UUID of the account.
-     * @param platformId  The ID of the AI platform.
      * @param modelId     The ID of the AI model.
      * @param prompt      The user's input prompt.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, int platformId, String modelId, String prompt) {
-        return sendPrompt(accountType, accountUuid, platformId, modelId, prompt, null);
+    public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, String modelId, String prompt) {
+        return sendPrompt(accountType, accountUuid, modelId, prompt, null);
     }
 
     /**
-     * Sends a prompt to the AI, processes any tool calls required, and returns the final response.
-     * Allows an interceptor to modify or append context to the tool results before final summary.
+     * Sends a prompt on behalf of an account whose token is stored, processing any tool calls
+     * required and returning the final response.
      *
      * @param accountType           The type of account.
      * @param accountUuid           The UUID of the account.
-     * @param platformId            The ID of the AI platform.
      * @param modelId               The ID of the AI model.
      * @param prompt                The user's input prompt.
      * @param preSummaryInterceptor A function to intercept and modify tool results before sending to the AI.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, int platformId, String modelId, String prompt, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
+    public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, String modelId, String prompt, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
         String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
+        return this.fetchAccount(type, accountUuid).thenCompose(accountOpt ->
+            sendPrompt(new AICredential(type, accountUuid, modelId, accountOpt.map(AIAccount::token).orElse("")), prompt, preSummaryInterceptor));
+    }
 
-        return this.fetchAccount(type, accountUuid, platformId).thenCompose(accountOpt -> {
-            if (accountOpt.isEmpty() || accountOpt.get().token().isBlank()) {
-                return CompletableFuture.completedFuture(new AIResponse("Error: No API token found. Please register your token first.", 0, 0, 0));
-            }
-            AIAccount account = accountOpt.get();
-
-            return this.database.getPlatform(platformId).thenCompose(platformOpt -> {
-                if (platformOpt.isEmpty()) return CompletableFuture.completedFuture(new AIResponse("Error: Platform not found.", 0, 0, 0));
-                
-                AIPlatform platform = platformOpt.get();
-                
-                // Start the multi-step execution loop
-                return executeWorkflowLoop(platform, modelId, account, prompt, "", 0, preSummaryInterceptor, 0, 0, 0);
-            });
-        });
+    /**
+     * Sends a prompt with a caller-resolved credential, processes any tool calls required, and
+     * returns the final response.
+     *
+     * <p>This is the path the console takes: its model and token come from {@code config.yml}
+     * on every prompt, so no console credential is ever read from or written to storage.</p>
+     *
+     * @param credential            The identity, model, and token the prompt runs with.
+     * @param prompt                The user's input prompt.
+     * @param preSummaryInterceptor A function to intercept and modify tool results before sending to the AI.
+     * @return A CompletableFuture containing the final AIResponse.
+     */
+    public CompletableFuture<AIResponse> sendPrompt(AICredential credential, String prompt, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
+        if (credential == null || credential.token() == null || credential.token().isBlank()) {
+            return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
+        }
+        return getOpenRouterPlatform().thenCompose(platform ->
+            executeWorkflowLoop(platform, credential.modelId(), toAccount(credential, platform.id()), prompt, "", 0, preSummaryInterceptor, 0, 0, 0));
     }
 
     /**
@@ -746,22 +869,28 @@ public class MCAgentsProvider {
      * @param message     The new user message continuing the conversation.
      * @return A CompletableFuture containing the AI's reply.
      */
-    public CompletableFuture<AIResponse> continueChat(String accountType, String accountUuid, int platformId, String modelId, List<ChatMessage> history, String message) {
+    public CompletableFuture<AIResponse> continueChat(String accountType, String accountUuid, String modelId, List<ChatMessage> history, String message) {
         String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
+        return this.fetchAccount(type, accountUuid).thenCompose(accountOpt ->
+            continueChat(new AICredential(type, accountUuid, modelId, accountOpt.map(AIAccount::token).orElse("")), history, message));
+    }
+
+    /**
+     * Continues a multi-turn AI conversation with a caller-resolved credential, which is how the
+     * console talks to the AI: its model and token come from {@code config.yml} on every message.
+     *
+     * @param credential The identity, model, and token the conversation runs with.
+     * @param history    The prior conversation turns, oldest first; may be empty for a new chat.
+     * @param message    The new user message continuing the conversation.
+     * @return A CompletableFuture containing the AI's reply.
+     */
+    public CompletableFuture<AIResponse> continueChat(AICredential credential, List<ChatMessage> history, String message) {
+        if (credential == null || credential.token() == null || credential.token().isBlank()) {
+            return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
+        }
         List<ChatMessage> priorTurns = (history == null) ? Collections.emptyList() : List.copyOf(history);
-
-        return this.fetchAccount(type, accountUuid, platformId).thenCompose(accountOpt -> {
-            if (accountOpt.isEmpty() || accountOpt.get().token().isBlank()) {
-                return CompletableFuture.completedFuture(new AIResponse("Error: No API token found. Please register your token first.", 0, 0, 0));
-            }
-            AIAccount account = accountOpt.get();
-
-            return this.database.getPlatform(platformId).thenCompose(platformOpt -> {
-                if (platformOpt.isEmpty()) return CompletableFuture.completedFuture(new AIResponse("Error: Platform not found.", 0, 0, 0));
-
-                return this.workflowClient.continueChat(platformOpt.get(), modelId, account, priorTurns, message);
-            });
-        });
+        return getOpenRouterPlatform().thenCompose(platform ->
+            this.workflowClient.continueChat(platform, credential.modelId(), toAccount(credential, platform.id()), priorTurns, message));
     }
 
     /**
@@ -774,14 +903,26 @@ public class MCAgentsProvider {
      *
      * @param accountType The type of account (for example {@code player} or {@code console}).
      * @param accountUuid The UUID of the account.
-     * @param platformId  The ID of the AI platform.
      * @param modelId     The ID of the AI model.
      * @param history     The prior conversation turns, oldest first; may be empty for a new chat.
      * @param message     The new user message continuing the conversation.
      * @return A CompletableFuture containing the AI's reply.
      */
-    public CompletableFuture<AIResponse> continueChatWithTools(String accountType, String accountUuid, int platformId, String modelId, List<ChatMessage> history, String message) {
-        return sendPrompt(accountType, accountUuid, platformId, modelId, composeConversation(history, message));
+    public CompletableFuture<AIResponse> continueChatWithTools(String accountType, String accountUuid, String modelId, List<ChatMessage> history, String message) {
+        return sendPrompt(accountType, accountUuid, modelId, composeConversation(history, message));
+    }
+
+    /**
+     * Continues a multi-turn conversation with tools using a caller-resolved credential, the
+     * console's path into chat mode.
+     *
+     * @param credential The identity, model, and token the conversation runs with.
+     * @param history    The prior conversation turns, oldest first; may be empty for a new chat.
+     * @param message    The new user message continuing the conversation.
+     * @return A CompletableFuture containing the AI's reply.
+     */
+    public CompletableFuture<AIResponse> continueChatWithTools(AICredential credential, List<ChatMessage> history, String message) {
+        return sendPrompt(credential, composeConversation(history, message), null);
     }
 
     /**
@@ -813,53 +954,49 @@ public class MCAgentsProvider {
      *
      * <p>Only the candidates' names and descriptions are sent, never their JSON
      * schemas, so the whole suggestion costs a single request no matter how
-     * many tools are offered. The account's active session decides which
-     * platform and model answer.</p>
+     * many tools are offered. The account answers with its own token, on the
+     * model its active session selected, falling back to the configured
+     * default model when it has no session of its own — which is the case for
+     * the console, whose credential lives in {@code config.yml}.</p>
      *
      * <p>This is advisory and never changes anything: the caller decides what
-     * to do with the names. It is also best effort — no active session, no
-     * platform, or any failure resolves to an empty list rather than an
-     * exceptional future, so a suggestion can never break the operation it was
-     * offered alongside.</p>
+     * to do with the names. It is also best effort — no model, no token, or any
+     * failure resolves to an empty list rather than an exceptional future, so a
+     * suggestion can never break the operation it was offered alongside.</p>
      *
-     * @param account    The account whose active session answers the call.
+     * @param account    The account whose token authorizes the call.
      * @param prompt     The prompt the candidates are matched against.
      * @param candidates The tools to consider; an empty list resolves to an empty result.
      * @return A future resolving to the names of the fitting tools, in candidate order.
      */
     public CompletableFuture<List<String>> suggestTools(AIAccount account, String prompt, List<AITool> candidates) {
         List<AITool> offered = (candidates == null) ? Collections.emptyList() : List.copyOf(candidates);
-        if (account == null || offered.isEmpty()) {
+        if (account == null || offered.isEmpty() || account.token() == null || account.token().isBlank()) {
             return CompletableFuture.completedFuture(Collections.emptyList());
         }
 
         return getActiveSession(account.accountType(), account.accountUuid()).thenCompose(sessionOpt -> {
-            if (sessionOpt.isEmpty()) {
+            String modelId = sessionOpt.map(AIActiveSession::modelId).orElse(this.defaultModelId);
+            if (modelId == null || modelId.isBlank()) {
                 return CompletableFuture.completedFuture(Collections.<String>emptyList());
             }
-            AIActiveSession session = sessionOpt.get();
 
-            return this.database.getPlatform(session.platformId()).thenCompose(platformOpt -> {
-                if (platformOpt.isEmpty()) {
-                    return CompletableFuture.completedFuture(Collections.<String>emptyList());
-                }
-                return this.workflowClient
-                        .selectTools(platformOpt.get(), session.modelId(), account, prompt, offered)
-                        .thenApply(result -> {
-                            List<String> selected = result.data();
-                            if (selected == null || selected.isEmpty()) {
-                                return Collections.<String>emptyList();
+            return getOpenRouterPlatform().thenCompose(platform -> this.workflowClient
+                    .selectTools(platform, modelId, account, prompt, offered)
+                    .thenApply(result -> {
+                        List<String> selected = result.data();
+                        if (selected == null || selected.isEmpty()) {
+                            return Collections.<String>emptyList();
+                        }
+                        // Keep candidate order and drop anything the AI invented.
+                        List<String> fitting = new ArrayList<>();
+                        for (AITool candidate : offered) {
+                            if (selected.contains(candidate.getName())) {
+                                fitting.add(candidate.getName());
                             }
-                            // Keep candidate order and drop anything the AI invented.
-                            List<String> fitting = new ArrayList<>();
-                            for (AITool candidate : offered) {
-                                if (selected.contains(candidate.getName())) {
-                                    fitting.add(candidate.getName());
-                                }
-                            }
-                            return fitting;
-                        });
-            });
+                        }
+                        return fitting;
+                    }));
         }).exceptionally(e -> Collections.emptyList());
     }
 
@@ -867,15 +1004,14 @@ public class MCAgentsProvider {
      * Sends a prompt to the AI restricted to a specific set of tools, using a dynamic account provider.
      * This is a convenience overload that delegates to the full implementation without an interceptor.
      *
-     * @param provider   The dynamic account provider instance.
-     * @param platformId The ID of the AI platform.
-     * @param modelId    The ID of the AI model.
-     * @param prompt     The user's input prompt.
-     * @param tools      The explicit set of tools the AI is allowed to use.
+     * @param provider The dynamic account provider instance.
+     * @param modelId  The ID of the AI model.
+     * @param prompt   The user's input prompt.
+     * @param tools    The explicit set of tools the AI is allowed to use.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPromptWithTools(IAIAccountProvider provider, int platformId, String modelId, String prompt, List<AITool> tools) {
-        return sendPromptWithTools(provider.getAccountType(), provider.getAccountUuid(), platformId, modelId, prompt, tools, null);
+    public CompletableFuture<AIResponse> sendPromptWithTools(IAIAccountProvider provider, String modelId, String prompt, List<AITool> tools) {
+        return sendPromptWithTools(provider.getAccountType(), provider.getAccountUuid(), modelId, prompt, tools, null);
     }
 
     /**
@@ -884,14 +1020,13 @@ public class MCAgentsProvider {
      *
      * @param accountType The type of account.
      * @param accountUuid The UUID of the account.
-     * @param platformId  The ID of the AI platform.
      * @param modelId     The ID of the AI model.
      * @param prompt      The user's input prompt.
      * @param tools       The explicit set of tools the AI is allowed to use.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, int platformId, String modelId, String prompt, List<AITool> tools) {
-        return sendPromptWithTools(accountType, accountUuid, platformId, modelId, prompt, tools, null);
+    public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, String modelId, String prompt, List<AITool> tools) {
+        return sendPromptWithTools(accountType, accountUuid, modelId, prompt, tools, null);
     }
 
     /**
@@ -904,32 +1039,35 @@ public class MCAgentsProvider {
      *
      * @param accountType           The type of account.
      * @param accountUuid           The UUID of the account.
-     * @param platformId            The ID of the AI platform.
      * @param modelId               The ID of the AI model.
      * @param prompt                The user's input prompt.
      * @param tools                 The explicit set of tools the AI is allowed to use.
      * @param preSummaryInterceptor A function to intercept and modify tool results before sending to the AI.
      * @return A CompletableFuture containing the final AIResponse.
      */
-    public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, int platformId, String modelId, String prompt, List<AITool> tools, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
+    public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, String modelId, String prompt, List<AITool> tools, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
         String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
+        return this.fetchAccount(type, accountUuid).thenCompose(accountOpt ->
+            sendPromptWithTools(new AICredential(type, accountUuid, modelId, accountOpt.map(AIAccount::token).orElse("")), prompt, tools, preSummaryInterceptor));
+    }
+
+    /**
+     * Sends a tool-restricted prompt with a caller-resolved credential, the path taken by the
+     * console and by the automated tester, whose model and token both come from {@code config.yml}.
+     *
+     * @param credential            The identity, model, and token the prompt runs with.
+     * @param prompt                The user's input prompt.
+     * @param tools                 The explicit set of tools the AI is allowed to use.
+     * @param preSummaryInterceptor A function to intercept and modify tool results before sending to the AI.
+     * @return A CompletableFuture containing the final AIResponse.
+     */
+    public CompletableFuture<AIResponse> sendPromptWithTools(AICredential credential, String prompt, List<AITool> tools, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
+        if (credential == null || credential.token() == null || credential.token().isBlank()) {
+            return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
+        }
         List<AITool> providedTools = (tools == null) ? Collections.emptyList() : new ArrayList<>(tools);
-
-        return this.fetchAccount(type, accountUuid, platformId).thenCompose(accountOpt -> {
-            if (accountOpt.isEmpty() || accountOpt.get().token().isBlank()) {
-                return CompletableFuture.completedFuture(new AIResponse("Error: No API token found. Please register your token first.", 0, 0, 0));
-            }
-            AIAccount account = accountOpt.get();
-
-            return this.database.getPlatform(platformId).thenCompose(platformOpt -> {
-                if (platformOpt.isEmpty()) return CompletableFuture.completedFuture(new AIResponse("Error: Platform not found.", 0, 0, 0));
-
-                AIPlatform platform = platformOpt.get();
-
-                // Start the multi-step execution loop using only the provided tools
-                return executeWorkflowLoopWithTools(platform, modelId, account, prompt, providedTools, "", 0, preSummaryInterceptor, 0, 0, 0);
-            });
-        });
+        return getOpenRouterPlatform().thenCompose(platform ->
+            executeWorkflowLoopWithTools(platform, credential.modelId(), toAccount(credential, platform.id()), prompt, providedTools, "", 0, preSummaryInterceptor, 0, 0, 0));
     }
 
     /**
@@ -1129,19 +1267,13 @@ public class MCAgentsProvider {
     }
 
     /**
-     * Retrieves all available AI platforms.
+     * Retrieves every model registered under OpenRouter.
      *
-     * @return A CompletableFuture containing a list of platforms.
-     */
-    public CompletableFuture<List<AIPlatform>> getPlatforms() { return this.database.getAllPlatforms(); }
-
-    /**
-     * Retrieves all available models for a given platform.
-     *
-     * @param platformId The ID of the platform.
      * @return A CompletableFuture containing a list of models.
      */
-    public CompletableFuture<List<AIModel>> getModels(int platformId) { return this.database.getModelsByPlatform(platformId); }
+    public CompletableFuture<List<AIModel>> getModels() {
+        return getOpenRouterPlatform().thenCompose(platform -> this.database.getModelsByPlatform(platform.id()));
+    }
 
     /**
      * Shuts down the database connection securely.
@@ -1169,6 +1301,22 @@ public class MCAgentsProvider {
      * @param totalTokens      The two added together, as the platform reported them.
      */
     public record AIResponse(String content, int promptTokens, int completionTokens, int totalTokens) {}
+
+    /**
+     * Who a prompt runs as, on which model, and with which token.
+     *
+     * <p>Where the token comes from is the caller's business, which is what
+     * lets one workflow serve both kinds of account: a player's is stored and
+     * read back through {@link #resolveCredential(String, String)}, while the
+     * console's and the tester's are read from {@code config.yml} on every use
+     * and never touch storage.</p>
+     *
+     * @param accountType The account type, for example {@code player} or {@code console}.
+     * @param accountUuid The account's unique identifier within that type.
+     * @param modelId     The OpenRouter model answering the prompt.
+     * @param token       The plain text OpenRouter token authorizing the call.
+     */
+    public record AICredential(String accountType, String accountUuid, String modelId, String token) {}
 
     /**
      * A single turn of an ongoing conversation.

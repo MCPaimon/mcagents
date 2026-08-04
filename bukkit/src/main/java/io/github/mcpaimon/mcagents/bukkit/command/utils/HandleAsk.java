@@ -130,7 +130,7 @@ public class HandleAsk {
 
         command.getProvider().getActiveSession(type, uuid).thenCompose(sessionOpt -> {
             if (sessionOpt.isEmpty()) {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: No active AI session found. Use '/ai active set <platform> <model>' first.");
+                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: No active AI session found. Use '/ai active set <model>' first.");
                 return CompletableFuture.completedFuture(null);
             }
 
@@ -142,8 +142,8 @@ public class HandleAsk {
             };
 
             CompletableFuture<MCAgentsProvider.AIResponse> responseFuture = (tools == null)
-                    ? command.getProvider().sendPrompt(type, uuid, session.platformId(), session.modelId(), promptText, interceptor)
-                    : command.getProvider().sendPromptWithTools(type, uuid, session.platformId(), session.modelId(), promptText, tools, interceptor);
+                    ? command.getProvider().sendPrompt(type, uuid, session.modelId(), promptText, interceptor)
+                    : command.getProvider().sendPromptWithTools(type, uuid, session.modelId(), promptText, tools, interceptor);
 
             return responseFuture.thenAccept(response -> {
                 sender.sendMessage(ChatColor.AQUA + "[MCAgents] " + response.content());
@@ -152,7 +152,6 @@ public class HandleAsk {
                 command.getProvider().insertLog(
                     type,
                     uuid,
-                    session.platformId(),
                     session.modelId(),
                     chatHistory,
                     response.totalTokens()

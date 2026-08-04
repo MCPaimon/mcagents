@@ -1,7 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcpaimon.mcagents.api.model.AIModel;
-import io.github.mcpaimon.mcagents.api.model.AIPlatform;
 import io.github.mcpaimon.mcagents.bukkit.command.utils.*;
 import io.github.mcpaimon.mcagents.bukkit.manager.ChatMemoryManager;
 import io.github.mcpaimon.mcagents.bukkit.manager.PendingRequestManager;
@@ -18,7 +17,6 @@ import org.jetbrains.annotations.NotNull;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Handles all /ai commands. Dynamic implementation allows support for Console, Players, 
@@ -82,18 +80,13 @@ public class MCAgentsCommand implements CommandExecutor {
     private final TesterManager testerManager;
 
     /**
-     * A local memory cache storing the list of available AI platforms.
-     * Uses volatile and immutable list for thread safety during async refreshes.
+     * A local memory cache of the models registered under OpenRouter.
+     * Uses volatile and an immutable list for thread safety during async refreshes.
      */
-    private volatile List<AIPlatform> platformCache = List.of();
-    
-    /**
-     * A local memory cache storing the available models mapped by their platform ID.
-     */
-    private final ConcurrentHashMap<Integer, List<AIModel>> modelCache = new ConcurrentHashMap<>();
+    private volatile List<String> modelCache = List.of();
 
     /**
-     * Constructs the executor and warms the platform and model caches.
+     * Constructs the executor and warms the model cache.
      *
      * @param plugin            The plugin instance, used for server and data folder context.
      * @param provider          The provider every prompt and query goes through.
@@ -117,15 +110,11 @@ public class MCAgentsCommand implements CommandExecutor {
     }
 
     /**
-     * Refreshes the local cache of platforms and models from the database asynchronously.
+     * Refreshes the local cache of registered models from the database asynchronously.
      */
     public void refreshCache() {
-        this.provider.getPlatforms().thenAccept(platforms -> {
-            this.platformCache = List.copyOf(platforms); // Thread-safe assignment
-            for (AIPlatform p : platforms) {
-                this.provider.getModels(p.id()).thenAccept(models -> modelCache.put(p.id(), models));
-            }
-        });
+        this.provider.getModels().thenAccept(models ->
+                this.modelCache = models.stream().map(AIModel::modelId).toList()); // Thread-safe assignment
     }
 
     // Getters for utility classes to access dependencies
@@ -187,19 +176,12 @@ public class MCAgentsCommand implements CommandExecutor {
     public TesterManager getTesterManager() { return testerManager; }
 
     /**
-     * Gets the cached platforms, refreshed asynchronously by
+     * Gets the cached model ids, refreshed asynchronously by
      * {@link #refreshCache()}.
      *
-     * @return An immutable snapshot of the registered platforms.
+     * @return An immutable snapshot of the registered OpenRouter models.
      */
-    public List<AIPlatform> getPlatformCache() { return platformCache; }
-
-    /**
-     * Gets the cached models, keyed by platform id.
-     *
-     * @return The live model cache.
-     */
-    public ConcurrentHashMap<Integer, List<AIModel>> getModelCache() { return modelCache; }
+    public List<String> getModelCache() { return modelCache; }
 
     /**
      * Resolves the account details based on the CommandSender type.

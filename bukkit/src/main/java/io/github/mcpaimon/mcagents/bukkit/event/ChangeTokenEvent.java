@@ -38,11 +38,6 @@ public class ChangeTokenEvent extends Event implements Cancellable {
      */
     private final String targetAccountUuid;
     /**
-     * The platform whose token is being replaced, or null to apply the change
-     * to the account's active session.
-     */
-    private final String platformName;
-    /**
      * The replacement token, in plain text: it is encrypted only once it passes
      * the provider.
      */
@@ -54,15 +49,13 @@ public class ChangeTokenEvent extends Event implements Cancellable {
      * @param executorAccount   The account executing the tool.
      * @param targetAccountType The account type being modified.
      * @param targetAccountUuid The UUID of the account being modified.
-     * @param platformName      The name of the platform, or null if changing the active session's token.
      * @param newToken          The new token being set.
      */
-    public ChangeTokenEvent(AIAccount executorAccount, String targetAccountType, String targetAccountUuid, String platformName, String newToken) {
+    public ChangeTokenEvent(AIAccount executorAccount, String targetAccountType, String targetAccountUuid, String newToken) {
         super(true);
         this.executorAccount = executorAccount;
         this.targetAccountType = targetAccountType;
         this.targetAccountUuid = targetAccountUuid;
-        this.platformName = platformName;
         this.newToken = newToken;
     }
 
@@ -91,15 +84,6 @@ public class ChangeTokenEvent extends Event implements Cancellable {
      */
     public String getTargetAccountUuid() {
         return targetAccountUuid;
-    }
-
-    /**
-     * Gets the name of the platform for which the token is being changed.
-     *
-     * @return The platform name, or null if applying to the active session.
-     */
-    public String getPlatformName() {
-        return platformName;
     }
 
     /**

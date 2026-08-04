@@ -38,11 +38,6 @@ public class SetTokenEvent extends Event implements Cancellable {
      */
     private final String targetAccountUuid;
     /**
-     * The platform the token is being set for, or null to apply it to the
-     * account's active session.
-     */
-    private final String platformName;
-    /**
      * The token about to be stored, in plain text: it is encrypted only once
      * it passes the provider.
      */
@@ -54,15 +49,13 @@ public class SetTokenEvent extends Event implements Cancellable {
      * @param executorAccount   The account executing the tool.
      * @param targetAccountType The account type being modified.
      * @param targetAccountUuid The UUID of the account being modified.
-     * @param platformName      The name of the platform, or null if setting the active session's token.
      * @param token             The token being set.
      */
-    public SetTokenEvent(AIAccount executorAccount, String targetAccountType, String targetAccountUuid, String platformName, String token) {
+    public SetTokenEvent(AIAccount executorAccount, String targetAccountType, String targetAccountUuid, String token) {
         super(true);
         this.executorAccount = executorAccount;
         this.targetAccountType = targetAccountType;
         this.targetAccountUuid = targetAccountUuid;
-        this.platformName = platformName;
         this.token = token;
     }
 
@@ -91,15 +84,6 @@ public class SetTokenEvent extends Event implements Cancellable {
      */
     public String getTargetAccountUuid() {
         return targetAccountUuid;
-    }
-
-    /**
-     * Gets the name of the platform for which the token is being set.
-     *
-     * @return The platform name, or null if applying to the active session.
-     */
-    public String getPlatformName() {
-        return platformName;
     }
 
     /**

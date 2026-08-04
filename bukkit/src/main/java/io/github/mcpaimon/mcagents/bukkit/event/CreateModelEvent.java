@@ -29,25 +29,19 @@ public class CreateModelEvent extends Event implements Cancellable {
      */
     private final AIAccount account;
     /**
-     * The platform the model is being registered under.
-     */
-    private final String platformName;
-    /**
-     * The model identifier being registered, as the platform's API names it.
+     * The model identifier being registered, as the OpenRouter API names it.
      */
     private final String modelId;
 
     /**
      * Constructs a new CreateModelEvent.
      *
-     * @param account      The account attempting to create the model.
-     * @param platformName The name of the platform the model belongs to.
-     * @param modelId      The ID of the new model.
+     * @param account The account attempting to create the model.
+     * @param modelId The ID of the new model.
      */
-    public CreateModelEvent(AIAccount account, String platformName, String modelId) {
+    public CreateModelEvent(AIAccount account, String modelId) {
         super(true);
         this.account = account;
-        this.platformName = platformName;
         this.modelId = modelId;
     }
 
@@ -58,15 +52,6 @@ public class CreateModelEvent extends Event implements Cancellable {
      */
     public AIAccount getAccount() {
         return account;
-    }
-
-    /**
-     * Gets the name of the platform.
-     *
-     * @return The platform name.
-     */
-    public String getPlatformName() {
-        return platformName;
     }
 
     /**

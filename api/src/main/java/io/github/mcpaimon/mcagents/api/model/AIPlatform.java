@@ -7,11 +7,12 @@ import java.time.Instant;
  * {@code ai_platforms} table.
  *
  * <p>A platform is the unit accounts hold tokens for and models belong to.
- * Operators register platforms once, from the plugin configuration or through
- * the {@code create_platform} tool, and everyone else selects from them.</p>
+ * MCAgents integrates with one platform, OpenRouter, which the provider
+ * registers on first use; nothing above the provider selects between
+ * platforms.</p>
  *
  * @param id          The generated platform id.
- * @param displayName The human readable platform name, for example {@code OpenAI}.
+ * @param displayName The human readable platform name, {@code openrouter}.
  * @param url         The base URL of the platform's API.
  * @param createdAt   When the platform was registered.
  * @param updatedAt   When the platform entry was last changed.

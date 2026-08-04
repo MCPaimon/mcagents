@@ -1,15 +1,16 @@
 package io.github.mcpaimon.mcagents.bukkit.command.utils;
 
-import io.github.mcpaimon.mcagents.api.model.AIPlatform;
 import io.github.mcpaimon.mcagents.bukkit.command.MCAgentsCommand;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 
 import java.util.Arrays;
-import java.util.Optional;
 
 /**
- * Utility class to handle setting API tokens for AI platforms.
+ * Utility class to handle setting the caller's own OpenRouter API token.
+ *
+ * <p>OpenRouter is the only platform MCAgents talks to, so a token needs no
+ * platform to go with it. Every player authenticates with their own key.</p>
  */
 public class HandleTokenSet {
 
@@ -20,7 +21,7 @@ public class HandleTokenSet {
     }
 
     /**
-     * Invokes the logic to set an API token for an account and platform.
+     * Invokes the logic to set the OpenRouter API token of an account.
      *
      * @param command The main MCAgentsCommand instance.
      * @param sender  The sender of the command.
@@ -29,29 +30,18 @@ public class HandleTokenSet {
      * @param args    The command arguments.
      */
     public static void invoke(MCAgentsCommand command, CommandSender sender, String type, String uuid, String[] args) {
-        if (args.length >= 4 && args[1].equalsIgnoreCase("set")) {
-            String pName = args[2];
-            String token = String.join(" ", Arrays.copyOfRange(args, 3, args.length));
-
-            Optional<AIPlatform> platformOpt = command.getPlatformCache().stream()
-                    .filter(p -> p.displayName().equalsIgnoreCase(pName))
-                    .findFirst();
-            
-            if (platformOpt.isEmpty()) {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Platform '" + pName + "' not found.");
-                return;
-            }
-            
-            AIPlatform p = platformOpt.get();
-            
-            command.getProvider().setupAccount(type, uuid, p.id(), token).thenRun(() -> {
-                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Token successfully set for platform: " + pName);
-            }).exceptionally(throwable -> {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Failed to set token. " + throwable.getMessage());
-                return null;
-            });
-        } else {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /ai token set <platform> <token>");
+        if (args.length < 3 || !args[1].equalsIgnoreCase("set")) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /ai token set <token>");
+            return;
         }
+
+        String token = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
+
+        command.getProvider().setupAccount(type, uuid, token).thenRun(() ->
+            sender.sendMessage(ChatColor.GREEN + "[MCAgents] Your OpenRouter token has been saved.")
+        ).exceptionally(throwable -> {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Failed to set the token. " + throwable.getMessage());
+            return null;
+        });
     }
 }

@@ -37,11 +37,6 @@ public class GetTokenEvent extends Event implements Cancellable {
      * The identifier of the account being acted on.
      */
     private final String targetAccountUuid;
-    /**
-     * The platform whose token status is being read, or null to read the
-     * account's active session.
-     */
-    private final String platformName;
 
     /**
      * Constructs a new GetTokenEvent.
@@ -49,14 +44,12 @@ public class GetTokenEvent extends Event implements Cancellable {
      * @param executorAccount   The account executing the tool.
      * @param targetAccountType The account type being viewed.
      * @param targetAccountUuid The UUID of the account being viewed.
-     * @param platformName      The name of the platform, or null if viewing the active session's token.
      */
-    public GetTokenEvent(AIAccount executorAccount, String targetAccountType, String targetAccountUuid, String platformName) {
+    public GetTokenEvent(AIAccount executorAccount, String targetAccountType, String targetAccountUuid) {
         super(true);
         this.executorAccount = executorAccount;
         this.targetAccountType = targetAccountType;
         this.targetAccountUuid = targetAccountUuid;
-        this.platformName = platformName;
     }
 
     /**
@@ -84,15 +77,6 @@ public class GetTokenEvent extends Event implements Cancellable {
      */
     public String getTargetAccountUuid() {
         return targetAccountUuid;
-    }
-
-    /**
-     * Gets the name of the platform for which the token is being viewed.
-     *
-     * @return The platform name, or null if applying to the active session.
-     */
-    public String getPlatformName() {
-        return platformName;
     }
 
     /** {@inheritDoc} */

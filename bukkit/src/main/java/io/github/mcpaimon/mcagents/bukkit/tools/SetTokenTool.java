@@ -1,7 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
 import io.github.mcpaimon.mcagents.api.model.AIAccount;
-import io.github.mcpaimon.mcagents.api.model.AIPlatform;
 import io.github.mcpaimon.mcagents.tools.AITool;
 import io.github.mcpaimon.mcagents.bukkit.event.SetTokenEvent;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
@@ -38,7 +37,7 @@ public class SetTokenTool implements AITool {
 
     /** {@inheritDoc} */
     @Override
-    public String getDescription() { return "Sets the AI token for the account. Provide 'platformName' (e.g., openai) to set it for a specific platform. Can optionally specify 'targetAccountType' and 'targetAccountUuid' to set for another entity like a clan."; }
+    public String getDescription() { return "Sets the account's OpenRouter API token. Can optionally specify 'targetAccountType' and 'targetAccountUuid' to set for another entity like a clan."; }
 
     /** {@inheritDoc} */
     @Override
@@ -46,7 +45,6 @@ public class SetTokenTool implements AITool {
         return "{"
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
-                + "    \"platformName\": { \"type\": \"string\", \"description\": \"The name of the platform\" },"
                 + "    \"token\": { \"type\": \"string\" },"
                 + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to modify (e.g., player, console, clan). Defaults to current account if empty.\" },"
                 + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account. Defaults to current account if empty.\" }"
@@ -70,7 +68,6 @@ public class SetTokenTool implements AITool {
             return CompletableFuture.completedFuture("Error: 'token' parameter is missing.");
         }
 
-        String platformName = (String) arguments.get("platformName");
         Object rawTargetType = arguments.get("targetAccountType");
         Object rawTargetUuid = arguments.get("targetAccountUuid");
         String targetType = rawTargetType != null ? (String) rawTargetType : account.accountType();
@@ -82,30 +79,13 @@ public class SetTokenTool implements AITool {
             return CompletableFuture.completedFuture(denied.get());
         }
 
-        SetTokenEvent event = new SetTokenEvent(account, targetType, targetUuid, platformName, token);
+        SetTokenEvent event = new SetTokenEvent(account, targetType, targetUuid, token);
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
             return CompletableFuture.completedFuture("Error: " + event.getCancelReason());
         }
 
-        if (platformName != null && !platformName.isBlank()) {
-            return provider.getPlatforms().thenCompose(platforms -> {
-                Optional<AIPlatform> targetOpt = platforms.stream()
-                        .filter(p -> p.displayName().equalsIgnoreCase(platformName))
-                        .findFirst();
-
-                if (targetOpt.isEmpty()) {
-                    return CompletableFuture.completedFuture("Error: Unknown platform '" + platformName + "'.");
-                }
-
-                int pId = targetOpt.get().id();
-
-                return provider.setupAccount(targetType, targetUuid, pId, token)
-                        .thenApply(updatedAccount -> "Success. The token for '" + platformName + "' has been set for account type [" + targetType + "].");
-            });
-        }
-
-        return provider.setupAccount(targetType, targetUuid, account.platformId(), token)
-                .thenApply(updatedAccount -> "Success. The token for the active session has been set for account type [" + targetType + "].");
+        return provider.setupAccount(targetType, targetUuid, token)
+                .thenApply(updatedAccount -> "Success. The OpenRouter token has been set for account type [" + targetType + "].");
     }
 }

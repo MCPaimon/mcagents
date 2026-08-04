@@ -222,9 +222,9 @@ public class TesterManager {
                       "prompt": "What is my current AI token status?",
                       "tools": ["get_token"]
                     },
-                    "create_platform_and_model": {
-                      "prompt": "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, then register the model gpt-4o under it.",
-                      "tools": ["create_platform", "create_model"]
+                    "create_model": {
+                      "prompt": "Register the OpenRouter model deepseek/deepseek-v4-flash.",
+                      "tools": ["create_model"]
                     }
                   }
                 }

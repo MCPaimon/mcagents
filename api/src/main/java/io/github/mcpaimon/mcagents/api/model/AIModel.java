@@ -8,7 +8,8 @@ import java.time.Instant;
  *
  * <p>A model belongs to exactly one platform and is identified by the name that
  * platform's API expects, so the identifier is passed through to the provider
- * unchanged.</p>
+ * unchanged. Models stay configurable even though the platform does not:
+ * OpenRouter serves many of them behind its single endpoint.</p>
  *
  * @param platformId The id of the platform offering this model.
  * @param modelId    The model identifier as the platform's API names it.

@@ -22,8 +22,8 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Runs the automated AI test suite declared in {@code tester.json} and writes a Markdown report per
  * test. Tests are executed against the dedicated {@code tester} account configured under the
- * {@code tester} section of {@code config.yml} (its own platform, model, and token), independent of
- * any player or the console.
+ * {@code tester} section of {@code config.yml} (its own model and token), independent of any
+ * player or the console.
  *
  * <p>Usage:</p>
  * <ul>
@@ -98,11 +98,10 @@ public class HandleTester {
         }
 
         // Resolve the tester account settings from config.yml.
-        String testerPlatform = command.getPlugin().getConfig().getString("tester.platform");
         String testerModel = command.getPlugin().getConfig().getString("tester.model");
         String testerToken = command.getPlugin().getConfig().getString("tester.token");
-        if (isBlank(testerPlatform) || isBlank(testerModel) || isBlank(testerToken)) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] The 'tester' section in config.yml is incomplete. Set tester.platform, tester.model, and tester.token.");
+        if (isBlank(testerModel) || isBlank(testerToken)) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] The 'tester' section in config.yml is incomplete. Set tester.model and tester.token.");
             return;
         }
 
@@ -110,42 +109,28 @@ public class HandleTester {
                 "tester" + File.separator + sanitize(pluginName) + File.separator + TIMESTAMP.format(LocalDateTime.now()));
 
         sender.sendMessage(ChatColor.GREEN + "[MCAgents] Running " + entries.size() + " test(s) for '" + pluginName + "'");
-        sender.sendMessage(ChatColor.GREEN + "[MCAgents] Platform: " + ChatColor.WHITE + testerPlatform);
         sender.sendMessage(ChatColor.GREEN + "[MCAgents] Model: " + ChatColor.WHITE + testerModel);
 
+        // Provision the dedicated tester account with the configured token, then run the suite.
         MCAgentsProvider provider = command.getProvider();
-        provider.getPlatforms().thenCompose(platforms -> {
-            Integer platformId = platforms.stream()
-                    .filter(p -> p.displayName().equalsIgnoreCase(testerPlatform))
-                    .map(io.github.mcpaimon.mcagents.api.model.AIPlatform::id)
-                    .findFirst()
-                    .orElse(null);
-            if (platformId == null) {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Tester platform '" + testerPlatform
-                        + "' is not registered. Add it under 'platforms' in config.yml.");
-                return CompletableFuture.completedFuture(null);
-            }
-
-            // Provision the dedicated tester account with the configured token, then run the suite.
-            final int resolvedPlatformId = platformId;
-            return provider.setupAccount("tester", MCAgentsCommand.TESTER_UUID.toString(), resolvedPlatformId, testerToken)
-                    .thenCompose(account -> runAll(command, sender, resolvedPlatformId, testerModel, entries, runDir))
-                    .thenRun(() -> sender.sendMessage(ChatColor.GREEN + "[MCAgents] Testing complete. Reports saved under "
-                            + "plugins/MCAgents/tester/" + sanitize(pluginName) + "/" + runDir.getName() + "/"));
-        }).exceptionally(throwable -> {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Tester error: " + AIErrors.rootMessage(throwable));
-            return null;
-        });
+        provider.setupAccount("tester", MCAgentsCommand.TESTER_UUID.toString(), testerToken)
+                .thenCompose(account -> runAll(command, sender, testerModel, entries, runDir))
+                .thenRun(() -> sender.sendMessage(ChatColor.GREEN + "[MCAgents] Testing complete. Reports saved under "
+                        + "plugins/MCAgents/tester/" + sanitize(pluginName) + "/" + runDir.getName() + "/"))
+                .exceptionally(throwable -> {
+                    sender.sendMessage(ChatColor.RED + "[MCAgents] Tester error: " + AIErrors.rootMessage(throwable));
+                    return null;
+                });
     }
 
     /**
      * Runs the given tests one after another so their console output and API calls stay ordered.
      */
-    private static CompletableFuture<Void> runAll(MCAgentsCommand command, CommandSender sender, int platformId,
+    private static CompletableFuture<Void> runAll(MCAgentsCommand command, CommandSender sender,
                                                   String model, List<TesterEntry> entries, File runDir) {
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
         for (TesterEntry entry : entries) {
-            chain = chain.thenCompose(ignored -> runOne(command, sender, platformId, model, entry, runDir));
+            chain = chain.thenCompose(ignored -> runOne(command, sender, model, entry, runDir));
         }
         return chain;
     }
@@ -155,7 +140,7 @@ public class HandleTester {
      * summary, and writes the Markdown report. Failures are captured into the report rather than
      * aborting the run.
      */
-    private static CompletableFuture<Void> runOne(MCAgentsCommand command, CommandSender sender, int platformId,
+    private static CompletableFuture<Void> runOne(MCAgentsCommand command, CommandSender sender,
                                                   String model, TesterEntry entry, File runDir) {
         String promptText = entry.prompt();
         sender.sendMessage(ChatColor.GRAY + "[MCAgents] Testing '" + entry.id() + "'...");
@@ -165,14 +150,14 @@ public class HandleTester {
         String testerUuid = MCAgentsCommand.TESTER_UUID.toString();
 
         CompletableFuture<MCAgentsProvider.AIResponse> resultFuture = tools.isEmpty()
-                ? provider.sendPrompt("tester", testerUuid, platformId, model, promptText)
-                : provider.sendPromptWithTools("tester", testerUuid, platformId, model, promptText, tools);
+                ? provider.sendPrompt("tester", testerUuid, model, promptText)
+                : provider.sendPromptWithTools("tester", testerUuid, model, promptText, tools);
 
         return resultFuture.thenCompose(result -> {
             String resultText = result.content();
             // A second, tool-free call asks the model to evaluate its own test output.
             String summaryPrompt = buildSummaryPrompt(promptText, resultText);
-            return provider.sendPromptWithTools("tester", testerUuid, platformId, model, summaryPrompt, List.of())
+            return provider.sendPromptWithTools("tester", testerUuid, model, summaryPrompt, List.of())
                     .<Void>handle((summaryResponse, throwable) -> {
                         String summaryText = (throwable != null || summaryResponse == null)
                                 ? "Summary generation failed: " + (throwable != null ? AIErrors.rootMessage(throwable) : "no response")

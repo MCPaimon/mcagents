@@ -1,6 +1,5 @@
 package io.github.mcpaimon.mcagents.bukkit.tabcompleter;
 
-import io.github.mcpaimon.mcagents.api.model.AIModel;
 import io.github.mcpaimon.mcagents.bukkit.command.MCAgentsCommand;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -18,15 +17,15 @@ import java.util.List;
 public class MCAgentsTabCompleter implements TabCompleter {
 
     /**
-     * The command whose platform and model caches the suggestions are read
-     * from, so completion never queries the database.
+     * The command whose model cache the suggestions are read from, so
+     * completion never queries the database.
      */
     private final MCAgentsCommand command;
 
     /**
      * Constructs the completer.
      *
-     * @param command The command supplying the cached platforms and models.
+     * @param command The command supplying the cached models.
      */
     public MCAgentsTabCompleter(MCAgentsCommand command) {
         this.command = command;
@@ -55,22 +54,14 @@ public class MCAgentsTabCompleter implements TabCompleter {
                 rawCompletions.addAll(command.getTesterManager().getPluginNames());
             }
         } else if (args.length == 3) {
-            if ((args[0].equalsIgnoreCase("active") || args[0].equalsIgnoreCase("token")) && args[1].equalsIgnoreCase("set")) {
-                // Suggest platform names
-                command.getPlatformCache().forEach(p -> rawCompletions.add(p.displayName()));
+            if (args[0].equalsIgnoreCase("active") && args[1].equalsIgnoreCase("set")) {
+                // Suggest the registered OpenRouter models. A token needs no
+                // completion: it is the caller's own secret.
+                rawCompletions.addAll(command.getModelCache());
             } else if (args[0].equalsIgnoreCase("tester") && sender.isOp()) {
                 // Suggest the test ids registered for the chosen plugin.
                 rawCompletions.addAll(command.getTesterManager().getTestIds(args[1]));
             }
-        } else if (args.length == 4 && args[0].equalsIgnoreCase("active") && args[1].equalsIgnoreCase("set")) {
-            // Suggest model names based on the selected platform
-            String pName = args[2];
-            command.getPlatformCache().stream().filter(p -> p.displayName().equalsIgnoreCase(pName)).findFirst().ifPresent(p -> {
-                List<AIModel> models = command.getModelCache().get(p.id());
-                if (models != null) {
-                    models.forEach(m -> rawCompletions.add(m.modelId()));
-                }
-            });
         }
         
         // Filter the completions list to match the current argument prefix

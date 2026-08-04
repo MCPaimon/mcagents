@@ -57,14 +57,13 @@ public class ChatMemoryManager {
      * Records one exchange (the user's message and the AI's reply) with its token usage.
      *
      * @param sessionId   The session UUID.
-     * @param platformId  The platform the exchange ran on (kept for the final log entry).
      * @param modelId     The model the exchange ran on (kept for the final log entry).
      * @param userMessage The message the user sent.
      * @param aiReply     The AI's reply.
      * @param totalTokens The total tokens the exchange consumed.
      */
-    public void recordExchange(UUID sessionId, int platformId, String modelId, String userMessage, String aiReply, int totalTokens) {
-        Conversation conversation = conversations.computeIfAbsent(sessionId, id -> new Conversation(platformId, modelId));
+    public void recordExchange(UUID sessionId, String modelId, String userMessage, String aiReply, int totalTokens) {
+        Conversation conversation = conversations.computeIfAbsent(sessionId, id -> new Conversation(modelId));
         conversation.append(userMessage, aiReply, totalTokens);
     }
 
@@ -83,7 +82,6 @@ public class ChatMemoryManager {
         this.provider.insertLog(
                 accountType,
                 sessionId.toString(),
-                conversation.getPlatformId(),
                 conversation.getModelId(),
                 conversation.transcript(),
                 conversation.getTotalTokens()
@@ -98,10 +96,6 @@ public class ChatMemoryManager {
      * append turns while command and event threads read them.
      */
     private static final class Conversation {
-        /**
-         * The platform answering this conversation, fixed when it started.
-         */
-        private final int platformId;
         /**
          * The model answering this conversation, fixed when it started.
          */
@@ -118,13 +112,11 @@ public class ChatMemoryManager {
         private int totalTokens;
 
         /**
-         * Starts a conversation against one platform and model.
+         * Starts a conversation against one model.
          *
-         * @param platformId The platform that answers it.
-         * @param modelId    The model that answers it.
+         * @param modelId The model that answers it.
          */
-        private Conversation(int platformId, String modelId) {
-            this.platformId = platformId;
+        private Conversation(String modelId) {
             this.modelId = modelId;
         }
 
@@ -185,15 +177,6 @@ public class ChatMemoryManager {
          */
         private synchronized int getTotalTokens() {
             return totalTokens;
-        }
-
-        /**
-         * Gets the platform answering this conversation.
-         *
-         * @return The platform id.
-         */
-        private int getPlatformId() {
-            return platformId;
         }
 
         /**

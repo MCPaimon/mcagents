@@ -37,11 +37,6 @@ public class DeleteTokenEvent extends Event implements Cancellable {
      * The identifier of the account being acted on.
      */
     private final String targetAccountUuid;
-    /**
-     * The platform whose token is being removed, or null to remove the token of
-     * the account's active session.
-     */
-    private final String platformName;
 
     /**
      * Constructs a new DeleteTokenEvent.
@@ -49,14 +44,12 @@ public class DeleteTokenEvent extends Event implements Cancellable {
      * @param executorAccount   The account executing the tool.
      * @param targetAccountType The account type being modified.
      * @param targetAccountUuid The UUID of the account being modified.
-     * @param platformName      The name of the platform, or null if deleting the active session's token.
      */
-    public DeleteTokenEvent(AIAccount executorAccount, String targetAccountType, String targetAccountUuid, String platformName) {
+    public DeleteTokenEvent(AIAccount executorAccount, String targetAccountType, String targetAccountUuid) {
         super(true);
         this.executorAccount = executorAccount;
         this.targetAccountType = targetAccountType;
         this.targetAccountUuid = targetAccountUuid;
-        this.platformName = platformName;
     }
 
     /**
@@ -84,15 +77,6 @@ public class DeleteTokenEvent extends Event implements Cancellable {
      */
     public String getTargetAccountUuid() {
         return targetAccountUuid;
-    }
-
-    /**
-     * Gets the name of the platform for which the token is being deleted.
-     *
-     * @return The platform name, or null if applying to the active session.
-     */
-    public String getPlatformName() {
-        return platformName;
     }
 
     /** {@inheritDoc} */

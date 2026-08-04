@@ -41,7 +41,7 @@ public interface IAIDatabase {
     /**
      * Stores a new AI platform.
      *
-     * @param displayName The human readable platform name, for example {@code OpenAI}.
+     * @param displayName The human readable platform name, for example {@code openrouter}.
      * @param url         The base URL of the platform's API.
      * @return A future completing with the stored platform, including its generated id.
      */
