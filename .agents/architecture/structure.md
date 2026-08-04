@@ -39,10 +39,13 @@ configurable, because OpenRouter serves many of them behind one endpoint.
 - `common` MUST stay pure Java and is strictly responsible for storage and the
   AI workflow. No platform code.
 - `MCAgentsProvider` is the single source of truth and the module's whole
-  public surface. It is a facade: the token cipher, the AI workflow engine, and
-  the tool, category, and prompt registries live in `common.utils`, which the
-  boundary test keeps out of reach of bukkit and the platform modules just like
-  `common.database` and `common.client`. It owns the storage backend and the workflow client and keeps
+  public surface. It is a facade and holds no logic of its own: the
+  token cipher, the platform resolver, the account manager, the AI workflow
+  engine, the tool, category, and prompt registries, and the tool-list and
+  conversation helpers all live in `common.utils`, which the boundary test keeps
+  out of reach of bukkit and the platform modules just like `common.database`
+  and `common.client`. Add a new responsibility there and delegate to it; do not
+  inline it back into the provider. It owns the storage backend and the workflow client and keeps
   both private; callers build one with `MCAgentsProvider.create(type, options,
   ...)`. The package-private `DatabaseFactory` is the ONLY place that may name a
   concrete backend. When a caller needs something new, add it to the provider —
