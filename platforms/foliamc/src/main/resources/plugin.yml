@@ -1,6 +1,6 @@
 name: ${name}
 version: ${version}
-main: io.github.mcpaimon.foliamc.MCAgentsPlugin
+main: io.github.mcpaimon.mcagents.foliamc.MCAgentsPlugin
 api-version: '1.20'
 author: MCPaimon
 description: A plugin for FoliaMC

@@ -39,15 +39,15 @@ dependencies {
 
 ## 2. Tools Code Structure
 
-- **`tools/`** (`io.github.mcpaimon:mcagents-tools`): pure Java only. It contains the `AITool` interface (`io.github.mcpaimon.tools.AITool`) and its own code — no Bukkit, Paper, Spigot, or Folia types are allowed in this module. Because it is platform free, any project can depend on it to create custom tools.
-- **`bukkit/`** (`io.github.mcpaimon:bukkit`): the built-in tool implementations in `io.github.mcpaimon.bukkit.tools` (token management, platform and model registration, the custom script tool loader) plus the shared `ToolPermissions` checks. Tools that need the Spigot API implement `AITool` here or in an extension, never inside `tools/`.
+- **`tools/`** (`io.github.mcpaimon:mcagents-tools`): pure Java only. It contains the `AITool` interface (`io.github.mcpaimon.mcagents.tools.AITool`) and its own code — no Bukkit, Paper, Spigot, or Folia types are allowed in this module. Because it is platform free, any project can depend on it to create custom tools.
+- **`bukkit/`** (`io.github.mcpaimon:bukkit`): the built-in tool implementations in `io.github.mcpaimon.mcagents.bukkit.tools` (token management, platform and model registration, the custom script tool loader) plus the shared `ToolPermissions` checks. Tools that need the Spigot API implement `AITool` here or in an extension, never inside `tools/`.
 - **Custom tools**: implement `AITool` in your own project and register the instance through `MCAgentsProvider#registerTool`. The interface contract:
   - `getName()`: unique snake_case tool name the AI calls.
   - `getDescription()`: what the tool does, written for the AI model.
   - `getParametersJsonSchema()`: a valid JSON schema string for the arguments.
   - `getCategories()`: category IDs from `categories.json`.
   - `execute(Map<String, Object> arguments, AIAccount account)`: the tool logic; returns a `CompletableFuture<String>`. The `AIAccount` type comes from the `api` module, which `mcagents-tools` exposes transitively.
-- `ToolPermissions` is package private to `io.github.mcpaimon.bukkit.tools`; tools outside that package must implement the same fail closed OP and permission checks themselves.
+- `ToolPermissions` is package private to `io.github.mcpaimon.mcagents.bukkit.tools`; tools outside that package must implement the same fail closed OP and permission checks themselves.
 
 ## 3. Clarification Rule (Mandatory)
 Before generating any tool code, you MUST verify who the target user of the tool is.
@@ -62,11 +62,11 @@ For tools that require authorization, you must implement the following logical w
 Use the following universal Java template when generating a new tool. Replace placeholders with appropriate tool logic, parameters, and categories.
 
 ```java
-package io.github.mcpaimon.bukkit.tools;
+package io.github.mcpaimon.mcagents.bukkit.tools;
 
-import io.github.mcpaimon.api.model.AIAccount;
-import io.github.mcpaimon.common.MCAgentsProvider;
-import io.github.mcpaimon.tools.AITool;
+import io.github.mcpaimon.mcagents.api.model.AIAccount;
+import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
+import io.github.mcpaimon.mcagents.tools.AITool;
 import org.bukkit.Bukkit;
 
 import java.util.List;
