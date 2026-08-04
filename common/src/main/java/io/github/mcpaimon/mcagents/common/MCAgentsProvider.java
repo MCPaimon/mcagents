@@ -5,13 +5,16 @@ import io.github.mcpaimon.mcagents.api.model.*;
 import io.github.mcpaimon.mcagents.api.provider.IAIAccountProvider;
 import io.github.mcpaimon.mcagents.common.client.MCAgentsAPIClient;
 import io.github.mcpaimon.mcagents.common.utils.AIWorkflowEngine;
+import io.github.mcpaimon.mcagents.common.utils.AccountManager;
 import io.github.mcpaimon.mcagents.common.utils.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.utils.ConversationComposer;
+import io.github.mcpaimon.mcagents.common.utils.PlatformResolver;
 import io.github.mcpaimon.mcagents.common.utils.PromptRegistry;
 import io.github.mcpaimon.mcagents.common.utils.TokenCipher;
+import io.github.mcpaimon.mcagents.common.utils.ToolListParser;
 import io.github.mcpaimon.mcagents.common.utils.ToolRegistry;
 import io.github.mcpaimon.mcagents.tools.AITool;
 
-import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BiFunction;
@@ -44,28 +47,26 @@ import java.util.logging.Logger;
  * read, so a backend never sees a token in plain text.</p>
  *
  * <p>The work behind that surface is delegated, not held here: {@link
- * TokenCipher} encrypts, {@link AIWorkflowEngine} runs the prompt and tool
- * funnel, and {@link ToolRegistry}, {@link CategoryRegistry}, and {@link
- * PromptRegistry} hold what has been registered. They live in
- * {@code common.utils}, which no module outside {@code common} may name, so
- * decomposing this class changed nothing a caller can see and left no new way
- * past the facade.</p>
+ * TokenCipher} encrypts, {@link PlatformResolver} finds the one platform every
+ * row hangs off, {@link AccountManager} owns accounts, sessions, logs, and
+ * credential resolution, {@link AIWorkflowEngine} runs the prompt and tool
+ * funnel, {@link ToolRegistry}, {@link CategoryRegistry}, and {@link
+ * PromptRegistry} hold what has been registered, and {@link ToolListParser} and
+ * {@link ConversationComposer} shape the text those paths pass around. They
+ * live in {@code common.utils}, which no module outside {@code common} may
+ * name, so decomposing this class changed nothing a caller can see and left no
+ * new way past the facade.</p>
  */
 public class MCAgentsProvider {
     /**
-     * The default account type used if none is specified.
-     */
-    private static final String DEFAULT_ACCOUNT_TYPE = "player";
-
-    /**
      * The display name the single supported AI platform is stored under.
      */
-    public static final String OPENROUTER_NAME = "openrouter";
+    public static final String OPENROUTER_NAME = PlatformResolver.OPENROUTER_NAME;
 
     /**
      * The base URL of the OpenRouter API, the only endpoint MCAgents calls.
      */
-    public static final String OPENROUTER_URL = "https://openrouter.ai/api/v1";
+    public static final String OPENROUTER_URL = PlatformResolver.OPENROUTER_URL;
 
     /**
      * The answer returned when a prompt is sent without a usable token.
@@ -73,18 +74,15 @@ public class MCAgentsProvider {
     private static final String MISSING_TOKEN_ERROR = "Error: No API token found. Please register your token first.";
 
     /**
-     * The stored OpenRouter platform once it has been resolved, so the row is
-     * looked up (or created) once rather than on every prompt. Volatile because
-     * workflow callbacks resolve it from several threads.
+     * The resolver that finds, and remembers, the one platform every account,
+     * session, model, and log hangs off.
      */
-    private volatile AIPlatform openRouterPlatform;
+    private final PlatformResolver platforms;
 
     /**
-     * The model answering for an account that has not selected one of its own;
-     * set by the platform layer from {@code openrouter.models} in the
-     * configuration. Blank until then, which simply means no fallback exists.
+     * Accounts, their active session, and the credential a prompt runs with.
      */
-    private volatile String defaultModelId = "";
+    private final AccountManager accounts;
 
     
     /**
@@ -117,11 +115,6 @@ public class MCAgentsProvider {
      */
     private final PromptRegistry promptRegistry;
 
-    /**
-     * The cipher every stored token passes through, so a backend never sees one
-     * in plain text.
-     */
-    private final TokenCipher tokenCipher;
 
     /**
      * Logger for all console output. Supplied by the platform so messages carry the plugin's own
@@ -150,7 +143,8 @@ public class MCAgentsProvider {
         this.database = Objects.requireNonNull(database, "database");
         Objects.requireNonNull(workflowClient, "workflowClient");
         this.logger = (logger != null) ? logger : Logger.getLogger("MCAgents");
-        this.tokenCipher = new TokenCipher(tokenSecret, this.logger);
+        this.platforms = new PlatformResolver(database);
+        this.accounts = new AccountManager(database, new TokenCipher(tokenSecret, this.logger), this.platforms);
         this.toolRegistry = new ToolRegistry(this.logger);
         this.categoryRegistry = new CategoryRegistry(this.logger);
         this.promptRegistry = new PromptRegistry(this.logger);
@@ -211,23 +205,7 @@ public class MCAgentsProvider {
      * @return A future completing with the stored OpenRouter platform.
      */
     public CompletableFuture<AIPlatform> getOpenRouterPlatform() {
-        AIPlatform cached = this.openRouterPlatform;
-        if (cached != null) {
-            return CompletableFuture.completedFuture(cached);
-        }
-        return this.database.getAllPlatforms().thenCompose(platforms -> {
-            Optional<AIPlatform> existing = platforms.stream()
-                    .filter(p -> OPENROUTER_NAME.equalsIgnoreCase(p.displayName()))
-                    .findFirst();
-            if (existing.isPresent()) {
-                this.openRouterPlatform = existing.get();
-                return CompletableFuture.completedFuture(existing.get());
-            }
-            return this.database.createPlatform(OPENROUTER_NAME, OPENROUTER_URL).thenApply(created -> {
-                this.openRouterPlatform = created;
-                return created;
-            });
-        });
+        return this.platforms.openRouter();
     }
 
     /**
@@ -240,7 +218,7 @@ public class MCAgentsProvider {
      * @param modelId The fallback model identifier; blank disables the fallback.
      */
     public void setDefaultModel(String modelId) {
-        this.defaultModelId = (modelId == null) ? "" : modelId;
+        this.accounts.setDefaultModel(modelId);
     }
 
     /**
@@ -249,7 +227,7 @@ public class MCAgentsProvider {
      * @return The fallback model identifier, blank when none is configured.
      */
     public String getDefaultModel() {
-        return this.defaultModelId;
+        return this.accounts.getDefaultModel();
     }
 
     /**
@@ -259,7 +237,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the newly created AIModel object.
      */
     public CompletableFuture<AIModel> registerModel(String modelId) {
-        return getOpenRouterPlatform().thenCompose(platform -> this.database.createModel(platform.id(), modelId));
+        return this.platforms.openRouter().thenCompose(platform -> this.database.createModel(platform.id(), modelId));
     }
 
     /**
@@ -271,17 +249,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the updated or created AIAccount object.
      */
     public CompletableFuture<AIAccount> setupAccount(String accountType, String accountUuid, String token) {
-        String encryptedToken = this.tokenCipher.encrypt(token);
-        return getOpenRouterPlatform().thenCompose(platform ->
-            this.database.createOrUpdateAccount(accountType, accountUuid, platform.id(), encryptedToken)
-                .thenApply(acc -> new AIAccount(
-                    acc.accountType(),
-                    acc.accountUuid(),
-                    acc.platformId(),
-                    this.tokenCipher.decrypt(acc.token()),
-                    acc.createdAt(),
-                    acc.updatedAt()
-                )));
+        return this.accounts.setup(accountType, accountUuid, token);
     }
 
     /**
@@ -292,21 +260,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing an Optional AIAccount.
      */
     public CompletableFuture<Optional<AIAccount>> fetchAccount(String accountType, String accountUuid) {
-        return getOpenRouterPlatform().thenCompose(platform ->
-            this.database.getAccount(accountType, accountUuid, platform.id()).thenApply(opt -> {
-                if (opt.isPresent()) {
-                    AIAccount acc = opt.get();
-                    return Optional.of(new AIAccount(
-                        acc.accountType(),
-                        acc.accountUuid(),
-                        acc.platformId(),
-                        this.tokenCipher.decrypt(acc.token()),
-                        acc.createdAt(),
-                        acc.updatedAt()
-                    ));
-                }
-                return opt;
-            }));
+        return this.accounts.fetch(accountType, accountUuid);
     }
 
     /**
@@ -318,8 +272,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture representing the completion of the operation.
      */
     public CompletableFuture<Void> setActiveSession(String accountType, String accountUuid, String modelId) {
-        return getOpenRouterPlatform().thenCompose(platform ->
-            this.database.setActiveSession(accountType, accountUuid, platform.id(), modelId));
+        return this.accounts.setActiveSession(accountType, accountUuid, modelId);
     }
 
     /**
@@ -330,7 +283,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing an Optional AIActiveSession.
      */
     public CompletableFuture<Optional<AIActiveSession>> getActiveSession(String accountType, String accountUuid) {
-        return this.database.getActiveSession(accountType, accountUuid);
+        return this.accounts.getActiveSession(accountType, accountUuid);
     }
 
     /**
@@ -447,13 +400,7 @@ public class MCAgentsProvider {
      * @return The parsed tool names; empty when none are given.
      */
     public static List<String> parseToolList(String raw) {
-        if (raw == null || raw.isBlank()) {
-            return List.of();
-        }
-        List<String> tools = new ArrayList<>(Arrays.asList(raw.split(",")));
-        tools.replaceAll(String::trim);
-        tools.removeIf(String::isBlank);
-        return tools;
+        return ToolListParser.parse(raw);
     }
 
     /**
@@ -581,8 +528,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the saved AILog object.
      */
     public CompletableFuture<AILog> insertLog(String accountType, String accountUuid, String modelId, String chatHistory, int tokenTotalUsage) {
-        return getOpenRouterPlatform().thenCompose(platform ->
-            this.database.insertLog(accountType, accountUuid, platform.id(), modelId, chatHistory, tokenTotalUsage));
+        return this.accounts.insertLog(accountType, accountUuid, modelId, chatHistory, tokenTotalUsage);
     }
 
     /**
@@ -604,31 +550,7 @@ public class MCAgentsProvider {
      * @return A future completing with the credential, or empty when no model can be resolved.
      */
     public CompletableFuture<Optional<AICredential>> resolveCredential(String accountType, String accountUuid) {
-        String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
-        return getActiveSession(type, accountUuid).thenCompose(sessionOpt -> {
-            String modelId = sessionOpt.map(AIActiveSession::modelId).orElse(this.defaultModelId);
-            if (modelId == null || modelId.isBlank()) {
-                return CompletableFuture.completedFuture(Optional.<AICredential>empty());
-            }
-            return fetchAccount(type, accountUuid).thenApply(accountOpt -> Optional.of(new AICredential(
-                    type,
-                    accountUuid,
-                    modelId,
-                    accountOpt.map(AIAccount::token).orElse(""))));
-        });
-    }
-
-    /**
-     * Builds the account object a workflow hands to its tools from a resolved
-     * credential.
-     *
-     * <p>The token is carried in memory only: a credential the caller resolved
-     * itself (the console's, read from the configuration) is never written
-     * back to storage by this path.</p>
-     */
-    private static AIAccount toAccount(AICredential credential, int platformId) {
-        Instant now = Instant.now();
-        return new AIAccount(credential.accountType(), credential.accountUuid(), platformId, credential.token(), now, now);
+        return this.accounts.resolveCredential(accountType, accountUuid);
     }
 
     /**
@@ -669,7 +591,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, String modelId, String prompt, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
-        String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
+        String type = AccountManager.normalize(accountType);
         return this.fetchAccount(type, accountUuid).thenCompose(accountOpt ->
             sendPrompt(new AICredential(type, accountUuid, modelId, accountOpt.map(AIAccount::token).orElse("")), prompt, preSummaryInterceptor));
     }
@@ -690,8 +612,8 @@ public class MCAgentsProvider {
         if (credential == null || credential.token() == null || credential.token().isBlank()) {
             return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
         }
-        return getOpenRouterPlatform().thenCompose(platform ->
-            this.workflow.run(platform, credential.modelId(), toAccount(credential, platform.id()), prompt, preSummaryInterceptor));
+        return this.platforms.openRouter().thenCompose(platform ->
+            this.workflow.run(platform, credential.modelId(), AccountManager.toAccount(credential, platform.id()), prompt, preSummaryInterceptor));
     }
 
     /**
@@ -709,7 +631,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the AI's reply.
      */
     public CompletableFuture<AIResponse> continueChat(String accountType, String accountUuid, String modelId, List<ChatMessage> history, String message) {
-        String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
+        String type = AccountManager.normalize(accountType);
         return this.fetchAccount(type, accountUuid).thenCompose(accountOpt ->
             continueChat(new AICredential(type, accountUuid, modelId, accountOpt.map(AIAccount::token).orElse("")), history, message));
     }
@@ -728,8 +650,8 @@ public class MCAgentsProvider {
             return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
         }
         List<ChatMessage> priorTurns = (history == null) ? Collections.emptyList() : List.copyOf(history);
-        return getOpenRouterPlatform().thenCompose(platform ->
-            this.workflow.continueChat(platform, credential.modelId(), toAccount(credential, platform.id()), priorTurns, message));
+        return this.platforms.openRouter().thenCompose(platform ->
+            this.workflow.continueChat(platform, credential.modelId(), AccountManager.toAccount(credential, platform.id()), priorTurns, message));
     }
 
     /**
@@ -748,7 +670,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the AI's reply.
      */
     public CompletableFuture<AIResponse> continueChatWithTools(String accountType, String accountUuid, String modelId, List<ChatMessage> history, String message) {
-        return sendPrompt(accountType, accountUuid, modelId, composeConversation(history, message));
+        return sendPrompt(accountType, accountUuid, modelId, ConversationComposer.compose(history, message));
     }
 
     /**
@@ -761,31 +683,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the AI's reply.
      */
     public CompletableFuture<AIResponse> continueChatWithTools(AICredential credential, List<ChatMessage> history, String message) {
-        return sendPrompt(credential, composeConversation(history, message), null);
-    }
-
-    /**
-     * Folds prior conversation turns and the new message into a single prompt for the tool
-     * workflow. Turns are rendered with the same {@code User:} / {@code AI:} convention the chat
-     * log uses. With no history the message is returned unchanged, so a fresh chat behaves like a
-     * plain ask.
-     *
-     * @param history The prior conversation turns, oldest first; may be null or empty.
-     * @param message The new user message.
-     * @return The composed prompt carrying the conversation context.
-     */
-    private static String composeConversation(List<ChatMessage> history, String message) {
-        if (history == null || history.isEmpty()) {
-            return message;
-        }
-        StringBuilder conversation = new StringBuilder(
-                "Continue this conversation. Use tools when they help answer the latest user message.\n\nConversation so far:\n");
-        for (ChatMessage turn : history) {
-            String speaker = "assistant".equals(turn.role()) ? "AI" : "User";
-            conversation.append(speaker).append(": ").append(turn.content()).append('\n');
-        }
-        conversation.append("\nLatest user message:\n").append(message);
-        return conversation.toString();
+        return sendPrompt(credential, ConversationComposer.compose(history, message), null);
     }
 
     /**
@@ -814,13 +712,12 @@ public class MCAgentsProvider {
             return CompletableFuture.completedFuture(Collections.emptyList());
         }
 
-        return getActiveSession(account.accountType(), account.accountUuid()).thenCompose(sessionOpt -> {
-            String modelId = sessionOpt.map(AIActiveSession::modelId).orElse(this.defaultModelId);
+        return this.accounts.resolveModel(account.accountType(), account.accountUuid()).thenCompose(modelId -> {
             if (modelId == null || modelId.isBlank()) {
                 return CompletableFuture.completedFuture(Collections.<String>emptyList());
             }
 
-            return getOpenRouterPlatform().thenCompose(platform ->
+            return this.platforms.openRouter().thenCompose(platform ->
                     this.workflow.suggestTools(platform, modelId, account, prompt, offered));
         }).exceptionally(e -> Collections.emptyList());
     }
@@ -871,7 +768,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, String modelId, String prompt, List<AITool> tools, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
-        String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
+        String type = AccountManager.normalize(accountType);
         return this.fetchAccount(type, accountUuid).thenCompose(accountOpt ->
             sendPromptWithTools(new AICredential(type, accountUuid, modelId, accountOpt.map(AIAccount::token).orElse("")), prompt, tools, preSummaryInterceptor));
     }
@@ -891,8 +788,8 @@ public class MCAgentsProvider {
             return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
         }
         List<AITool> providedTools = (tools == null) ? Collections.emptyList() : new ArrayList<>(tools);
-        return getOpenRouterPlatform().thenCompose(platform ->
-            this.workflow.runWithTools(platform, credential.modelId(), toAccount(credential, platform.id()), prompt, providedTools, preSummaryInterceptor));
+        return this.platforms.openRouter().thenCompose(platform ->
+            this.workflow.runWithTools(platform, credential.modelId(), AccountManager.toAccount(credential, platform.id()), prompt, providedTools, preSummaryInterceptor));
     }
 
     /**
@@ -901,7 +798,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing a list of models.
      */
     public CompletableFuture<List<AIModel>> getModels() {
-        return getOpenRouterPlatform().thenCompose(platform -> this.database.getModelsByPlatform(platform.id()));
+        return this.platforms.openRouter().thenCompose(platform -> this.database.getModelsByPlatform(platform.id()));
     }
 
     /**
