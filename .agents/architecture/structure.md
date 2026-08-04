@@ -2,7 +2,7 @@
 
 `mcagents` is a single Gradle multi project build that produces the MCPaimon
 Minecraft AI framework. Every module shares one semantic version
-(`project-version` in `gradle.properties`, currently `5.0.0`) and the group
+(`project-version` in `gradle.properties`, currently `5.1.0`) and the group
 `io.github.mcpaimon`. Java sources live under the base package
 `io.github.mcpaimon.mcagents`; the group id deliberately stays
 `io.github.mcpaimon`, so the published coordinates are unaffected. Inter module
@@ -39,7 +39,10 @@ configurable, because OpenRouter serves many of them behind one endpoint.
 - `common` MUST stay pure Java and is strictly responsible for storage and the
   AI workflow. No platform code.
 - `MCAgentsProvider` is the single source of truth and the module's whole
-  public surface. It owns the storage backend and the workflow client and keeps
+  public surface. It is a facade: the token cipher, the AI workflow engine, and
+  the tool, category, and prompt registries live in `common.utils`, which the
+  boundary test keeps out of reach of bukkit and the platform modules just like
+  `common.database` and `common.client`. It owns the storage backend and the workflow client and keeps
   both private; callers build one with `MCAgentsProvider.create(type, options,
   ...)`. The package-private `DatabaseFactory` is the ONLY place that may name a
   concrete backend. When a caller needs something new, add it to the provider —
