@@ -4,14 +4,13 @@ import io.github.mcpaimon.mcagents.api.database.IAIDatabase;
 import io.github.mcpaimon.mcagents.api.model.*;
 import io.github.mcpaimon.mcagents.api.provider.IAIAccountProvider;
 import io.github.mcpaimon.mcagents.common.client.MCAgentsAPIClient;
+import io.github.mcpaimon.mcagents.common.utils.AIWorkflowEngine;
+import io.github.mcpaimon.mcagents.common.utils.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.utils.PromptRegistry;
+import io.github.mcpaimon.mcagents.common.utils.TokenCipher;
+import io.github.mcpaimon.mcagents.common.utils.ToolRegistry;
 import io.github.mcpaimon.mcagents.tools.AITool;
 
-import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.SecretKeySpec;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.*;
@@ -43,6 +42,14 @@ import java.util.logging.Logger;
  *
  * <p>API tokens are encrypted with AES before they are stored and decrypted on
  * read, so a backend never sees a token in plain text.</p>
+ *
+ * <p>The work behind that surface is delegated, not held here: {@link
+ * TokenCipher} encrypts, {@link AIWorkflowEngine} runs the prompt and tool
+ * funnel, and {@link ToolRegistry}, {@link CategoryRegistry}, and {@link
+ * PromptRegistry} hold what has been registered. They live in
+ * {@code common.utils}, which no module outside {@code common} may name, so
+ * decomposing this class changed nothing a caller can see and left no new way
+ * past the facade.</p>
  */
 public class MCAgentsProvider {
     /**
@@ -79,10 +86,6 @@ public class MCAgentsProvider {
      */
     private volatile String defaultModelId = "";
 
-    /**
-     * The maximum number of tool execution iterations allowed per prompt to prevent infinite loops.
-     */
-    private final int maxWorkflowIterations;
     
     /**
      * The storage backend every persistence call is delegated to.
@@ -94,47 +97,31 @@ public class MCAgentsProvider {
     private final IAIDatabase database;
 
     /**
-     * The client every call to an AI platform goes through.
-     *
-     * <p>Owned here rather than passed in per call, so the workflow methods
-     * take only the arguments that describe the request and no caller needs to
-     * know which client implementation is in use.</p>
+     * The staged prompt and tool funnel every answer is produced by. It owns the
+     * workflow client, so this class never issues an AI call itself.
      */
-    private final IAIWorkflowClient workflowClient;
+    private final AIWorkflowEngine workflow;
 
     /**
-     * A thread-safe map storing registered AI tools by their names.
+     * The registry of AI tools, and the one place a tool is run from.
      */
-    private final Map<String, AITool> registeredTools = new ConcurrentHashMap<>();
-    
-    /**
-     * A thread-safe map storing registered tool categories and their descriptions.
-     */
-    private final Map<String, String> registeredCategories = new ConcurrentHashMap<>();
+    private final ToolRegistry toolRegistry;
 
     /**
-     * A thread-safe map of reusable prompts (backing {@code prompts.json}), keyed by id.
-     * Entries that name tools are limited to those tools when run (which also makes them
-     * usable as tool-specific tests); entries without tools use the full workflow.
+     * The registry of tool categories the funnel selects from.
      */
-    private final Map<String, PromptEntry> prompts = new ConcurrentHashMap<>();
+    private final CategoryRegistry categoryRegistry;
 
     /**
-     * Optional persistence backend. When set, newly registered categories and prompts are
-     * written back to disk. Kept as an SPI so the pure Java layer never touches platform
-     * file formats directly.
+     * The registry of reusable server prompts, backing {@code prompts.json}.
      */
-    private volatile StorageBackend storageBackend;
+    private final PromptRegistry promptRegistry;
 
     /**
-     * The AES secret key specification used for encrypting and decrypting tokens.
+     * The cipher every stored token passes through, so a backend never sees one
+     * in plain text.
      */
-    private final SecretKeySpec secretKey;
-
-    /**
-     * Secure random instance for generating Initialization Vectors (IV).
-     */
-    private final SecureRandom secureRandom;
+    private final TokenCipher tokenCipher;
 
     /**
      * Logger for all console output. Supplied by the platform so messages carry the plugin's own
@@ -161,11 +148,13 @@ public class MCAgentsProvider {
      */
     MCAgentsProvider(IAIDatabase database, IAIWorkflowClient workflowClient, String tokenSecret, int maxWorkflowIterations, Logger logger) {
         this.database = Objects.requireNonNull(database, "database");
-        this.workflowClient = Objects.requireNonNull(workflowClient, "workflowClient");
-        this.secretKey = generateEncryptionKey(tokenSecret);
-        this.secureRandom = new SecureRandom();
-        this.maxWorkflowIterations = maxWorkflowIterations;
+        Objects.requireNonNull(workflowClient, "workflowClient");
         this.logger = (logger != null) ? logger : Logger.getLogger("MCAgents");
+        this.tokenCipher = new TokenCipher(tokenSecret, this.logger);
+        this.toolRegistry = new ToolRegistry(this.logger);
+        this.categoryRegistry = new CategoryRegistry(this.logger);
+        this.promptRegistry = new PromptRegistry(this.logger);
+        this.workflow = new AIWorkflowEngine(workflowClient, this.toolRegistry, this.categoryRegistry, maxWorkflowIterations);
     }
 
     /**
@@ -208,88 +197,6 @@ public class MCAgentsProvider {
      */
     public boolean isRemoteStorage() {
         return DatabaseFactory.isRemote(this.database);
-    }
-
-    /**
-     * Generates a valid AES 256-bit SecretKeySpec from the provided string using SHA-256 hash.
-     *
-     * @param secret The secret string to generate the key from.
-     * @return The generated SecretKeySpec.
-     */
-    private SecretKeySpec generateEncryptionKey(String secret) {
-        try {
-            if (secret == null || secret.isBlank()) {
-                secret = "default_fallback_secret_do_not_use_in_prod";
-            }
-            MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            byte[] key = sha.digest(secret.getBytes(StandardCharsets.UTF_8));
-            return new SecretKeySpec(key, "AES");
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to generate encryption key", e);
-        }
-    }
-
-    /**
-     * Encrypts the provided string using AES/CBC/PKCS5Padding with a random IV.
-     * The result is a Base64 string containing both the IV and the ciphertext.
-     *
-     * @param strToEncrypt The plain text token to encrypt.
-     * @return The Base64 encoded encrypted token with IV.
-     */
-    private String encrypt(String strToEncrypt) {
-        if (strToEncrypt == null || strToEncrypt.isBlank()) return strToEncrypt;
-        try {
-            Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-            byte[] iv = new byte[16];
-            secureRandom.nextBytes(iv);
-            IvParameterSpec ivParameterSpec = new IvParameterSpec(iv);
-            
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey, ivParameterSpec);
-            byte[] encrypted = cipher.doFinal(strToEncrypt.getBytes(StandardCharsets.UTF_8));
-            
-            // Combine IV and encrypted data
-            byte[] combined = new byte[iv.length + encrypted.length];
-            System.arraycopy(iv, 0, combined, 0, iv.length);
-            System.arraycopy(encrypted, 0, combined, iv.length, encrypted.length);
-            
-            return Base64.getEncoder().encodeToString(combined);
-        } catch (Exception e) {
-            this.logger.warning("Error while encrypting token: " + e.getMessage());
-            return strToEncrypt;
-        }
-    }
-
-    /**
-     * Decrypts the provided string using AES/CBC/PKCS5Padding.
-     * Extracts the IV from the first 16 bytes of the decoded Base64 string.
-     *
-     * @param strToDecrypt The encrypted Base64 string.
-     * @return The decrypted plain text token.
-     */
-    private String decrypt(String strToDecrypt) {
-        if (strToDecrypt == null || strToDecrypt.isBlank()) return strToDecrypt;
-        try {
-            byte[] decoded = Base64.getDecoder().decode(strToDecrypt);
-            
-            if (decoded.length < 16) {
-                return strToDecrypt; // Not long enough to contain an IV, likely a plaintext fallback
-            }
-            
-            byte[] iv = new byte[16];
-            System.arraycopy(decoded, 0, iv, 0, 16);
-            IvParameterSpec ivParameterSpec = new IvParameterSpec(iv);
-            
-            byte[] encrypted = new byte[decoded.length - 16];
-            System.arraycopy(decoded, 16, encrypted, 0, encrypted.length);
-            
-            Cipher cipher = Cipher.getInstance("AES/CBC/PKCS5Padding");
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, ivParameterSpec);
-            
-            return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            // Failsafe: return original string if decryption fails (e.g., legacy plain text token)
-            return strToDecrypt;
-        }
     }
 
     /**
@@ -364,14 +271,14 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the updated or created AIAccount object.
      */
     public CompletableFuture<AIAccount> setupAccount(String accountType, String accountUuid, String token) {
-        String encryptedToken = encrypt(token);
+        String encryptedToken = this.tokenCipher.encrypt(token);
         return getOpenRouterPlatform().thenCompose(platform ->
             this.database.createOrUpdateAccount(accountType, accountUuid, platform.id(), encryptedToken)
                 .thenApply(acc -> new AIAccount(
                     acc.accountType(),
                     acc.accountUuid(),
                     acc.platformId(),
-                    decrypt(acc.token()),
+                    this.tokenCipher.decrypt(acc.token()),
                     acc.createdAt(),
                     acc.updatedAt()
                 )));
@@ -393,7 +300,7 @@ public class MCAgentsProvider {
                         acc.accountType(),
                         acc.accountUuid(),
                         acc.platformId(),
-                        decrypt(acc.token()),
+                        this.tokenCipher.decrypt(acc.token()),
                         acc.createdAt(),
                         acc.updatedAt()
                     ));
@@ -434,11 +341,7 @@ public class MCAgentsProvider {
      * @param description A brief description of the category.
      */
     public void createCategory(String categoryId, String description) {
-        if (this.registeredCategories.containsKey(categoryId)) {
-            this.logger.info("Category '" + categoryId + "' is already registered.");
-            return;
-        }
-        this.registeredCategories.put(categoryId, description);
+        this.categoryRegistry.create(categoryId, description);
     }
 
     /**
@@ -447,7 +350,7 @@ public class MCAgentsProvider {
      * @return A copy of the map containing all category IDs and their descriptions.
      */
     public Map<String, String> getAllCategories() {
-        return new HashMap<>(this.registeredCategories);
+        return this.categoryRegistry.all();
     }
 
     /**
@@ -457,7 +360,8 @@ public class MCAgentsProvider {
      * @param storageBackend The backend implementation, or {@code null} to disable persistence.
      */
     public void setStorageBackend(StorageBackend storageBackend) {
-        this.storageBackend = storageBackend;
+        this.categoryRegistry.setStorageBackend(storageBackend);
+        this.promptRegistry.setStorageBackend(storageBackend);
     }
 
     /**
@@ -470,18 +374,7 @@ public class MCAgentsProvider {
      * @return {@code true} if the category was newly added, {@code false} if it already existed.
      */
     public boolean registerCategory(String categoryId, String description) {
-        if (categoryId == null || categoryId.isBlank()) {
-            return false;
-        }
-        if (this.registeredCategories.putIfAbsent(categoryId, description) != null) {
-            this.logger.info("Category '" + categoryId + "' already exists; registration skipped.");
-            return false;
-        }
-        StorageBackend backend = this.storageBackend;
-        if (backend != null) {
-            backend.persistCategory(categoryId, description);
-        }
-        return true;
+        return this.categoryRegistry.register(categoryId, description);
     }
 
     /**
@@ -492,7 +385,7 @@ public class MCAgentsProvider {
      * @return {@code true} if the prompt was newly added, {@code false} if the id already existed.
      */
     public boolean loadPrompt(PromptEntry entry) {
-        return entry != null && this.prompts.putIfAbsent(entry.id(), entry) == null;
+        return this.promptRegistry.load(entry);
     }
 
     /**
@@ -509,26 +402,14 @@ public class MCAgentsProvider {
      * @return {@code true} if newly added, {@code false} if the id already existed.
      */
     public boolean registerPrompt(String id, String prompt, List<String> tools) {
-        if (id == null || id.isBlank()) {
-            return false;
-        }
-        PromptEntry entry = new PromptEntry(id, prompt, tools == null ? List.of() : List.copyOf(tools));
-        if (this.prompts.putIfAbsent(id, entry) != null) {
-            this.logger.info("Prompt '" + id + "' already exists; registration skipped.");
-            return false;
-        }
-        StorageBackend backend = this.storageBackend;
-        if (backend != null) {
-            backend.persistPrompt(entry);
-        }
-        return true;
+        return this.promptRegistry.register(id, prompt, tools);
     }
 
     /**
      * Clears the in-memory prompt registry so it can be reloaded from disk.
      */
     public void clearPrompts() {
-        this.prompts.clear();
+        this.promptRegistry.clear();
     }
 
     /**
@@ -538,7 +419,7 @@ public class MCAgentsProvider {
      * @return The prompt registered under that id, or {@code null} when none is.
      */
     public PromptEntry getPrompt(String id) {
-        return this.prompts.get(id);
+        return this.promptRegistry.get(id);
     }
 
     /**
@@ -547,7 +428,7 @@ public class MCAgentsProvider {
      * @return A snapshot of the ids, unaffected by later registrations.
      */
     public List<String> getPromptIds() {
-        return new ArrayList<>(this.prompts.keySet());
+        return this.promptRegistry.ids();
     }
 
     /**
@@ -556,7 +437,7 @@ public class MCAgentsProvider {
      * @return A snapshot of the entries, unaffected by later registrations.
      */
     public List<PromptEntry> getPromptEntries() {
-        return new ArrayList<>(this.prompts.values());
+        return this.promptRegistry.entries();
     }
 
     /**
@@ -624,17 +505,7 @@ public class MCAgentsProvider {
      * @return {@code true} when the prompt existed and was updated.
      */
     public boolean updatePromptTools(String id, List<String> tools) {
-        PromptEntry existing = this.prompts.get(id);
-        if (existing == null) {
-            return false;
-        }
-        PromptEntry updated = new PromptEntry(id, existing.prompt(), tools);
-        this.prompts.put(id, updated);
-        StorageBackend backend = this.storageBackend;
-        if (backend != null) {
-            backend.persistPrompt(updated);
-        }
-        return true;
+        return this.promptRegistry.updateTools(id, tools);
     }
 
     /**
@@ -669,14 +540,7 @@ public class MCAgentsProvider {
      * @param tool The AITool instance to be registered.
      */
     public void registerTool(AITool tool) {
-        String toolName = tool.getName();
-        
-        if (this.registeredTools.containsKey(toolName)) {
-            this.logger.warning("Registration skipped: tool '" + toolName + "' is already registered.");
-            return;
-        }
-        
-        this.registeredTools.put(toolName, tool); 
+        this.toolRegistry.register(tool);
     }
 
     /**
@@ -684,7 +548,7 @@ public class MCAgentsProvider {
      *
      * @return A list of all registered AITool instances.
      */
-    public List<AITool> getAllRegisteredTools() { return new ArrayList<>(this.registeredTools.values()); }
+    public List<AITool> getAllRegisteredTools() { return this.toolRegistry.all(); }
 
     /**
      * Retrieves a registered AI tool by its name.
@@ -692,7 +556,7 @@ public class MCAgentsProvider {
      * @param toolName The name of the tool.
      * @return The registered tool, or {@code null} if no tool with that name is registered.
      */
-    public AITool getRegisteredTool(String toolName) { return this.registeredTools.get(toolName); }
+    public AITool getRegisteredTool(String toolName) { return this.toolRegistry.get(toolName); }
     
     /**
      * Executes a specific AI tool by its name with the provided arguments.
@@ -703,33 +567,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the string result of the execution.
      */
     public CompletableFuture<String> executeToolCall(String toolName, Map<String, Object> arguments, AIAccount account) {
-        AITool tool = registeredTools.get(toolName);
-        if (tool == null) {
-            return CompletableFuture.completedFuture("Error: Unknown Tool '" + toolName + "'");
-        }
-        return tool.execute(arguments, account);
-    }
-
-    /**
-     * Executes a specific AI tool by its name, resolving it from a caller-provided lookup first
-     * and falling back to the globally registered tools if not found.
-     * This allows executing tools that have not been registered (e.g. when testing another plugin).
-     *
-     * @param toolName   The name of the tool to execute.
-     * @param arguments  The arguments to pass to the tool.
-     * @param account    The account initiating the tool execution.
-     * @param toolLookup A lookup of explicitly provided tools, keyed by name.
-     * @return A CompletableFuture containing the string result of the execution.
-     */
-    private CompletableFuture<String> executeToolCall(String toolName, Map<String, Object> arguments, AIAccount account, Map<String, AITool> toolLookup) {
-        AITool tool = toolLookup.get(toolName);
-        if (tool == null) {
-            tool = registeredTools.get(toolName);
-        }
-        if (tool == null) {
-            return CompletableFuture.completedFuture("Error: Unknown Tool '" + toolName + "'");
-        }
-        return tool.execute(arguments, account);
+        return this.toolRegistry.execute(toolName, arguments, account);
     }
 
     /**
@@ -853,7 +691,7 @@ public class MCAgentsProvider {
             return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
         }
         return getOpenRouterPlatform().thenCompose(platform ->
-            executeWorkflowLoop(platform, credential.modelId(), toAccount(credential, platform.id()), prompt, "", 0, preSummaryInterceptor, 0, 0, 0));
+            this.workflow.run(platform, credential.modelId(), toAccount(credential, platform.id()), prompt, preSummaryInterceptor));
     }
 
     /**
@@ -891,7 +729,7 @@ public class MCAgentsProvider {
         }
         List<ChatMessage> priorTurns = (history == null) ? Collections.emptyList() : List.copyOf(history);
         return getOpenRouterPlatform().thenCompose(platform ->
-            this.workflowClient.continueChat(platform, credential.modelId(), toAccount(credential, platform.id()), priorTurns, message));
+            this.workflow.continueChat(platform, credential.modelId(), toAccount(credential, platform.id()), priorTurns, message));
     }
 
     /**
@@ -982,22 +820,8 @@ public class MCAgentsProvider {
                 return CompletableFuture.completedFuture(Collections.<String>emptyList());
             }
 
-            return getOpenRouterPlatform().thenCompose(platform -> this.workflowClient
-                    .selectTools(platform, modelId, account, prompt, offered)
-                    .thenApply(result -> {
-                        List<String> selected = result.data();
-                        if (selected == null || selected.isEmpty()) {
-                            return Collections.<String>emptyList();
-                        }
-                        // Keep candidate order and drop anything the AI invented.
-                        List<String> fitting = new ArrayList<>();
-                        for (AITool candidate : offered) {
-                            if (selected.contains(candidate.getName())) {
-                                fitting.add(candidate.getName());
-                            }
-                        }
-                        return fitting;
-                    }));
+            return getOpenRouterPlatform().thenCompose(platform ->
+                    this.workflow.suggestTools(platform, modelId, account, prompt, offered));
         }).exceptionally(e -> Collections.emptyList());
     }
 
@@ -1068,203 +892,7 @@ public class MCAgentsProvider {
         }
         List<AITool> providedTools = (tools == null) ? Collections.emptyList() : new ArrayList<>(tools);
         return getOpenRouterPlatform().thenCompose(platform ->
-            executeWorkflowLoopWithTools(platform, credential.modelId(), toAccount(credential, platform.id()), prompt, providedTools, "", 0, preSummaryInterceptor, 0, 0, 0));
-    }
-
-    /**
-     * Recursively handles the multi-step workflow allowing the AI to autonomously decide when to stop calling tools.
-     */
-    private CompletableFuture<AIResponse> executeWorkflowLoop(
-            AIPlatform platform, String modelId, AIAccount account, String originalPrompt, 
-            String accumulatedToolResults, int currentIteration, 
-            BiFunction<AIAccount, String, String> preSummaryInterceptor, 
-            int accumulatedPromptTokens, int accumulatedCompletionTokens, int accumulatedTotalTokens) {
-
-        // Force termination if the iteration limit is reached to prevent infinite loops
-        if (currentIteration >= this.maxWorkflowIterations) {
-            return finalizeWorkflow(platform, modelId, account, originalPrompt, accumulatedToolResults, preSummaryInterceptor, accumulatedPromptTokens, accumulatedCompletionTokens, accumulatedTotalTokens);
-        }
-
-        // Provide context to the AI so it knows what has already been executed
-        String decisionPrompt = originalPrompt;
-        if (!accumulatedToolResults.isEmpty()) {
-            decisionPrompt = originalPrompt + "\n\n--- Context from previous tool actions ---\n" + accumulatedToolResults + "\n-----------------------------------\nBased on the results above, do you need to execute more tools to fully answer the original prompt? If the information is sufficient, return an empty tool call list.";
-        }
-        
-        final String finalDecisionPrompt = decisionPrompt;
-        
-        // Step 1: AI selects, in a single call, every category relevant to the prompt.
-        return this.workflowClient.decideCategories(platform, modelId, account, finalDecisionPrompt, this.getAllCategories()).thenCompose(categoryResult -> {
-            List<AITool> categoryTools = new ArrayList<>();
-            List<String> selectedCategories = categoryResult.data();
-
-            if (selectedCategories != null && !selectedCategories.isEmpty()) {
-                for (AITool tool : this.getAllRegisteredTools()) {
-                    boolean hasMatchingCategory = tool.getCategories().stream().anyMatch(selectedCategories::contains);
-                    if (hasMatchingCategory) {
-                        categoryTools.add(tool);
-                    }
-                }
-            }
-
-            int afterCategoryPromptTokens = accumulatedPromptTokens + categoryResult.promptTokens();
-            int afterCategoryCompletionTokens = accumulatedCompletionTokens + categoryResult.completionTokens();
-            int afterCategoryTotalTokens = accumulatedTotalTokens + categoryResult.totalTokens();
-
-            // No category matched any tool: nothing to run, so answer directly.
-            if (categoryTools.isEmpty()) {
-                String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
-                return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, preSummaryInterceptor, afterCategoryPromptTokens, afterCategoryCompletionTokens, afterCategoryTotalTokens);
-            }
-
-            // Step 2: Narrow the candidate tools using only their names and descriptions (no JSON
-            // schema), so the expensive full tool bodies are only sent for the finalists.
-            return this.workflowClient.selectTools(platform, modelId, account, finalDecisionPrompt, categoryTools).thenCompose(nameResult -> {
-                List<String> selectedNames = nameResult.data();
-                List<AITool> selectedTools = new ArrayList<>();
-                if (selectedNames != null && !selectedNames.isEmpty()) {
-                    for (AITool tool : categoryTools) {
-                        if (selectedNames.contains(tool.getName())) {
-                            selectedTools.add(tool);
-                        }
-                    }
-                }
-
-                int afterSelectPromptTokens = afterCategoryPromptTokens + nameResult.promptTokens();
-                int afterSelectCompletionTokens = afterCategoryCompletionTokens + nameResult.completionTokens();
-                int afterSelectTotalTokens = afterCategoryTotalTokens + nameResult.totalTokens();
-
-                // The narrowing found nothing relevant: answer directly instead of sending full bodies.
-                if (selectedTools.isEmpty()) {
-                    String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
-                    return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, preSummaryInterceptor, afterSelectPromptTokens, afterSelectCompletionTokens, afterSelectTotalTokens);
-                }
-
-                // Step 3 (final selection): send the full bodies (name, description, JSON schema) of
-                // only the selected tools so the AI can produce concrete tool calls with arguments.
-                return this.workflowClient.decideTools(platform, modelId, account, finalDecisionPrompt, selectedTools).thenCompose(toolResult -> {
-                    List<ToolCall> toolCalls = toolResult.data();
-
-                    int newPromptTokens = afterSelectPromptTokens + toolResult.promptTokens();
-                    int newCompletionTokens = afterSelectCompletionTokens + toolResult.completionTokens();
-                    int newTotalTokens = afterSelectTotalTokens + toolResult.totalTokens();
-
-                    // Trigger condition: AI decides to stop by not calling any tools
-                    if (toolCalls == null || toolCalls.isEmpty()) {
-                        String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
-                        return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
-                    }
-
-                    // Execute the chosen tools
-                    List<CompletableFuture<String>> executionFutures = new ArrayList<>();
-                    for (ToolCall call : toolCalls) {
-                        CompletableFuture<String> execution = this.executeToolCall(call.toolName(), call.arguments(), account)
-                                .thenApply(result -> "Step " + (currentIteration + 1) + " - Tool '" + call.toolName() + "' Result:\n" + result + "\n");
-                        executionFutures.add(execution);
-                    }
-
-                    // Step 4: Wait for all tools to finish, accumulate results, and loop so the AI can
-                    // decide whether it still needs more categories or tools.
-                    return CompletableFuture.allOf(executionFutures.toArray(new CompletableFuture[0])).thenCompose(v -> {
-                        StringBuilder newResults = new StringBuilder(accumulatedToolResults);
-                        for (CompletableFuture<String> f : executionFutures) {
-                            newResults.append(f.join());
-                        }
-
-                        // Recursive call for the next iteration
-                        return executeWorkflowLoop(platform, modelId, account, originalPrompt, newResults.toString(), currentIteration + 1, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
-                    });
-                });
-            });
-        });
-    }
-
-    /**
-     * Recursively handles the multi-step workflow using only an explicit, caller-provided set of tools.
-     * This mirrors {@link #executeWorkflowLoop} but skips the category selection step entirely,
-     * exposing the AI to exactly the tools supplied by the caller.
-     */
-    private CompletableFuture<AIResponse> executeWorkflowLoopWithTools(
-            AIPlatform platform, String modelId, AIAccount account, String originalPrompt,
-            List<AITool> providedTools, String accumulatedToolResults, int currentIteration,
-            BiFunction<AIAccount, String, String> preSummaryInterceptor,
-            int accumulatedPromptTokens, int accumulatedCompletionTokens, int accumulatedTotalTokens) {
-
-        // Force termination if the iteration limit is reached to prevent infinite loops
-        if (currentIteration >= this.maxWorkflowIterations) {
-            return finalizeWorkflow(platform, modelId, account, originalPrompt, accumulatedToolResults, preSummaryInterceptor, accumulatedPromptTokens, accumulatedCompletionTokens, accumulatedTotalTokens);
-        }
-
-        // Provide context to the AI so it knows what has already been executed
-        String decisionPrompt = originalPrompt;
-        if (!accumulatedToolResults.isEmpty()) {
-            decisionPrompt = originalPrompt + "\n\n--- Context from previous tool actions ---\n" + accumulatedToolResults + "\n-----------------------------------\nBased on the results above, do you need to execute more tools to fully answer the original prompt? If the information is sufficient, return an empty tool call list.";
-        }
-
-        final String finalDecisionPrompt = decisionPrompt;
-
-        // Build a lookup of the provided tools so they can be executed without prior registration
-        Map<String, AITool> toolLookup = new HashMap<>();
-        for (AITool tool : providedTools) {
-            toolLookup.put(tool.getName(), tool);
-        }
-
-        // Skip category selection: let the AI choose only from the explicitly provided tools
-        return this.workflowClient.decideTools(platform, modelId, account, finalDecisionPrompt, providedTools).thenCompose(toolResult -> {
-            List<ToolCall> toolCalls = toolResult.data();
-
-            int newPromptTokens = accumulatedPromptTokens + toolResult.promptTokens();
-            int newCompletionTokens = accumulatedCompletionTokens + toolResult.completionTokens();
-            int newTotalTokens = accumulatedTotalTokens + toolResult.totalTokens();
-
-            // Trigger condition: AI decides to stop by not calling any tools
-            if (toolCalls == null || toolCalls.isEmpty()) {
-                String finalResults = accumulatedToolResults.isEmpty() ? "No tools were used." : accumulatedToolResults;
-                return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
-            }
-
-            // Execute the chosen tools, resolving them from the provided set
-            List<CompletableFuture<String>> executionFutures = new ArrayList<>();
-            for (ToolCall call : toolCalls) {
-                CompletableFuture<String> execution = this.executeToolCall(call.toolName(), call.arguments(), account, toolLookup)
-                        .thenApply(result -> "Step " + (currentIteration + 1) + " - Tool '" + call.toolName() + "' Result:\n" + result + "\n");
-                executionFutures.add(execution);
-            }
-
-            // Wait for all tools to finish, accumulate results, and loop
-            return CompletableFuture.allOf(executionFutures.toArray(new CompletableFuture[0])).thenCompose(v -> {
-                StringBuilder newResults = new StringBuilder(accumulatedToolResults);
-                for (CompletableFuture<String> f : executionFutures) {
-                    newResults.append(f.join());
-                }
-
-                // Recursive call for the next iteration
-                return executeWorkflowLoopWithTools(platform, modelId, account, originalPrompt, providedTools, newResults.toString(), currentIteration + 1, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
-            });
-        });
-    }
-
-    /**
-     * Handles the final summary generation process once the workflow loop completes.
-     */
-    private CompletableFuture<AIResponse> finalizeWorkflow(
-            AIPlatform platform, String modelId, AIAccount account, String originalPrompt, 
-            String toolResults, BiFunction<AIAccount, String, String> preSummaryInterceptor,
-            int promptTokens, int completionTokens, int totalTokens) {
-        
-        String finalToolResults = toolResults;
-        if (preSummaryInterceptor != null) {
-            finalToolResults = preSummaryInterceptor.apply(account, finalToolResults);
-        }
-        
-        return this.workflowClient.generateFinalSummary(platform, modelId, account, originalPrompt, finalToolResults).thenApply(finalResponse -> 
-            new AIResponse(
-                finalResponse.content(),
-                promptTokens + finalResponse.promptTokens(),
-                completionTokens + finalResponse.completionTokens(),
-                totalTokens + finalResponse.totalTokens()
-            )
-        );
+            this.workflow.runWithTools(platform, credential.modelId(), toAccount(credential, platform.id()), prompt, providedTools, preSummaryInterceptor));
     }
 
     /**
