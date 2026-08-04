@@ -40,7 +40,7 @@ dependencies {
 ## 2. Tools Code Structure
 
 - **`tools/`** (`io.github.mcpaimon:mcagents-tools`): pure Java only. It contains the `AITool` interface (`io.github.mcpaimon.mcagents.tools.AITool`) and its own code — no Bukkit, Paper, Spigot, or Folia types are allowed in this module. Because it is platform free, any project can depend on it to create custom tools.
-- **`bukkit/`** (`io.github.mcpaimon:bukkit`): the built-in tool implementations in `io.github.mcpaimon.mcagents.bukkit.tools` (token management, platform and model registration, the custom script tool loader) plus the shared `ToolPermissions` checks. Tools that need the Spigot API implement `AITool` here or in an extension, never inside `tools/`.
+- **`bukkit/`** (`io.github.mcpaimon:bukkit`): the built-in tool implementations in `io.github.mcpaimon.mcagents.bukkit.tools` (token management, model registration, the custom script tool loader) plus the shared `ToolPermissions` checks. Tools that need the Spigot API implement `AITool` here or in an extension, never inside `tools/`.
 - **Custom tools**: implement `AITool` in your own project and register the instance through `MCAgentsProvider#registerTool`. The interface contract:
   - `getName()`: unique snake_case tool name the AI calls.
   - `getDescription()`: what the tool does, written for the AI model.

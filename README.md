@@ -2,7 +2,9 @@
 
 The MCPaimon Minecraft AI framework, assembled as a single Gradle multi project
 build. Every module shares one semantic version (`project-version`, currently
-`4.0.0`) and the group `io.github.mcpaimon`.
+`5.0.0`) and the group `io.github.mcpaimon`. Java sources live under the base
+package `io.github.mcpaimon.mcagents`; the group id is deliberately shorter, so
+the published coordinates below are unaffected by the package name.
 
 ## Modules
 
@@ -24,6 +26,46 @@ whether it is running on SpigotMC, PaperMC, or Folia at startup and installs the
 matching scheduling support, so the same file works on any of them. The three
 per-platform jars are still built for anyone who wants a smaller artifact
 targeted at one server.
+
+## The AI platform
+
+MCAgents talks to exactly one AI provider: **OpenRouter**. Its endpoint is built
+in, so nothing has to be registered and no command takes a platform argument.
+Models remain configurable, because OpenRouter serves many of them behind that
+single endpoint:
+
+```yaml
+openrouter:
+  # The models offered by '/ai active set <model>', registered on startup.
+  # The first entry is the server default, used by an account that has not
+  # selected a model of its own.
+  models:
+    - deepseek/deepseek-v4-flash
+```
+
+Every account authenticates with its own OpenRouter API key. Players store
+theirs with `/ai token set <token>`; the console and the automated tester read
+theirs from `config.yml` (see [Console and tester credentials](#console-and-tester-credentials)).
+
+## Console and tester credentials
+
+The console is not a player, so it cannot run `/ai token set`. Its model and
+token live in `config.yml` and are read **on every prompt**, which means an edit
+plus a reload takes effect immediately and no console token is ever written to
+the database:
+
+```yaml
+console:
+  model: "deepseek/deepseek-v4-flash"
+  token: "your-console-token"
+
+tester:
+  model: deepseek/deepseek-v4-flash
+  token: "your-tester-token"
+```
+
+Players are unaffected and always spend their own token: the configured
+credential is never used as a fallback for a player account.
 
 ## The provider
 
@@ -87,8 +129,8 @@ The essential commands, listeners, and tools formerly shipped as the separate
 Core extension are built into the plugin:
 
 - **`/ai` Command**: The main command (alias `/mcagents`) for players and console.
-- **Account Management Tools**: Tools for setting, changing, getting, and deleting AI API tokens for different account types.
-- **System Configuration Tools**: Tools for registering new AI platforms and models dynamically.
+- **Account Management Tools**: Tools for setting, changing, getting, and deleting OpenRouter API tokens for different account types.
+- **System Configuration Tools**: Tools for registering new OpenRouter models dynamically.
 - **Continued AI Chat Mode**: A dedicated chat mode for players and the console where every message continues the same conversation. Like `/ai ask`, each message runs the full tool workflow (category selection, tool selection, execution) so the AI can call tools while it answers; the difference is that the prior turns are carried along as conversation context. Player messages are captured by a high-priority chat listener; console lines are captured by a command listener while the console session is active.
 - **Response Countdown**: Normal players have one AI request in flight at a time — until the AI answers they cannot send another prompt or quit chat mode, and a countdown (`ai_response_timeout`, default 60s) unlocks them if the request hangs. Console and OPs are exempt.
 - **Dynamic Categories**: Automatically creates management categories for tools from `categories.json`.
@@ -99,12 +141,34 @@ Core extension are built into the plugin:
 
 - `/ai ask`: Toggle stateless AI Ask Mode (players and console). Every following message is answered on its own — tools are available, but no conversation memory is kept — until you type `quit` or `exit`. While the console session is active, every console line is sent to the AI, so other console commands are paused until you quit.
 - `/ai chat`: Toggle continued AI Chat Mode (players and console). Like ask mode it can call tools, but it also remembers the session's conversation so each message continues the previous ones; type `quit` or `exit` to end it. While the console session is active, every console line is sent to the AI, so other console commands are paused until you quit.
-- `/ai active set <platform> <model>`: Set the active AI platform and model for your session.
-- `/ai token set <platform> <token>`: Set your API token for a specific platform.
+- `/ai active set <model>`: Set the active OpenRouter model for your session. Without one, your prompts run on the first model listed under `openrouter.models`.
+- `/ai token set <token>`: Store your own OpenRouter API token.
 - `/ai prompt [id]`: Console: run a server prompt from `prompts.json` (console only; defaults to the `example` id). Players: run one of your personal prompts saved in the database, or list them when no id is given. When the entry names tools, only those tools are sent to the AI.
 - `/ai reload prompts`: Reload the prompt registry from disk (OP/Console only).
 - `/ai tester <plugin> [id]`: Run the automated AI tests registered for a plugin in `tester.json` — all of them, or a single one by id — and write a Markdown report per test (OP/Console only). See [Automated Testing](#automated-testing-testerjson).
 - `/ai help`: Display the help menu.
+
+### Permissions
+
+Every node is declared in `plugin.yml` and named once in the `Permissions`
+class, so a server can hand out or withhold each subcommand individually.
+Player commands default to `true` because a prompt spends the player's own
+token; the two that touch shared state default to `op`.
+
+| Node | Grants | Default |
+|---|---|---|
+| `mcpaimon.mcagents.command` | Use `/ai` at all; required alongside every node below. | `true` |
+| `mcpaimon.mcagents.command.help` | `/ai help` | `true` |
+| `mcpaimon.mcagents.command.ask` | `/ai ask` | `true` |
+| `mcpaimon.mcagents.command.chat` | `/ai chat` | `true` |
+| `mcpaimon.mcagents.command.prompt` | `/ai prompt` | `true` |
+| `mcpaimon.mcagents.command.active` | `/ai active set` | `true` |
+| `mcpaimon.mcagents.command.token` | `/ai token set` | `true` |
+| `mcpaimon.mcagents.command.reload` | `/ai reload` | `op` |
+| `mcpaimon.mcagents.command.tester` | `/ai tester` | `op` |
+
+The help menu and tab completion list only the subcommands the sender holds a
+node for, so revoking one hides it as well as blocking it.
 
 ### Built-in AI Tools
 
@@ -112,8 +176,7 @@ Core extension are built into the plugin:
 - `change_token`: Changes an existing AI token.
 - `get_token`: Retrieves the token status for an account.
 - `delete_token`: Removes a token from an account.
-- `create_platform`: Registers a new AI platform (Requires OP).
-- `create_model`: Registers a new model for a platform (Requires OP).
+- `create_model`: Registers a new OpenRouter model (Requires OP).
 - `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The console saves server prompts into `prompts.json`; players save personal prompts into the database. After saving, fitting tools may be suggested (see below) but are never added automatically.
 - `add_prompt_tools`: Adds owner-confirmed tools to an existing prompt — `prompts.json` for the console, the account's database prompt for players. Tools are only added, never removed.
 
@@ -134,10 +197,11 @@ of sending every tool definition on every call:
    (name, description, and JSON schema), so the model produces concrete calls;
    the results are then summarised for the player.
 
-When the active model supports prompt caching, the workflow uses it: providers
-with automatic caching (OpenAI, DeepSeek, Grok, and others) benefit with no
-configuration, and providers that need an explicit breakpoint (Anthropic Claude,
-Google Gemini) receive a `cache_control` marker on the reused system prompt.
+When the active model supports prompt caching, the workflow uses it: models with
+automatic caching (OpenAI, DeepSeek, Grok, and others behind OpenRouter) benefit
+with no configuration, and models that need an explicit breakpoint (Anthropic
+Claude, Google Gemini) receive a `cache_control` marker on the reused system
+prompt.
 
 ### Data Files (`plugins/MCAgents/`)
 
@@ -165,8 +229,8 @@ three tools (`mcai_token_get`, `example_two_tools`, and `example_three_tools`):
     "tools": ["get_token"]
   },
   "example_two_tools": {
-    "prompt": "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, then register the model gpt-4o under it.",
-    "tools": ["create_platform", "create_model"]
+    "prompt": "Register the OpenRouter model deepseek/deepseek-v4-flash, then tell me my current AI token status.",
+    "tools": ["create_model", "get_token"]
   }
 }
 ```
@@ -218,9 +282,9 @@ A default file with a working `mcagents` example is generated on first run:
       "prompt": "What is my current AI token status?",
       "tools": ["get_token"]
     },
-    "create_platform_and_model": {
-      "prompt": "Create a new AI platform named OpenAI with the URL https://api.openai.com/v1, then register the model gpt-4o under it.",
-      "tools": ["create_platform", "create_model"]
+    "create_model": {
+      "prompt": "Register the OpenRouter model deepseek/deepseek-v4-flash.",
+      "tools": ["create_model"]
     }
   }
 }
@@ -234,14 +298,14 @@ Tests always run against the dedicated **tester account** configured in
 
 ```yaml
 tester:
-  platform: openrouter
   model: deepseek/deepseek-v4-flash
   token: "your-tester-token"
 ```
 
-The `tester.platform` must be one of the entries defined under `platforms`. The
-command is restricted to operators and the console because it spends the tester
-token and writes files.
+Both values are read on every run, so editing `config.yml` and reloading is all
+it takes to switch the tester's model or key. The command is restricted to
+`mcpaimon.mcagents.command.tester` (operators by default) because it spends the
+tester token and writes files.
 
 - `/ai tester <plugin>` runs every test registered for the plugin.
 - `/ai tester <plugin> <id>` runs a single test.
@@ -276,6 +340,12 @@ Other plugins add their own AI tools through `MCAgentsProvider` — see
 | [`extension-playertools`](https://github.com/MCPaimon/extension-playertools) | Player information and administration tools. |
 | [`extension-servertools`](https://github.com/MCPaimon/extension-servertools) | Server status and performance tools. |
 | [`extension-template`](https://github.com/MCPaimon/extension-template) | Boilerplate for building new extensions. |
+
+> **As of 5.0.0 extensions must import `io.github.mcpaimon.mcagents.*`** and use
+> the platform-free provider API — `setupAccount`, `fetchAccount`,
+> `setActiveSession`, `registerModel`, `insertLog`, `sendPrompt`,
+> `sendPromptWithTools`, `continueChat`, and `continueChatWithTools` no longer
+> take a platform id.
 
 > **As of 4.0.0 the MCExtension loader is gone.** The plugin no longer bundles
 > `MCEngine/mcextension`, so it does not load extension jars itself and the
