@@ -2,9 +2,12 @@
 
 `mcagents` is a single Gradle multi project build that produces the MCPaimon
 Minecraft AI framework. Every module shares one semantic version
-(`project-version` in `gradle.properties`, currently `4.0.0`) and the group
-`io.github.mcpaimon`. Inter module dependencies are wired with Gradle project
-references, not published coordinates.
+(`project-version` in `gradle.properties`, currently `5.0.0`) and the group
+`io.github.mcpaimon`. Java sources live under the base package
+`io.github.mcpaimon.mcagents`; the group id deliberately stays
+`io.github.mcpaimon`, so the published coordinates are unaffected. Inter module
+dependencies are wired with Gradle project references, not published
+coordinates.
 
 ## Modules
 
@@ -13,6 +16,11 @@ references, not published coordinates.
 | api | `api/` | `io.github.mcpaimon:mcagents-api` | Pure Java interfaces and immutable data models (`IAIDatabase`, the `AI*` models). Async contracts via `CompletableFuture`. |
 | tools | `tools/` | `io.github.mcpaimon:mcagents-tools` | Pure Java tool creation contracts: the `AITool` interface. Depends on `api` only. |
 | common | `common/` | `io.github.mcpaimon:mcagents-common` | Pure Java cross platform data layer: SQLite, MySQL, PostgreSQL, MongoDB and central API backends, the workflow client, and `MCAgentsProvider`. Depends on `api` and `tools`. |
+
+OpenRouter is the only AI platform the framework integrates with. The provider
+registers it on first use and every account, session, model, and log hangs off
+it, so no layer above `MCAgentsProvider` selects a platform. Models stay
+configurable, because OpenRouter serves many of them behind one endpoint.
 | bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | Shared Bukkit platform core: `AbstractMCAgentsPlugin`, the `/ai` command and handlers, chat listener, events, prompt test manager, tab completer, and built-in AI tools reused by every platform. Compiles against the Spigot API. Depends on `api` and `common`; never on a platform module. |
 | spigotmc | `platforms/spigotmc/` | not published | SpigotMC entry point. Shaded into the runnable `MCAgentsSpigotMC` jar. |
 | papermc | `platforms/papermc/` | not published | PaperMC entry point. Shaded into the runnable `MCAgentsPaperMC` jar. |
