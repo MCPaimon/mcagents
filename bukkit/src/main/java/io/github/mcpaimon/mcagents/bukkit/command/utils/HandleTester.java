@@ -1,5 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.command.utils;
 
+import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.bukkit.account.ConfiguredAccount;
 import io.github.mcpaimon.mcagents.bukkit.command.MCAgentsCommand;
 import io.github.mcpaimon.mcagents.bukkit.manager.TesterManager;
@@ -58,8 +59,7 @@ public class HandleTester {
      * @param args    The command arguments: {@code args[1]} is the plugin, optional {@code args[2]} the id.
      */
     public static void invoke(MCAgentsCommand command, CommandSender sender, String type, String uuid, String[] args) {
-        if (!sender.isOp()) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Error: You do not have permission to use this command.");
+        if (!Permissions.check(sender, Permissions.COMMAND_TESTER)) {
             return;
         }
 

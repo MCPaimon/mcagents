@@ -1,5 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.command.utils;
 
+import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -31,8 +32,10 @@ public class HandleHelp {
         }
         sender.sendMessage(ChatColor.WHITE + "/ai active set <model> - Set your active OpenRouter model");
         sender.sendMessage(ChatColor.WHITE + "/ai token set <token> - Set your own OpenRouter API token");
-        if (sender.isOp()) {
+        if (sender.hasPermission(Permissions.COMMAND_RELOAD)) {
             sender.sendMessage(ChatColor.WHITE + "/ai reload prompts - Reload prompts from prompts.json");
+        }
+        if (sender.hasPermission(Permissions.COMMAND_TESTER)) {
             sender.sendMessage(ChatColor.WHITE + "/ai tester <plugin> [id] - Run automated tests from tester.json and save Markdown reports");
         }
     }

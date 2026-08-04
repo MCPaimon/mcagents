@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcpaimon.mcagents.api.model.AIModel;
+import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.bukkit.account.ConfiguredAccount;
 import io.github.mcpaimon.mcagents.bukkit.command.utils.*;
 import io.github.mcpaimon.mcagents.bukkit.manager.ChatMemoryManager;
@@ -184,39 +185,63 @@ public class MCAgentsCommand implements CommandExecutor {
     /** {@inheritDoc} */
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
+        // Every subcommand needs the base node as well as its own, so one check
+        // here covers the command and each branch only guards what it adds.
+        if (!Permissions.check(sender, Permissions.COMMAND)) {
+            return true;
+        }
+
         String[] accountData = resolveAccount(sender);
         String type = accountData[0];
         String uuid = accountData[1];
 
         if (args.length == 0 || args[0].equalsIgnoreCase("help")) {
-            HandleHelp.invoke(sender);
+            if (Permissions.check(sender, Permissions.COMMAND_HELP)) {
+                HandleHelp.invoke(sender);
+            }
             return true;
         }
 
         switch (args[0].toLowerCase()) {
             case "reload":
-                HandleReload.invoke(this, sender, args);
+                if (Permissions.check(sender, Permissions.COMMAND_RELOAD)) {
+                    HandleReload.invoke(this, sender, args);
+                }
                 break;
             case "ask":
-                HandleAsk.invokeCommand(this, sender, type, uuid, args);
+                if (Permissions.check(sender, Permissions.COMMAND_ASK)) {
+                    HandleAsk.invokeCommand(this, sender, type, uuid, args);
+                }
                 break;
             case "prompt":
-                HandlePrompt.invoke(this, sender, type, uuid, args);
+                if (Permissions.check(sender, Permissions.COMMAND_PROMPT)) {
+                    HandlePrompt.invoke(this, sender, type, uuid, args);
+                }
                 break;
             case "tester":
-                HandleTester.invoke(this, sender, type, uuid, args);
+                if (Permissions.check(sender, Permissions.COMMAND_TESTER)) {
+                    HandleTester.invoke(this, sender, type, uuid, args);
+                }
                 break;
             case "chat":
-                HandleChat.invoke(this, sender, type, uuid);
+                if (Permissions.check(sender, Permissions.COMMAND_CHAT)) {
+                    HandleChat.invoke(this, sender, type, uuid);
+                }
                 break;
             case "active":
-                HandleActiveSet.invoke(this, sender, type, uuid, args);
+                if (Permissions.check(sender, Permissions.COMMAND_ACTIVE)) {
+                    HandleActiveSet.invoke(this, sender, type, uuid, args);
+                }
                 break;
             case "token":
-                HandleTokenSet.invoke(this, sender, type, uuid, args);
+                if (Permissions.check(sender, Permissions.COMMAND_TOKEN)) {
+                    HandleTokenSet.invoke(this, sender, type, uuid, args);
+                }
                 break;
             default:
-                HandleHelp.invoke(sender);
+                if (Permissions.check(sender, Permissions.COMMAND_HELP)) {
+                    HandleHelp.invoke(sender);
+                }
                 break;
         }
 

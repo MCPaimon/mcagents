@@ -1,5 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.command.utils;
 
+import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.bukkit.command.MCAgentsCommand;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
@@ -24,8 +25,7 @@ public class HandleReload {
      */
     public static void invoke(MCAgentsCommand command, CommandSender sender, String[] args) {
         if (args.length == 2 && args[1].equalsIgnoreCase("prompts")) {
-            if (!sender.isOp()) {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: You do not have permission to use this command.");
+            if (!Permissions.check(sender, Permissions.COMMAND_RELOAD)) {
                 return;
             }
 
