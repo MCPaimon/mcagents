@@ -37,18 +37,25 @@ database:
     url: "http://localhost:3000"
     token: "your-api-token"
 
+# OpenRouter (https://openrouter.ai) is the only AI platform MCAgents talks to,
+# and its endpoint is built in. Every account authenticates with its own
+# OpenRouter API key.
+openrouter:
+  # The models offered by '/ai active set <model>', registered on startup.
+  # The first entry is the server default, used by an account that has not
+  # selected a model of its own.
+  models:
+    - deepseek/deepseek-v4-flash
+
+# The console's own credential. It is read from here on every prompt the console
+# runs, so it is never stored in the database and survives a config reload.
 console:
-  platform: "openrouter"
   model: "deepseek/deepseek-v4-flash"
   token: "your-console-token"
 
-# Dedicated account used by the automated '/ai tester' command. Test prompts are
-# run against this platform, model, and token (independent of any player or the
-# console). The platform must be one of the entries defined under 'platforms'.
+# Dedicated credential used by the automated '/ai tester' command. Test prompts
+# run on this model and token, independent of any player or the console, and
+# like the console's it is read from here on every run.
 tester:
-  platform: openrouter
   model: deepseek/deepseek-v4-flash
   token: "your-tester-token"
-
-platforms:
-  - openrouter,https://openrouter.ai/api/v1,deepseek/deepseek-v4-flash

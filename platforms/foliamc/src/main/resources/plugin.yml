@@ -1,6 +1,6 @@
 name: ${name}
 version: ${version}
-main: io.github.mcpaimon.foliamc.MCAgentsPlugin
+main: io.github.mcpaimon.mcagents.foliamc.MCAgentsPlugin
 api-version: '1.20'
 author: MCPaimon
 description: A plugin for FoliaMC
@@ -11,6 +11,37 @@ commands:
     description: Main command for MCAgents
     usage: /ai <ask|chat|active|token|prompt|reload|help>
     aliases: [mcagents]
+    permission: mcpaimon.mcagents.command
+    permission-message: You do not have permission to use the MCAgents command.
+
+permissions:
+  mcpaimon.mcagents.command:
+    description: Use the /ai command. Every subcommand needs this node as well as its own.
+    default: true
+  mcpaimon.mcagents.command.help:
+    description: Show the /ai help menu.
+    default: true
+  mcpaimon.mcagents.command.ask:
+    description: Toggle stateless AI ask mode with /ai ask.
+    default: true
+  mcpaimon.mcagents.command.chat:
+    description: Toggle continued AI chat mode with /ai chat.
+    default: true
+  mcpaimon.mcagents.command.prompt:
+    description: Run a saved prompt with /ai prompt.
+    default: true
+  mcpaimon.mcagents.command.active:
+    description: Choose your active OpenRouter model with /ai active set.
+    default: true
+  mcpaimon.mcagents.command.token:
+    description: Store your own OpenRouter API token with /ai token set.
+    default: true
+  mcpaimon.mcagents.command.reload:
+    description: Reload the prompt registry from disk with /ai reload.
+    default: op
+  mcpaimon.mcagents.command.tester:
+    description: Run the automated test suite with /ai tester, spending the tester token.
+    default: op
 
 libraries:
   - com.zaxxer:HikariCP:7.0.2
