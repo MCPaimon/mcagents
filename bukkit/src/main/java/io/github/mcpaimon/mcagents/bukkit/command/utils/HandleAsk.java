@@ -1,6 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.command.utils;
 
-import io.github.mcpaimon.mcagents.api.model.AIActiveSession;
+import io.github.mcpaimon.mcagents.bukkit.account.PromptCredentials;
 import io.github.mcpaimon.mcagents.bukkit.command.MCAgentsCommand;
 import io.github.mcpaimon.mcagents.bukkit.event.PreGenerateSummaryEvent;
 import io.github.mcpaimon.mcagents.bukkit.manager.PendingRequestManager;
@@ -128,13 +128,15 @@ public class HandleAsk {
 
         sender.sendMessage(ChatColor.GRAY + "[MCAgents] Thinking...");
 
-        command.getProvider().getActiveSession(type, uuid).thenCompose(sessionOpt -> {
-            if (sessionOpt.isEmpty()) {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: No active AI session found. Use '/ai active set <model>' first.");
+        // Resolve who is asking: the console reads its model and token from
+        // config.yml, a player uses the token they stored themselves.
+        PromptCredentials.resolve(command.getPlugin(), command.getProvider(), type, uuid).thenCompose(credentialOpt -> {
+            if (credentialOpt.isEmpty()) {
+                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: " + PromptCredentials.missingMessage(type));
                 return CompletableFuture.completedFuture(null);
             }
 
-            AIActiveSession session = sessionOpt.get();
+            MCAgentsProvider.AICredential credential = credentialOpt.get();
             java.util.function.BiFunction<io.github.mcpaimon.mcagents.api.model.AIAccount, String, String> interceptor = (acc, results) -> {
                 PreGenerateSummaryEvent preEvent = new PreGenerateSummaryEvent(acc, promptText, results);
                 Bukkit.getPluginManager().callEvent(preEvent);
@@ -142,8 +144,8 @@ public class HandleAsk {
             };
 
             CompletableFuture<MCAgentsProvider.AIResponse> responseFuture = (tools == null)
-                    ? command.getProvider().sendPrompt(type, uuid, session.modelId(), promptText, interceptor)
-                    : command.getProvider().sendPromptWithTools(type, uuid, session.modelId(), promptText, tools, interceptor);
+                    ? command.getProvider().sendPrompt(credential, promptText, interceptor)
+                    : command.getProvider().sendPromptWithTools(credential, promptText, tools, interceptor);
 
             return responseFuture.thenAccept(response -> {
                 sender.sendMessage(ChatColor.AQUA + "[MCAgents] " + response.content());
@@ -152,7 +154,7 @@ public class HandleAsk {
                 command.getProvider().insertLog(
                     type,
                     uuid,
-                    session.modelId(),
+                    credential.modelId(),
                     chatHistory,
                     response.totalTokens()
                 ).exceptionally(throwable -> {
@@ -164,7 +166,7 @@ public class HandleAsk {
             sender.sendMessage(ChatColor.RED + "[MCAgents] Error: " + AIErrors.rootMessage(e));
             return null;
         }).whenComplete((v, t) -> {
-            // Release the pending request on every outcome: answer, error, or missing session.
+            // Release the pending request on every outcome: answer, error, or missing credential.
             if (guardedUuid != null) {
                 guard.finish(guardedUuid);
             }

@@ -1,5 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.command.utils;
 
+import io.github.mcpaimon.mcagents.bukkit.account.ConfiguredAccount;
 import io.github.mcpaimon.mcagents.bukkit.command.MCAgentsCommand;
 import io.github.mcpaimon.mcagents.bukkit.manager.TesterManager;
 import io.github.mcpaimon.mcagents.bukkit.manager.TesterManager.TesterEntry;
@@ -17,6 +18,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -97,24 +99,23 @@ public class HandleTester {
             entries.addAll(pluginTests.values());
         }
 
-        // Resolve the tester account settings from config.yml.
-        String testerModel = command.getPlugin().getConfig().getString("tester.model");
-        String testerToken = command.getPlugin().getConfig().getString("tester.token");
-        if (isBlank(testerModel) || isBlank(testerToken)) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] The 'tester' section in config.yml is incomplete. Set tester.model and tester.token.");
+        // Resolve the tester credential from config.yml; like the console's it is
+        // read per run and never stored.
+        Optional<MCAgentsProvider.AICredential> testerCredential =
+                ConfiguredAccount.TESTER.credential(command.getPlugin().getConfig());
+        if (testerCredential.isEmpty()) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] " + ConfiguredAccount.TESTER.missingCredentialMessage());
             return;
         }
+        MCAgentsProvider.AICredential credential = testerCredential.get();
 
         File runDir = new File(command.getPlugin().getDataFolder(),
                 "tester" + File.separator + sanitize(pluginName) + File.separator + TIMESTAMP.format(LocalDateTime.now()));
 
         sender.sendMessage(ChatColor.GREEN + "[MCAgents] Running " + entries.size() + " test(s) for '" + pluginName + "'");
-        sender.sendMessage(ChatColor.GREEN + "[MCAgents] Model: " + ChatColor.WHITE + testerModel);
+        sender.sendMessage(ChatColor.GREEN + "[MCAgents] Model: " + ChatColor.WHITE + credential.modelId());
 
-        // Provision the dedicated tester account with the configured token, then run the suite.
-        MCAgentsProvider provider = command.getProvider();
-        provider.setupAccount("tester", MCAgentsCommand.TESTER_UUID.toString(), testerToken)
-                .thenCompose(account -> runAll(command, sender, testerModel, entries, runDir))
+        runAll(command, sender, credential, entries, runDir)
                 .thenRun(() -> sender.sendMessage(ChatColor.GREEN + "[MCAgents] Testing complete. Reports saved under "
                         + "plugins/MCAgents/tester/" + sanitize(pluginName) + "/" + runDir.getName() + "/"))
                 .exceptionally(throwable -> {
@@ -127,10 +128,10 @@ public class HandleTester {
      * Runs the given tests one after another so their console output and API calls stay ordered.
      */
     private static CompletableFuture<Void> runAll(MCAgentsCommand command, CommandSender sender,
-                                                  String model, List<TesterEntry> entries, File runDir) {
+                                                  MCAgentsProvider.AICredential credential, List<TesterEntry> entries, File runDir) {
         CompletableFuture<Void> chain = CompletableFuture.completedFuture(null);
         for (TesterEntry entry : entries) {
-            chain = chain.thenCompose(ignored -> runOne(command, sender, model, entry, runDir));
+            chain = chain.thenCompose(ignored -> runOne(command, sender, credential, entry, runDir));
         }
         return chain;
     }
@@ -141,23 +142,22 @@ public class HandleTester {
      * aborting the run.
      */
     private static CompletableFuture<Void> runOne(MCAgentsCommand command, CommandSender sender,
-                                                  String model, TesterEntry entry, File runDir) {
+                                                  MCAgentsProvider.AICredential credential, TesterEntry entry, File runDir) {
         String promptText = entry.prompt();
         sender.sendMessage(ChatColor.GRAY + "[MCAgents] Testing '" + entry.id() + "'...");
 
         MCAgentsProvider provider = command.getProvider();
         List<AITool> tools = HandleAsk.resolveTools(provider, entry.tools());
-        String testerUuid = MCAgentsCommand.TESTER_UUID.toString();
 
         CompletableFuture<MCAgentsProvider.AIResponse> resultFuture = tools.isEmpty()
-                ? provider.sendPrompt("tester", testerUuid, model, promptText)
-                : provider.sendPromptWithTools("tester", testerUuid, model, promptText, tools);
+                ? provider.sendPrompt(credential, promptText, null)
+                : provider.sendPromptWithTools(credential, promptText, tools, null);
 
         return resultFuture.thenCompose(result -> {
             String resultText = result.content();
             // A second, tool-free call asks the model to evaluate its own test output.
             String summaryPrompt = buildSummaryPrompt(promptText, resultText);
-            return provider.sendPromptWithTools("tester", testerUuid, model, summaryPrompt, List.of())
+            return provider.sendPromptWithTools(credential, summaryPrompt, List.of(), null)
                     .<Void>handle((summaryResponse, throwable) -> {
                         String summaryText = (throwable != null || summaryResponse == null)
                                 ? "Summary generation failed: " + (throwable != null ? AIErrors.rootMessage(throwable) : "no response")
@@ -212,13 +212,4 @@ public class HandleTester {
         return name == null ? "unnamed" : name.replaceAll("[^A-Za-z0-9_.-]", "_");
     }
 
-    /**
-     * Reports whether a configured value is missing or empty.
-     *
-     * @param value The value to check.
-     * @return True when the value is null or contains only whitespace.
-     */
-    private static boolean isBlank(String value) {
-        return value == null || value.isBlank();
-    }
 }

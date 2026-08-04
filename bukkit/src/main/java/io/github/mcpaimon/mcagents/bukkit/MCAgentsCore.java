@@ -88,7 +88,7 @@ public final class MCAgentsCore {
 
         // 2. Register the chat listener
         plugin.getServer().getPluginManager().registerEvents(
-                new MCAgentsListener(provider, aiChatSessions, statelessSessions, pendingRequests, chatMemory, plugin.getLogger()), plugin);
+                new MCAgentsListener(plugin, provider, aiChatSessions, statelessSessions, pendingRequests, chatMemory), plugin);
 
         // 3. Load and register categories dynamically from JSON
         File categoriesFile = new File(mcagentsDir, "categories.json");

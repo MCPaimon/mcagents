@@ -23,8 +23,11 @@ import java.util.logging.Logger;
  * <p>The enable and disable lifecycle is identical on SpigotMC, PaperMC, and
  * Folia: read the configuration, bring storage up through
  * {@link MCAgentsProvider}, register the OpenRouter models the configuration
- * names, configure the console account, and wire the core features. All of that
- * lives here.</p>
+ * names, and wire the core features. All of that lives here.</p>
+ *
+ * <p>The console gets no account of its own here. Its model and token are read
+ * from {@code config.yml} whenever it runs a prompt, so nothing about it is
+ * copied into storage at startup.</p>
  *
  * <p>What genuinely differs between platforms is how work is scheduled off the
  * main thread. That is gathered behind {@link PlatformSupport}, so a subclass
@@ -37,12 +40,6 @@ import java.util.logging.Logger;
  * install the matching support, reusing this bootstrap unchanged.</p>
  */
 public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
-
-    /**
-     * The UUID the console's account and active session are stored under. The
-     * console is not a player, so it needs a fixed identifier of its own.
-     */
-    private static final String CONSOLE_UUID = "00000000-0000-0000-0000-000000000000";
 
     /**
      * The provider every AI workflow and query goes through; null until
@@ -127,8 +124,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
 
     /**
      * Boots the plugin: brings storage up through the provider, applies the
-     * configured OpenRouter models and console account, and registers the core
-     * features.
+     * configured OpenRouter models, and registers the core features.
      */
     @Override
     public void onEnable() {
@@ -144,7 +140,6 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
         this.platformSupport = createPlatformSupport();
         this.provider = createProvider();
         registerConfiguredModels();
-        registerConsoleAccount();
 
         // Built-in core features: the /ai command, chat listener, categories, and tools.
         MCAgentsCore.register(this, this.provider, this.aiChatSessions);
@@ -249,26 +244,6 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
         } catch (Exception e) {
             logger.log(Level.SEVERE, "Error during auto-creating OpenRouter models", e);
         }
-    }
-
-    /**
-     * Gives the console its token and active session from the {@code console}
-     * section of {@code config.yml}.
-     *
-     * <p>Does nothing when the section is absent.</p>
-     */
-    private void registerConsoleAccount() {
-        if (!getConfig().contains("console.token")) {
-            return;
-        }
-
-        String modelId = getConfig().getString("console.model");
-        String token = getConfig().getString("console.token");
-        Logger logger = getLogger();
-
-        this.provider.setupAccount("console", CONSOLE_UUID, token)
-                .thenCompose(account -> this.provider.setActiveSession("console", CONSOLE_UUID, modelId))
-                .thenRun(() -> logger.info("Console AI Account successfully configured."));
     }
 
 }

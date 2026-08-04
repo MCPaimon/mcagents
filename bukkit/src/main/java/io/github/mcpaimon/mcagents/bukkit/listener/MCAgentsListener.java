@@ -1,7 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit.listener;
 
-import io.github.mcpaimon.mcagents.api.model.AIActiveSession;
-import io.github.mcpaimon.mcagents.bukkit.command.MCAgentsCommand;
+import io.github.mcpaimon.mcagents.bukkit.account.ConfiguredAccount;
+import io.github.mcpaimon.mcagents.bukkit.account.PromptCredentials;
 import io.github.mcpaimon.mcagents.bukkit.manager.ChatMemoryManager;
 import io.github.mcpaimon.mcagents.bukkit.manager.PendingRequestManager;
 import io.github.mcpaimon.mcagents.bukkit.util.AIErrors;
@@ -16,17 +16,22 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.server.ServerCommandEvent;
+import org.bukkit.plugin.Plugin;
 
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.logging.Logger;
 
 /**
  * Handles Bukkit/Spigot events related to the MCAgents system, feeding player chat messages and
  * console input lines into their continued AI chat sessions.
  */
 public class MCAgentsListener implements Listener {
+
+    /**
+     * The plugin whose configuration holds the console's model and token.
+     */
+    private final Plugin plugin;
 
     /**
      * The provider every message is answered through.
@@ -52,27 +57,22 @@ public class MCAgentsListener implements Listener {
     private final ChatMemoryManager chatMemory;
 
     /**
-     * Plugin logger used to report failed chat log saves without suppressing the interaction.
-     */
-    private final Logger logger;
-
-    /**
      * Constructs the listener.
      *
+     * @param plugin            The plugin supplying the console credential and the logger.
      * @param provider          The provider messages are answered through.
      * @param aiChatSessions    The accounts currently in an AI session.
      * @param statelessSessions The subset of those sessions in ask mode.
      * @param requestGuard      The one-request-at-a-time guard for normal players.
      * @param chatMemory        The conversation memory of continued chat sessions.
-     * @param logger            The plugin logger used to report a failed log save.
      */
-    public MCAgentsListener(MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, PendingRequestManager requestGuard, ChatMemoryManager chatMemory, Logger logger) {
+    public MCAgentsListener(Plugin plugin, MCAgentsProvider provider, Set<UUID> aiChatSessions, Set<UUID> statelessSessions, PendingRequestManager requestGuard, ChatMemoryManager chatMemory) {
+        this.plugin = plugin;
         this.provider = provider;
         this.aiChatSessions = aiChatSessions;
         this.statelessSessions = statelessSessions;
         this.requestGuard = requestGuard;
         this.chatMemory = chatMemory;
-        this.logger = logger;
     }
 
     /**
@@ -114,7 +114,7 @@ public class MCAgentsListener implements Listener {
      */
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void onServerCommand(ServerCommandEvent event) {
-        if (!this.aiChatSessions.contains(MCAgentsCommand.CONSOLE_UUID)) {
+        if (!this.aiChatSessions.contains(ConfiguredAccount.CONSOLE.id())) {
             return;
         }
         // Only capture the real console; remote senders (RCON) keep normal command dispatch.
@@ -131,7 +131,7 @@ public class MCAgentsListener implements Listener {
             return;
         }
         // The console is never held to the pending request countdown.
-        handleChatMessage(console, "console", MCAgentsCommand.CONSOLE_UUID, message, false);
+        handleChatMessage(console, ConfiguredAccount.CONSOLE.accountType(), ConfiguredAccount.CONSOLE.id(), message, false);
     }
 
     /**
@@ -185,23 +185,24 @@ public class MCAgentsListener implements Listener {
 
         sender.sendMessage(ChatColor.GRAY + "[System]: Processing your request...");
 
-        // Fetch dynamic Active Session from Database
-        this.provider.getActiveSession(accountType, sessionId.toString()).thenAccept(sessionOpt -> {
-            if (sessionOpt.isEmpty()) {
+        // Resolve who is asking: the console reads its model and token from
+        // config.yml, a player uses the token they stored themselves.
+        PromptCredentials.resolve(this.plugin, this.provider, accountType, sessionId.toString()).thenAccept(credentialOpt -> {
+            if (credentialOpt.isEmpty()) {
                 if (guarded) {
                     this.requestGuard.finish(sessionId);
                 }
-                sender.sendMessage(ChatColor.RED + "[System Error]: No active AI session found. Please use '/ai active set <model>' first.");
+                sender.sendMessage(ChatColor.RED + "[System Error]: " + PromptCredentials.missingMessage(accountType));
                 return;
             }
 
-            AIActiveSession session = sessionOpt.get();
+            MCAgentsProvider.AICredential credential = credentialOpt.get();
             boolean stateless = this.statelessSessions.contains(sessionId);
 
             // Ask mode answers each message on its own; chat mode carries the prior turns.
             CompletableFuture<MCAgentsProvider.AIResponse> replyFuture = stateless
-                    ? this.provider.sendPrompt(accountType, sessionId.toString(), session.modelId(), message)
-                    : this.provider.continueChatWithTools(accountType, sessionId.toString(), session.modelId(), this.chatMemory.history(sessionId), message);
+                    ? this.provider.sendPrompt(credential, message, null)
+                    : this.provider.continueChatWithTools(credential, this.chatMemory.history(sessionId), message);
 
             replyFuture
                     .thenAccept(response -> {
@@ -218,9 +219,9 @@ public class MCAgentsListener implements Listener {
                         // stateless ask mode keeps no memory, so every completed turn is logged to
                         // the database immediately as its own chat entry.
                         if (!stateless) {
-                            this.chatMemory.recordExchange(sessionId, session.modelId(), message, response.content(), response.totalTokens());
+                            this.chatMemory.recordExchange(sessionId, credential.modelId(), message, response.content(), response.totalTokens());
                         } else {
-                            logAskTurn(accountType, sessionId, session, message, response);
+                            logAskTurn(accountType, sessionId, credential.modelId(), message, response);
                         }
                     }).exceptionally(throwable -> {
                         sender.sendMessage(ChatColor.RED + "[System Error]: Failed to get response from AI. " + AIErrors.rootMessage(throwable));
@@ -247,21 +248,21 @@ public class MCAgentsListener implements Listener {
      * a warning but never suppresses the interaction itself.
      *
      * @param accountType The account type owning the session ({@code player} or {@code console}).
-     * @param sessionId   The session UUID (the player's UUID or the console UUID).
-     * @param session     The active session supplying the model for the log entry.
+     * @param sessionId   The session UUID (the player's UUID or the console's).
+     * @param modelId     The model that answered, recorded on the log entry.
      * @param message     The message the user asked.
      * @param response    The AI's reply, carrying the content and token usage to log.
      */
-    private void logAskTurn(String accountType, UUID sessionId, AIActiveSession session, String message, MCAgentsProvider.AIResponse response) {
+    private void logAskTurn(String accountType, UUID sessionId, String modelId, String message, MCAgentsProvider.AIResponse response) {
         String chatHistory = "User: " + message + "\nAI: " + response.content() + "\n\n";
         this.provider.insertLog(
                 accountType,
                 sessionId.toString(),
-                session.modelId(),
+                modelId,
                 chatHistory,
                 response.totalTokens()
         ).exceptionally(throwable -> {
-            this.logger.warning("Failed to save AI chat log for /ai ask (" + sessionId + "): " + throwable.getMessage());
+            this.plugin.getLogger().warning("Failed to save AI chat log for /ai ask (" + sessionId + "): " + throwable.getMessage());
             return null;
         });
     }

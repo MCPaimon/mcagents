@@ -756,21 +756,22 @@ public class MCAgentsProvider {
      * token are read from the plugin configuration and passed in as a
      * credential built by the caller.</p>
      *
-     * <p>Resolves to empty only when the account has no active session. A
-     * missing token still resolves, carrying a blank token, so the caller can
-     * tell "no model selected" apart from "no token registered".</p>
+     * <p>An account that has not selected a model runs on the configured
+     * default, so resolving to empty means there is no model at all: none
+     * selected and none configured. A missing token still resolves, carrying a
+     * blank token, so the caller can tell "no model" apart from "no token".</p>
      *
      * @param accountType The type of the account.
      * @param accountUuid The unique identifier of the account owner.
-     * @return A future completing with the credential, or empty when the account has no active session.
+     * @return A future completing with the credential, or empty when no model can be resolved.
      */
     public CompletableFuture<Optional<AICredential>> resolveCredential(String accountType, String accountUuid) {
         String type = (accountType == null || accountType.isBlank()) ? DEFAULT_ACCOUNT_TYPE : accountType;
         return getActiveSession(type, accountUuid).thenCompose(sessionOpt -> {
-            if (sessionOpt.isEmpty()) {
+            String modelId = sessionOpt.map(AIActiveSession::modelId).orElse(this.defaultModelId);
+            if (modelId == null || modelId.isBlank()) {
                 return CompletableFuture.completedFuture(Optional.<AICredential>empty());
             }
-            String modelId = sessionOpt.get().modelId();
             return fetchAccount(type, accountUuid).thenApply(accountOpt -> Optional.of(new AICredential(
                     type,
                     accountUuid,

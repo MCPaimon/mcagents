@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcpaimon.mcagents.api.model.AIModel;
+import io.github.mcpaimon.mcagents.bukkit.account.ConfiguredAccount;
 import io.github.mcpaimon.mcagents.bukkit.command.utils.*;
 import io.github.mcpaimon.mcagents.bukkit.manager.ChatMemoryManager;
 import io.github.mcpaimon.mcagents.bukkit.manager.PendingRequestManager;
@@ -23,18 +24,6 @@ import java.util.UUID;
  * and future custom account types without duplicating code.
  */
 public class MCAgentsCommand implements CommandExecutor {
-
-    /**
-     * The fixed session UUID representing the console account.
-     */
-    public static final UUID CONSOLE_UUID = UUID.fromString("00000000-0000-0000-0000-000000000000");
-
-    /**
-     * The fixed account UUID used by the automated {@code /ai tester} command. Tests always run on
-     * this dedicated account (configured under the {@code tester} section of {@code config.yml}) so
-     * they never touch a player's or the console's account, token, or active session.
-     */
-    public static final UUID TESTER_UUID = UUID.fromString("00000000-0000-0000-0000-000000000001");
 
     /**
      * The main plugin instance for accessing server and data folder context.
@@ -189,7 +178,7 @@ public class MCAgentsCommand implements CommandExecutor {
     private String[] resolveAccount(CommandSender sender) {
         return (sender instanceof Player p)
             ? new String[]{"player", p.getUniqueId().toString()}
-            : new String[]{"console", CONSOLE_UUID.toString()};
+            : new String[]{ConfiguredAccount.CONSOLE.accountType(), ConfiguredAccount.CONSOLE.id().toString()};
     }
 
     /** {@inheritDoc} */
