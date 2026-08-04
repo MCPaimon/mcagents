@@ -45,11 +45,13 @@ class ArchitectureBoundaryTest {
 
     /**
      * Identifiers no platform source may mention: the persistence contract, the
-     * concrete backends, the workflow client, and the packages they live in.
+     * concrete backends, the workflow client, the pieces the provider is built
+     * from, and the packages they live in.
      */
     private static final Pattern FORBIDDEN = Pattern.compile(
-        "\\b(IAIDatabase|MCAgentsSQLite|MCAgentsMySQL|MCAgentsPostgreSQL|MCAgentsMongoDB|MCAgentsAPI|MCAgentsAPIClient|DatabaseFactory)\\b"
-            + "|io\\.github\\.mcpaimon\\.mcagents\\.common\\.(database|client)\\b");
+        "\\b(IAIDatabase|MCAgentsSQLite|MCAgentsMySQL|MCAgentsPostgreSQL|MCAgentsMongoDB|MCAgentsAPI|MCAgentsAPIClient|DatabaseFactory"
+            + "|AIWorkflowEngine|TokenCipher|ToolRegistry|CategoryRegistry|PromptRegistry)\\b"
+            + "|io\\.github\\.mcpaimon\\.mcagents\\.common\\.(database|client|utils)\\b");
 
     /**
      * Fails with every offending file and line when a platform source names one

@@ -2,7 +2,7 @@
 
 The MCPaimon Minecraft AI framework, assembled as a single Gradle multi project
 build. Every module shares one semantic version (`project-version`, currently
-`5.0.0`) and the group `io.github.mcpaimon`. Java sources live under the base
+`5.1.0`) and the group `io.github.mcpaimon`. Java sources live under the base
 package `io.github.mcpaimon.mcagents`; the group id is deliberately shorter, so
 the published coordinates below are unaffected by the package name.
 
