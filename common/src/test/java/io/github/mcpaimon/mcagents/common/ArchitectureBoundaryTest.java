@@ -51,7 +51,7 @@ class ArchitectureBoundaryTest {
     private static final Pattern FORBIDDEN = Pattern.compile(
         "\\b(IAIDatabase|MCAgentsSQLite|MCAgentsMySQL|MCAgentsPostgreSQL|MCAgentsMongoDB|MCAgentsAPI|MCAgentsAPIClient|DatabaseFactory"
             + "|AIWorkflowEngine|TokenCipher|ToolRegistry|CategoryRegistry|PromptRegistry"
-            + "|PlatformResolver|AccountManager|ToolListParser|ConversationComposer)\\b"
+            + "|PlatformResolver|AccountManager|ApiKeyResolver|ToolListParser|ConversationComposer)\\b"
             + "|io\\.github\\.mcpaimon\\.mcagents\\.common\\.(database|client|utils)\\b");
 
     /**

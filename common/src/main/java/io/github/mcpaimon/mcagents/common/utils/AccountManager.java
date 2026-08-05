@@ -15,9 +15,14 @@ import java.util.concurrent.CompletableFuture;
  *
  * <p>Three concerns meet here, which is why they live together. A stored token
  * has to pass the cipher on the way in and out, every row hangs off the
- * resolved platform, and answering "who is asking, on which model, with which
- * token" needs both plus the configured default model. Keeping that assembly in
- * one place is what lets the provider's account methods be one line each.</p>
+ * resolved platform, and resolving which model an account runs on needs the
+ * configured default alongside its session. Keeping that assembly in one place
+ * is what lets the provider's account methods be one line each.</p>
+ *
+ * <p>Which key a request spends is decided elsewhere, by {@link
+ * ApiKeyResolver} from the caller's type. What this class contributes to that
+ * decision is {@link #storedKey(String, String)}, the source behind every
+ * caller type whose key lives in storage.</p>
  *
  * <p>The plain text token exists only in the objects returned from here; what
  * reaches the storage backend is always encrypted.</p>
@@ -169,29 +174,20 @@ public final class AccountManager {
     }
 
     /**
-     * Resolves the credential an account's own prompts run with: the token it
-     * stored and the model it runs on.
+     * Reads the API key an owner stored under its own type and identifier.
      *
-     * <p>Resolves to empty only when there is no model at all — none selected
-     * and none configured. A missing token still resolves, carrying a blank
-     * token, so the caller can tell "no model" apart from "no token".</p>
+     * <p>This is the {@link MCAgentsProvider.ApiKeySource} behind every caller
+     * type that keeps its key in MCAgents storage — players, guilds, and any
+     * type nobody registered a source for. The server type does not come
+     * through here: its key is configured, not stored.</p>
      *
-     * @param accountType The type of the account.
-     * @param accountUuid The unique identifier of the account owner.
-     * @return A future completing with the credential, or empty when no model can be resolved.
+     * @param accountType The type of the owner.
+     * @param accountUuid The unique identifier of the owner.
+     * @return A future completing with the stored key, blank when none is stored.
      */
-    public CompletableFuture<Optional<MCAgentsProvider.AICredential>> resolveCredential(String accountType, String accountUuid) {
-        String type = normalize(accountType);
-        return resolveModel(type, accountUuid).thenCompose(modelId -> {
-            if (modelId == null || modelId.isBlank()) {
-                return CompletableFuture.completedFuture(Optional.<MCAgentsProvider.AICredential>empty());
-            }
-            return fetch(type, accountUuid).thenApply(accountOpt -> Optional.of(new MCAgentsProvider.AICredential(
-                    type,
-                    accountUuid,
-                    modelId,
-                    accountOpt.map(AIAccount::token).orElse(""))));
-        });
+    public CompletableFuture<String> storedKey(String accountType, String accountUuid) {
+        return fetch(normalize(accountType), accountUuid)
+                .thenApply(accountOpt -> accountOpt.map(AIAccount::token).orElse(""));
     }
 
     /**
