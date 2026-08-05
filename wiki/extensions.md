@@ -6,9 +6,9 @@ picks MCAgents up at startup, and reaches everything through `MCAgentsProvider`
 — registering its own AI tools, categories, and prompts, and sending the prompts
 its own features need.
 
-MCAgentsChat is the reference example. It owns the `/chat` command and the
-conversation behind it, holds no API key of its own, and uses the tools already
-registered here.
+An extension holds no API key of its own: it names the caller a request is for,
+and MCAgents resolves the key from that caller's type — see
+[API key resolution](keys.md).
 
 An extension never needs a route of its own on the central API server — it only
 adds tools to this plugin, and the plugin's own backend stores everything.
@@ -44,10 +44,11 @@ own behalf.
 > **As of 6.0.0 MCAgents is a provider only.** `/ai` is gone: the two settings
 > it still owns are `/agents token set <openrouter api key>` and
 > `/agents model set <openrouter model>`. Ask mode, chat mode, conversation
-> memory, saved-prompt running, and the automated tester moved to MCAgentsChat
-> under `/chat`, which reaches this provider from outside exactly as your own
-> plugin does. Nothing was dropped; an extension that ran prompts through a
-> command now sends them through the provider itself.
+> memory, saved-prompt running, and the automated tester are no longer part of
+> this plugin — a feature that sends a prompt belongs to the plugin that owns
+> it. Everything they were built on is unchanged and still reachable here, so an
+> extension that ran prompts through a command now sends them through the
+> provider itself.
 >
 > The `console` and `tester` configuration sections are replaced by
 > `server_openrouter_api_key`, and the `console` account type by the `server`

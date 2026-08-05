@@ -17,9 +17,9 @@ that names a concrete backend.
 ## What MCAgents is, and is not
 
 MCAgents is the ecosystem's **core provider**: AI connectivity, tool
-registration, and prompt caching. It never talks to a player. A conversation
-belongs to the plugin that owns it — MCAgentsChat for chatting — which reaches
-the same provider, the same registered tools, and the same prompt cache from
+registration, and prompt caching. It never talks to a player. A feature that
+sends a prompt belongs to the plugin that owns that feature, which reaches the
+same provider, the same registered tools, and the same prompt cache from
 outside. The command surface is two subcommands wide for that reason; see
 [Commands](commands.md).
 

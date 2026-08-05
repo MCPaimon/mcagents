@@ -6,9 +6,9 @@ two subcommands.
 MCAgents is the provider the ecosystem is built on — AI connectivity, tool
 registration, and prompt caching — so the only things a caller sets here are the
 two that decide how their requests reach OpenRouter. **There is no way to talk
-to the AI from MCAgents itself.** That belongs to the plugin that owns the
-conversation: MCAgentsChat for chatting, and any plugin of your own for its own
-features.
+to the AI from MCAgents itself.** Sending a prompt belongs to the plugin that
+owns the feature asking for it; see [Extensions](extensions.md) for the provider
+methods it calls.
 
 ## Subcommands
 
@@ -37,17 +37,17 @@ a node for, so revoking one hides it as well as blocking it.
 
 ## Migrating from `/ai`
 
+The two settings MCAgents still owns were renamed:
+
 | Before | Now |
 |---|---|
 | `/ai token set <token>` | `/agents token set <openrouter api key>` |
 | `/ai active set <model>` | `/agents model set <openrouter model>` |
-| `/ai chat` | `/chat` in MCAgentsChat |
-| `/ai ask` | `/chat ask` in MCAgentsChat |
-| `/ai prompt [id]` | `/chat prompt [id]` in MCAgentsChat |
-| `/ai reload prompts` | `/chat reload prompts` in MCAgentsChat |
-| `/ai tester <plugin> [id]` | `/chat tester <plugin> [id]` in MCAgentsChat |
-| `/ai help` | `/agents` with no arguments here; `/chat help` there |
+| `/ai help` | `/agents` with no arguments, which lists what you may run |
 
-Nothing was dropped in the move. Everything that talked to the AI now lives
-behind `/chat`, which reaches the same provider, the same registered tools, and
-the same prompt registry from outside.
+Every other `/ai` subcommand sent a prompt — ask mode, chat mode, running a
+saved prompt, and the automated tester — and none of them is part of MCAgents
+any more. What backed them is still here and still reachable through
+`MCAgentsProvider`: the tools, the categories, the prompt registry, and the
+staged workflow. A server that wants those features in game installs a plugin
+that provides them.
