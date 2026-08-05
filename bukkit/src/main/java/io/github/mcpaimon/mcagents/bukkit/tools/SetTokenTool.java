@@ -46,7 +46,7 @@ public class SetTokenTool implements AITool {
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
                 + "    \"token\": { \"type\": \"string\" },"
-                + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to modify (e.g., player, console, clan). Defaults to current account if empty.\" },"
+                + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to modify (e.g., player, guild, server). Defaults to current account if empty.\" },"
                 + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account. Defaults to current account if empty.\" }"
                 + "  },"
                 + "  \"required\": [\"token\"]"
@@ -73,7 +73,7 @@ public class SetTokenTool implements AITool {
         String targetType = rawTargetType != null ? (String) rawTargetType : account.accountType();
         String targetUuid = rawTargetUuid != null ? (String) rawTargetUuid : account.accountUuid();
 
-        // Permission Check: only console or OP players may touch other accounts (fails closed)
+        // Permission Check: only the server or OP players may touch other accounts (fails closed)
         Optional<String> denied = ToolPermissions.requireTargetAccess(account, targetType, targetUuid, "set tokens for other accounts");
         if (denied.isPresent()) {
             return CompletableFuture.completedFuture(denied.get());

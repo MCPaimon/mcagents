@@ -65,7 +65,7 @@ public class GetTokenTool implements AITool {
         String targetType = rawTargetType != null ? (String) rawTargetType : account.accountType();
         String targetUuid = rawTargetUuid != null ? (String) rawTargetUuid : account.accountUuid();
 
-        // Permission Check: only console or OP players may touch other accounts (fails closed)
+        // Permission Check: only the server or OP players may touch other accounts (fails closed)
         Optional<String> denied = ToolPermissions.requireTargetAccess(account, targetType, targetUuid, "view tokens for other accounts");
         if (denied.isPresent()) {
             return CompletableFuture.completedFuture(denied.get());

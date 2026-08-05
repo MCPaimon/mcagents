@@ -12,7 +12,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * Tool for adding tools to an existing reusable prompt after its owner confirmed a
- * suggestion (see {@link CreatePromptTool}). The console updates the {@code prompts.json}
+ * suggestion (see {@link CreatePromptTool}). The server updates the {@code prompts.json}
  * registry; players update the personal prompt owned by their account in the database.
  * Tools are only ever added, never removed, and duplicates are skipped.
  */
@@ -41,7 +41,7 @@ public class AddPromptToolsTool implements AITool {
     /** {@inheritDoc} */
     @Override
     public String getDescription() {
-        return "Adds tools to an existing reusable prompt. Only call this after the prompt owner has explicitly confirmed which suggested tools to add; never add tools the owner has not agreed to. The console updates prompts.json; players update their own personal prompt.";
+        return "Adds tools to an existing reusable prompt. Only call this after the prompt owner has explicitly confirmed which suggested tools to add; never add tools the owner has not agreed to. The server updates prompts.json; players update their own personal prompt.";
     }
 
     /** {@inheritDoc} */
@@ -89,8 +89,8 @@ public class AddPromptToolsTool implements AITool {
                 ? ""
                 : " Warning: these tools are not currently registered: " + String.join(", ", unknown) + ".";
 
-        if (ToolPermissions.isConsole(account)) {
-            // Console: update the console-only prompts.json registry.
+        if (ToolPermissions.isServer(account)) {
+            // Server: update the server-only prompts.json registry.
             PromptEntry entry = provider.getPrompt(id);
             if (entry == null) {
                 return CompletableFuture.completedFuture("Error: Prompt '" + id + "' was not found in prompts.json.");
