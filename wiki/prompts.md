@@ -8,8 +8,7 @@ sensible defaults on first run:
 | File | Contents |
 |---|---|
 | `categories.json` | Tool category ids mapped to descriptions. |
-| `prompts.json` | The server prompts (console only), free-form and tool-limited, as `"id": { "prompt", "tools": [ ... ] }`. |
-| `tester.json` | Automated test prompts grouped by plugin, as `"plugin": { "id": { "prompt", "tools": [ ... ] } }`. See [Testing](testing.md). |
+| `prompts.json` | The server prompts, free-form and tool-limited, as `"id": { "prompt", "tools": [ ... ] }`. |
 
 ## Server prompts (`prompts.json`)
 
@@ -38,7 +37,8 @@ The `tools` value must be a JSON array. Entries found in the legacy
 `prompts.yml` and `test_tools.yml` files are migrated into `prompts.json`
 automatically on first load.
 
-Reload the registry from disk at any time with `/ai reload prompts`.
+The registry is read from disk when the plugin enables. MCAgentsChat rereads it
+on demand with `/chat reload prompts`, which calls back into MCAgents.
 
 ## Registering entries from another plugin
 
@@ -48,18 +48,23 @@ which persists new entries and skips ids that already exist:
 - `provider.registerCategory(id, description)`
 - `provider.registerPrompt(id, prompt, tools)`
 
-The console can also ask the AI to save a server prompt via the built-in
-`create_prompt` tool.
+Anything running as the server can also ask the AI to save a server prompt via
+the built-in `create_prompt` tool.
 
 ## Player prompts (database)
 
-`prompts.json` serves the console only. Players create their own prompts by
+`prompts.json` serves the server only. Players create their own prompts by
 asking the AI to save one with the `create_prompt` tool. Player prompts use
 the same structure — a prompt text plus an optional comma-separated `tools`
 list — but are stored per account in the `ai_prompts` table of the configured
 database backend (SQLite, MySQL, PostgreSQL, MongoDB, or the central API
-server). Players run a saved prompt with `/ai prompt <id>` and list their
-prompt ids with `/ai prompt`.
+server).
+
+MCAgents no longer runs a saved prompt from a command of its own — that moved to
+`/chat prompt [id]` in MCAgentsChat. A plugin built on the provider does the same
+thing directly: read an account's prompts with `getAccountPrompts` and
+`getAccountPrompt`, or the server registry with `getPromptIds` and `getPrompt`,
+then send the text through `sendPrompt` or `sendPromptWithTools`.
 
 ## Tool suggestions on save
 

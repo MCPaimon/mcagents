@@ -11,40 +11,62 @@ single endpoint:
 
 ```yaml
 openrouter:
-  # The models offered by '/ai active set <model>', registered on startup.
-  # The first entry is the server default, used by an account that has not
+  # The models offered by '/agents model <model>', registered on startup.
+  # The first entry is the server default, used by any caller that has not
   # selected a model of its own.
   models:
     - deepseek/deepseek-v4-flash
 ```
 
-Every account authenticates with its own OpenRouter API key. Players store
-theirs with `/ai token set <token>`; the console and the automated tester read
-theirs from `config.yml`.
+## API keys
 
-## Console and tester credentials
-
-The console is not a player, so it cannot run `/ai token set`. Its model and
-token live in `config.yml` and are read **on every prompt**, which means an edit
-plus a reload takes effect immediately and no console token is ever written to
-the database:
+Every caller authenticates with its own OpenRouter API key, and which key that
+is follows from the caller's type. Players store theirs with
+`/agents token set <openrouter api key>`; anything running as the server uses the
+one configured here:
 
 ```yaml
-console:
-  model: "deepseek/deepseek-v4-flash"
-  token: "your-console-token"
-
-tester:
-  model: deepseek/deepseek-v4-flash
-  token: "your-tester-token"
+# Anything acting for the server itself — the console, an operator command run
+# on the server's behalf, an administrative action, any scheduled work —
+# resolves to the 'server' caller type and spends this key.
+server_openrouter_api_key: "your_openrouter_api_key"
 ```
 
-Players are unaffected and always spend their own token: the configured
-credential is never used as a fallback for a player account.
+It is read from the file on every start and never written to the database, so
+an edit plus a restart takes effect immediately. Leaving it as the placeholder
+is allowed: only requests that actually run as the server fail, and players keep
+working on their own keys.
+
+Players are unaffected by it and always spend their own key — the server key is
+never a fallback for a player, and being an operator does not change that. The
+full rule, including how to add a caller type of your own, is
+[API key resolution](keys.md).
+
+## Key encryption
+
+```yaml
+token:
+  secret: "secretkey"
+```
+
+Every stored key is encrypted with this secret before it reaches the database
+and decrypted on the way out, so a backend never holds a key in plain text.
+Change it before the first start and keep it: rotating it makes every already
+stored key unreadable, and their owners have to set them again.
+
+## The tool workflow
+
+```yaml
+max_workflow_iterations: 5
+```
+
+Bounds the staged tool workflow — category selection, tool selection, execution,
+repeat — so a tool loop cannot run forever. It applies to every plugin built on
+the provider, because they all run through the same engine inside MCAgents.
 
 ## Databases
 
-The plugin stores platforms, models, accounts, sessions, player prompts, and
+The plugin stores platforms, models, accounts, sessions, account prompts, and
 logs in the backend selected by `database.type`:
 
 | Type | Backend |
@@ -57,7 +79,7 @@ logs in the backend selected by `database.type`:
 
 ## Central API server
 
-MCAgents is the main plugin of the MCPaimon ecosystem and can store its data on
+MCAgents is the core plugin of the MCPaimon ecosystem and can store its data on
 the central API server ([`MCEngine/server-expressjs`](https://github.com/MCEngine/server-expressjs))
 so that multiple Minecraft servers share one platform, account, session, prompt,
 and log store. Set the database type to `api`:
@@ -72,13 +94,6 @@ database:
 
 The backend behind that type talks to the server under the `/api/mcagents`
 route using a Bearer token; like every backend it is internal to the `common`
-module and reached only through `MCAgentsProvider`. A plugin that extends
+module and reached only through `MCAgentsProvider`. A plugin that builds on
 MCAgents only adds tools — it does not need a route of its own on the central
 server.
-
-## Response countdown
-
-Normal players have one AI request in flight at a time — until the AI answers
-they cannot send another prompt or quit chat mode. The `ai_response_timeout`
-value (default 60 seconds) unlocks them if a request hangs. The console and
-operators are exempt.

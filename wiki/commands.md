@@ -1,46 +1,53 @@
 # Commands and permissions
 
-`/ai` (alias `/mcagents`) is the plugin's only command, for players and the
-console alike.
+`/agents` (alias `/mcagents`) is the plugin's only command, and it has exactly
+two subcommands.
+
+MCAgents is the provider the ecosystem is built on — AI connectivity, tool
+registration, and prompt caching — so the only things a caller sets here are the
+two that decide how their requests reach OpenRouter. **There is no way to talk
+to the AI from MCAgents itself.** That belongs to the plugin that owns the
+conversation: MCAgentsChat for chatting, and any plugin of your own for its own
+features.
 
 ## Subcommands
 
-- `/ai ask`: Toggle stateless AI Ask Mode (players and console). Every following message is answered on its own — tools are available, but no conversation memory is kept — until you type `quit` or `exit`. While the console session is active, every console line is sent to the AI, so other console commands are paused until you quit.
-- `/ai chat`: Toggle continued AI Chat Mode (players and console). Like ask mode it can call tools, but it also remembers the session's conversation so each message continues the previous ones; type `quit` or `exit` to end it. While the console session is active, every console line is sent to the AI, so other console commands are paused until you quit.
-- `/ai active set <model>`: Set the active OpenRouter model for your session. Without one, your prompts run on the first model listed under `openrouter.models`.
-- `/ai token set <token>`: Store your own OpenRouter API token.
-- `/ai prompt [id]`: Console: run a server prompt from `prompts.json` (console only; defaults to the `example` id). Players: run one of your personal prompts saved in the database, or list them when no id is given. When the entry names tools, only those tools are sent to the AI.
-- `/ai reload prompts`: Reload the prompt registry from disk (OP/Console only).
-- `/ai tester <plugin> [id]`: Run the automated AI tests registered for a plugin in `tester.json` — all of them, or a single one by id — and write a Markdown report per test (OP/Console only). See [Testing](testing.md).
-- `/ai help`: Display the help menu.
+- `/agents token set <openrouter api key>`: Store your own OpenRouter API key. It is encrypted before it reaches the database, and every request you make spends it. Get one at <https://openrouter.ai/keys>.
+- `/agents model set <openrouter model>`: Choose which of the server's registered OpenRouter models answers you. Run it with no model to list what is on offer. Without a selection you run on the first entry under `openrouter.models`.
 
-## Chat modes
-
-Ask mode and chat mode both run the full tool workflow (category selection,
-tool selection, execution) so the AI can call tools while it answers. The
-difference is memory: chat mode carries the prior turns along as conversation
-context, ask mode does not. Player messages are captured by a high-priority
-chat listener; console lines are captured by a command listener while the
-console session is active.
+The server does not store a key with this command. Anything running as the
+server spends `server_openrouter_api_key` from `config.yml` — see
+[API key resolution](keys.md).
 
 ## Permissions
 
-Every node is declared in `plugin.yml` and named once in the `Permissions`
-class, so a server can hand out or withhold each subcommand individually.
-Player commands default to `true` because a prompt spends the player's own
-token; the two that touch shared state default to `op`.
+Both nodes are declared in `plugin.yml` and named once in the `Permissions`
+class, so a server can hand out or withhold each subcommand individually. Both
+default to `true`: setting a key and choosing a model only ever affect the
+caller's own account, and a request costs the caller's own key.
 
 | Node | Grants | Default |
 |---|---|---|
-| `mcpaimon.mcagents.command` | Use `/ai` at all; required alongside every node below. | `true` |
-| `mcpaimon.mcagents.command.help` | `/ai help` | `true` |
-| `mcpaimon.mcagents.command.ask` | `/ai ask` | `true` |
-| `mcpaimon.mcagents.command.chat` | `/ai chat` | `true` |
-| `mcpaimon.mcagents.command.prompt` | `/ai prompt` | `true` |
-| `mcpaimon.mcagents.command.active` | `/ai active set` | `true` |
-| `mcpaimon.mcagents.command.token` | `/ai token set` | `true` |
-| `mcpaimon.mcagents.command.reload` | `/ai reload` | `op` |
-| `mcpaimon.mcagents.command.tester` | `/ai tester` | `op` |
+| `mcpaimon.mcagents.command` | Use `/agents` at all; required alongside both nodes below. | `true` |
+| `mcpaimon.mcagents.command.token` | `/agents token set` | `true` |
+| `mcpaimon.mcagents.command.model` | `/agents model set` | `true` |
 
-The help menu and tab completion list only the subcommands the sender holds a
-node for, so revoking one hides it as well as blocking it.
+The usage listing and tab completion show only the subcommands the sender holds
+a node for, so revoking one hides it as well as blocking it.
+
+## Migrating from `/ai`
+
+| Before | Now |
+|---|---|
+| `/ai token set <token>` | `/agents token set <openrouter api key>` |
+| `/ai active set <model>` | `/agents model set <openrouter model>` |
+| `/ai chat` | `/chat` in MCAgentsChat |
+| `/ai ask` | `/chat ask` in MCAgentsChat |
+| `/ai prompt [id]` | `/chat prompt [id]` in MCAgentsChat |
+| `/ai reload prompts` | `/chat reload prompts` in MCAgentsChat |
+| `/ai tester <plugin> [id]` | `/chat tester <plugin> [id]` in MCAgentsChat |
+| `/ai help` | `/agents` with no arguments here; `/chat help` there |
+
+Nothing was dropped in the move. Everything that talked to the AI now lives
+behind `/chat`, which reaches the same provider, the same registered tools, and
+the same prompt registry from outside.
