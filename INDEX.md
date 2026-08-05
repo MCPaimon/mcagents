@@ -2,7 +2,7 @@
 
 This file is the entry point for any agent working in this repository. Read it first, then AGENTS.md and SKILLS.md.
 
-`mcagents` is a Gradle multi project build that assembles the MCPaimon Minecraft AI framework from eight modules, all under the `io.github.mcpaimon.mcagents` base package. Keep this index accurate whenever files or directories are added, removed, or restructured.
+`mcagents` is a Gradle multi project build that assembles the MCPaimon core AI provider from eight modules, all under the `io.github.mcpaimon.mcagents` base package. It supplies AI connectivity, tool registration, and prompt caching to the plugins built on it; talking to players belongs to those plugins. Keep this index accurate whenever files or directories are added, removed, or restructured.
 
 ## Root Files
 
@@ -11,7 +11,6 @@ This file is the entry point for any agent working in this repository. Read it f
 | AGENTS.md | Primary agent instruction set; routes to `.agents/`. |
 | SKILLS.md | Platform operating skills (bukkit, spigotmc, papermc, foliamc). |
 | TOOL_CREATOR.md | Rules and universal template for creating new AITool classes. |
-| TESTER_CREATOR.md | Rules and template for registering automated tests (`tester.json`) for a plugin. |
 | README.md | Project overview; routes to `wiki/` for every detail. |
 | LICENSE | License. |
 | settings.gradle | Multi project definition and module includes. |
@@ -27,13 +26,13 @@ rather than carrying the detail itself.
 |---|---|
 | wiki/README.md | Wiki index. |
 | wiki/installation.md | Module map, which jar to install, build, and publishing. |
-| wiki/configuration.md | `config.yml`: OpenRouter models, console and tester credentials, database backends, and the central API server. |
-| wiki/commands.md | Every `/ai` subcommand, the chat modes, and the permission nodes. |
+| wiki/configuration.md | `config.yml`: OpenRouter models, the server API key, key encryption, database backends, and the central API server. |
+| wiki/keys.md | How the API key of a request is resolved from its caller type, and how to extend that with a new type. |
+| wiki/commands.md | Both `/agents` subcommands, their permission nodes, and the `/ai` migration table. |
 | wiki/tools.md | Built-in AI tools, custom external tools, the staged tool workflow, and prompt caching. |
-| wiki/prompts.md | `categories.json` and `prompts.json`, player prompts, and tool suggestions on save. |
-| wiki/testing.md | `/ai tester`, the `tester.json` registry, the tester account, and the Markdown reports. |
+| wiki/prompts.md | `categories.json` and `prompts.json`, account prompts, and tool suggestions on save. |
 | wiki/architecture.md | `MCAgentsProvider`, the enforced module boundary, layering, and the built-in core features. |
-| wiki/extensions.md | How another plugin registers tools through the provider, plus the 4.0.0 and 5.0.0 migration notes. |
+| wiki/extensions.md | How another plugin registers tools and sends prompts through the provider, plus the migration notes. |
 
 ## Modules
 
@@ -41,8 +40,8 @@ rather than carrying the detail itself.
 |---|---|---|
 | api/ | `api` | Pure Java interfaces and immutable data models, published as `mcagents-api`. Packages: `mcagents.api.database` (the `IAIDatabase` contract), `mcagents.api.model` (the `AI*` records), `mcagents.api.provider` (the `IAIAccountProvider` extension point). |
 | tools/ | `tools` | Pure Java tool creation contracts (the `AITool` interface), published as `mcagents-tools`. |
-| common/ | `common` | Cross platform data layer (SQLite, MySQL, PostgreSQL, MongoDB, central API) and AI workflow, published as `mcagents-common`. `MCAgentsProvider` is the whole public surface: it owns the backend and the workflow client, keeps both private, and is built with `MCAgentsProvider.create`. It registers OpenRouter, the only supported AI platform, on first use, and delegates all of its work to `common.utils` (token cipher, platform resolver, account manager, workflow engine, tool/category/prompt registries, and the tool-list and conversation helpers). The package-private `DatabaseFactory` is the only place naming a concrete backend. |
-| bukkit/ | `bukkit` | Shared Bukkit platform core, published as `mcagents-bukkit`: `AbstractMCAgentsPlugin` (the shared enable and disable lifecycle) and the `bukkit.platform.PlatformSupport` seam it takes, the `Permissions` node registry, the `bukkit.account` credential resolution (console and tester read theirs from `config.yml`), the `/ai` command (including `/ai tester`), chat listener, events, prompt manager, tester manager, and built-in AI tools. |
+| common/ | `common` | Cross platform data layer (SQLite, MySQL, PostgreSQL, MongoDB, central API) and AI workflow, published as `mcagents-common`. `MCAgentsProvider` is the whole public surface: it owns the backend and the workflow client, keeps both private, and is built with `MCAgentsProvider.create`. It registers OpenRouter, the only supported AI platform, on first use, and delegates all of its work to `common.utils` (token cipher, platform resolver, account manager, API key resolver, workflow engine, tool/category/prompt registries, and the tool-list and conversation helpers). The package-private `DatabaseFactory` is the only place naming a concrete backend. |
+| bukkit/ | `bukkit` | Shared Bukkit platform core, published as `mcagents-bukkit`: `AbstractMCAgentsPlugin` (the shared enable and disable lifecycle) and the `bukkit.platform.PlatformSupport` seam it takes, the `Permissions` node registry, `bukkit.account.CallerIdentity` (a player runs as itself, everything else as the server), the `/agents` command with its `token` and `model` handlers, the tab completer, the file storage backend, events, and the built-in AI tools. |
 | platforms/spigotmc/ | `spigotmc` | SpigotMC entry point extending `AbstractMCAgentsPlugin`, plus its `SpigotPlatformSupport`; builds `MCAgentsSpigotMC`. Not published. |
 | platforms/papermc/ | `papermc` | PaperMC entry point extending `AbstractMCAgentsPlugin`, plus its `PaperPlatformSupport`; builds `MCAgentsPaperMC`. Not published. |
 | platforms/foliamc/ | `foliamc` | FoliaMC entry point extending `AbstractMCAgentsPlugin`, plus its `FoliaPlatformSupport`; builds `MCAgentsFoliaMC`. Not published. |
@@ -50,11 +49,17 @@ rather than carrying the detail itself.
 
 ## Tests
 
-`common/src/test/java` holds `ArchitectureBoundaryTest`, which reads the bukkit
-and platform sources and fails the build when one of them names a storage
-backend, `IAIDatabase`, or the workflow client instead of going through
-`MCAgentsProvider`. Those sources are declared as inputs of `:common:test`, so
-a new violation always re-runs the check.
+`common/src/test/java` holds two tests:
+
+- `ArchitectureBoundaryTest` reads the bukkit and platform sources and fails the
+  build when one of them names a storage backend, `IAIDatabase`, the workflow
+  client, or another `common.utils` internal instead of going through
+  `MCAgentsProvider`. Those sources are declared as inputs of `:common:test`, so
+  a new violation always re-runs the check.
+- `ApiKeyResolverTest` pins the caller-type key rule: a player spends its own
+  key, the server type falls back to the configured one, an unregistered type
+  reads its own stored key, and a failing source resolves to blank rather than
+  breaking the request.
 
 ## .agents/
 

@@ -65,60 +65,8 @@ base {
 // This module is NOT published. It is distributed as a runnable plugin jar, so
 // it carries no maven-publish plugin and no publication; only the four library
 // modules (api, tools, common, bukkit) go to GitHub Packages.
+//
+// It also has no exportJar task: the universal engine jar is the artifact the
+// project installs and tests with, so only that module exports one.
 
 build.dependsOn shadowJar
-
-tasks.register('exportJar') {
-    dependsOn shadowJar
-
-    // Capture values at configuration time to support Configuration Cache
-    def exportPath = System.getenv("SPIGOTMC_PLUGIN_JAR_PATH")
-    def projectName = rootProject.name
-    def shadowJarFile = shadowJar.archiveFile
-    def rootBuildDir = rootProject.layout.buildDirectory.get().asFile
-
-    doLast {
-        // Export to root build directory
-        if (!rootBuildDir.exists()) {
-            rootBuildDir.mkdirs()
-        }
-        def sourceFile = shadowJarFile.get().asFile
-        def rootTargetFile = new File(rootBuildDir, sourceFile.name)
-
-        java.nio.file.Files.copy(
-            sourceFile.toPath(),
-            rootTargetFile.toPath(),
-            java.nio.file.StandardCopyOption.REPLACE_EXISTING
-        )
-        println "Exported ${sourceFile.name} to root build directory"
-
-        // Export to local test server path if environment variable is provided
-        if (exportPath != null && !exportPath.isEmpty()) {
-            def destDir = new File(exportPath)
-            if (destDir.exists() && destDir.isDirectory()) {
-                // Delete existing jars starting with projectName
-                destDir.listFiles().each { f ->
-                    if (f.name.startsWith(projectName) && f.name.endsWith(".jar")) {
-                        println "Deleting existing plugin jar: ${f.name}"
-                        f.delete()
-                    }
-                }
-
-                // Copy the new jar using Java NIO for Configuration Cache compatibility
-                def targetFile = new File(destDir, sourceFile.name)
-
-                java.nio.file.Files.copy(
-                    sourceFile.toPath(),
-                    targetFile.toPath(),
-                    java.nio.file.StandardCopyOption.REPLACE_EXISTING
-                )
-
-                println "Exported ${sourceFile.name} to ${exportPath}"
-            } else {
-                println "Export path does not exist or is not a directory: ${exportPath}"
-            }
-        }
-    }
-}
-
-build.finalizedBy exportJar

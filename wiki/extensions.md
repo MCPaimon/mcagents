@@ -1,9 +1,14 @@
 # Extending MCAgents
 
-MCAgents is designed to be extended by other plugins. An extension is an
-ordinary server plugin: it runs on its own, picks MCAgents up at startup, and
-registers its own AI tools, categories, and prompts through
-`MCAgentsProvider`.
+MCAgents is the core provider the ecosystem is built on, and it is designed to
+be built upon. An extension is an ordinary server plugin: it runs on its own,
+picks MCAgents up at startup, and reaches everything through `MCAgentsProvider`
+— registering its own AI tools, categories, and prompts, and sending the prompts
+its own features need.
+
+MCAgentsChat is the reference example. It owns the `/chat` command and the
+conversation behind it, holds no API key of its own, and uses the tools already
+registered here.
 
 An extension never needs a route of its own on the central API server — it only
 adds tools to this plugin, and the plugin's own backend stores everything.
@@ -17,10 +22,37 @@ adds tools to this plugin, and the plugin's own backend stores everything.
 | The `AITool` contract in the `tools` module | One AI tool, with its name, description, and JSON schema. |
 
 Read [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the tool contract and its
-universal template, and [`TESTER_CREATOR.md`](../TESTER_CREATOR.md) for
-registering the extension's regression tests in `tester.json`.
+universal template.
+
+## What an extension sends
+
+| Through the provider | Does |
+|---|---|
+| `provider.sendPrompt(type, id, model, prompt)` | Runs the full staged tool workflow and returns the answer. |
+| `provider.sendPromptWithTools(type, id, model, prompt, tools)` | The same, restricted to an explicit tool set. |
+| `provider.continueChat(type, id, model, history, message)` | One conversational call carrying the prior turns, shaped so OpenRouter's prompt cache can reuse them. |
+| `provider.continueChatWithTools(type, id, model, history, message)` | The same with the tool workflow available. |
+| `provider.resolveCredential(type, id)` | The model and key that caller runs on, without sending anything. |
+
+The `type` is the caller type, and it decides whose key is spent — see
+[API key resolution](keys.md). Pass `player` with a player's UUID for something
+a player asked for, and `server` for something the plugin does on the server's
+own behalf.
 
 ## Migration notes
+
+> **As of 6.0.0 MCAgents is a provider only.** `/ai` is gone: the two settings
+> it still owns are `/agents token set <openrouter api key>` and
+> `/agents model set <openrouter model>`. Ask mode, chat mode, conversation
+> memory, saved-prompt running, and the automated tester moved to MCAgentsChat
+> under `/chat`, which reaches this provider from outside exactly as your own
+> plugin does. Nothing was dropped; an extension that ran prompts through a
+> command now sends them through the provider itself.
+>
+> The `console` and `tester` configuration sections are replaced by
+> `server_openrouter_api_key`, and the `console` account type by the `server`
+> caller type. An extension that passed `"console"` must pass
+> `MCAgentsProvider.CALLER_TYPE_SERVER`.
 
 > **As of 5.0.0 extensions must import `io.github.mcpaimon.mcagents.*`** and use
 > the platform-free provider API — `setupAccount`, `fetchAccount`,

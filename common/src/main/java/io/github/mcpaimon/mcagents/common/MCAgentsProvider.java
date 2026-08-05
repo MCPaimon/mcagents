@@ -6,6 +6,7 @@ import io.github.mcpaimon.mcagents.api.provider.IAIAccountProvider;
 import io.github.mcpaimon.mcagents.common.client.MCAgentsAPIClient;
 import io.github.mcpaimon.mcagents.common.utils.AIWorkflowEngine;
 import io.github.mcpaimon.mcagents.common.utils.AccountManager;
+import io.github.mcpaimon.mcagents.common.utils.ApiKeyResolver;
 import io.github.mcpaimon.mcagents.common.utils.CategoryRegistry;
 import io.github.mcpaimon.mcagents.common.utils.ConversationComposer;
 import io.github.mcpaimon.mcagents.common.utils.PlatformResolver;
@@ -69,6 +70,24 @@ public class MCAgentsProvider {
     public static final String OPENROUTER_URL = PlatformResolver.OPENROUTER_URL;
 
     /**
+     * The caller type of a single player, who spends the key they stored
+     * themselves.
+     */
+    public static final String CALLER_TYPE_PLAYER = ApiKeyResolver.PLAYER;
+
+    /**
+     * The caller type of a guild, which spends the key stored for the guild.
+     */
+    public static final String CALLER_TYPE_GUILD = ApiKeyResolver.GUILD;
+
+    /**
+     * The caller type of the server itself — the console, operator and
+     * administrative actions, and anything else acting for the server — which
+     * spends the configured server key.
+     */
+    public static final String CALLER_TYPE_SERVER = ApiKeyResolver.SERVER;
+
+    /**
      * The answer returned when a prompt is sent without a usable token.
      */
     private static final String MISSING_TOKEN_ERROR = "Error: No API token found. Please register your token first.";
@@ -84,7 +103,14 @@ public class MCAgentsProvider {
      */
     private final AccountManager accounts;
 
-    
+    /**
+     * The resolver deciding whose API key a request spends, from the caller's
+     * type. Every path that needs a key goes through it, so the rule is stated
+     * in exactly one place.
+     */
+    private final ApiKeyResolver apiKeys;
+
+
     /**
      * The storage backend every persistence call is delegated to.
      *
@@ -145,6 +171,9 @@ public class MCAgentsProvider {
         this.logger = (logger != null) ? logger : Logger.getLogger("MCAgents");
         this.platforms = new PlatformResolver(database);
         this.accounts = new AccountManager(database, new TokenCipher(tokenSecret, this.logger), this.platforms);
+        // Owner keys come from storage; the server key is installed later from
+        // config.yml, and a plugin may take over a caller type of its own.
+        this.apiKeys = new ApiKeyResolver(this.accounts::storedKey);
         this.toolRegistry = new ToolRegistry(this.logger);
         this.categoryRegistry = new CategoryRegistry(this.logger);
         this.promptRegistry = new PromptRegistry(this.logger);
@@ -228,6 +257,67 @@ public class MCAgentsProvider {
      */
     public String getDefaultModel() {
         return this.accounts.getDefaultModel();
+    }
+
+    /**
+     * Sets the API key everything running as the server spends.
+     *
+     * <p>Supplied by the platform layer from {@code server_openrouter_api_key}
+     * in {@code config.yml} on every enable and reload, so the file stays the
+     * single source of truth and no server key is ever written to storage.</p>
+     *
+     * @param apiKey The configured server key; blank leaves the server without one.
+     */
+    public void setServerApiKey(String apiKey) {
+        this.apiKeys.setServerApiKey(apiKey);
+    }
+
+    /**
+     * Gets the API key everything running as the server spends.
+     *
+     * @return The configured server key, blank when none is configured.
+     */
+    public String getServerApiKey() {
+        return this.apiKeys.getServerApiKey();
+    }
+
+    /**
+     * Resolves the OpenRouter API key a caller's request runs on.
+     *
+     * <p>The caller's type decides, not the caller's identity:
+     * {@value #CALLER_TYPE_PLAYER} spends the key that player stored,
+     * {@value #CALLER_TYPE_GUILD} the key stored for that guild, and
+     * {@value #CALLER_TYPE_SERVER} — the console, an operator command acting
+     * for the server, an administrative action, anything automated — spends the
+     * configured server key. A type nobody registered reads the key stored
+     * under its own type and identifier, which is what makes a new kind of
+     * owner work without a change here.</p>
+     *
+     * <p>Never fails: a caller with no key resolves to a blank string rather
+     * than to an exceptional future.</p>
+     *
+     * @param callerType The type of the caller; blank is treated as {@value #CALLER_TYPE_PLAYER}.
+     * @param callerId   The caller's identifier within that type.
+     * @return A future completing with the key, blank when the caller has none.
+     */
+    public CompletableFuture<String> resolveApiKey(String callerType, String callerId) {
+        return this.apiKeys.resolve(callerType, callerId);
+    }
+
+    /**
+     * Registers where one caller type's API keys come from, so a plugin can add
+     * a kind of owner MCAgents does not know about.
+     *
+     * <p>Only needed when the key does not live in MCAgents storage: an
+     * unregistered type already reads the key stored under its own type and
+     * identifier. Supplying one of the built-in types replaces it.</p>
+     *
+     * @param callerType The caller type this source answers for, matched case insensitively.
+     * @param source     The source resolving that type's key.
+     * @return True when the type was new, false when an existing source was replaced.
+     */
+    public boolean registerCallerType(String callerType, ApiKeySource source) {
+        return this.apiKeys.register(callerType, source);
     }
 
     /**
@@ -532,25 +622,32 @@ public class MCAgentsProvider {
     }
 
     /**
-     * Resolves the credential an account's own prompts run with: the token it
-     * stored and the model its active session selected.
+     * Resolves the credential a caller's prompts run with: the API key its type
+     * resolves to and the model its active session selected.
      *
-     * <p>Used for accounts whose credential lives in storage — players and any
-     * third party owner. The console does not go through here: its model and
-     * token are read from the plugin configuration and passed in as a
-     * credential built by the caller.</p>
+     * <p>Works for every caller type, because the key comes from
+     * {@link #resolveApiKey(String, String)} rather than from storage directly:
+     * a player spends their own key, a guild the guild's, and anything running
+     * as the server spends {@code server_openrouter_api_key}.</p>
      *
-     * <p>An account that has not selected a model runs on the configured
-     * default, so resolving to empty means there is no model at all: none
-     * selected and none configured. A missing token still resolves, carrying a
-     * blank token, so the caller can tell "no model" apart from "no token".</p>
+     * <p>A caller that has not selected a model runs on the configured default,
+     * so resolving to empty means there is no model at all: none selected and
+     * none configured. A missing key still resolves, carrying a blank token, so
+     * the caller can tell "no model" apart from "no key".</p>
      *
-     * @param accountType The type of the account.
-     * @param accountUuid The unique identifier of the account owner.
+     * @param accountType The type of the caller.
+     * @param accountUuid The unique identifier of the caller.
      * @return A future completing with the credential, or empty when no model can be resolved.
      */
     public CompletableFuture<Optional<AICredential>> resolveCredential(String accountType, String accountUuid) {
-        return this.accounts.resolveCredential(accountType, accountUuid);
+        String type = AccountManager.normalize(accountType);
+        return this.accounts.resolveModel(type, accountUuid).thenCompose(modelId -> {
+            if (modelId == null || modelId.isBlank()) {
+                return CompletableFuture.completedFuture(Optional.<AICredential>empty());
+            }
+            return resolveApiKey(type, accountUuid)
+                    .thenApply(token -> Optional.of(new AICredential(type, accountUuid, modelId, token)));
+        });
     }
 
     /**
@@ -592,8 +689,8 @@ public class MCAgentsProvider {
      */
     public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, String modelId, String prompt, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
         String type = AccountManager.normalize(accountType);
-        return this.fetchAccount(type, accountUuid).thenCompose(accountOpt ->
-            sendPrompt(new AICredential(type, accountUuid, modelId, accountOpt.map(AIAccount::token).orElse("")), prompt, preSummaryInterceptor));
+        return resolveApiKey(type, accountUuid).thenCompose(token ->
+            sendPrompt(new AICredential(type, accountUuid, modelId, token), prompt, preSummaryInterceptor));
     }
 
     /**
@@ -632,8 +729,8 @@ public class MCAgentsProvider {
      */
     public CompletableFuture<AIResponse> continueChat(String accountType, String accountUuid, String modelId, List<ChatMessage> history, String message) {
         String type = AccountManager.normalize(accountType);
-        return this.fetchAccount(type, accountUuid).thenCompose(accountOpt ->
-            continueChat(new AICredential(type, accountUuid, modelId, accountOpt.map(AIAccount::token).orElse("")), history, message));
+        return resolveApiKey(type, accountUuid).thenCompose(token ->
+            continueChat(new AICredential(type, accountUuid, modelId, token), history, message));
     }
 
     /**
@@ -769,8 +866,8 @@ public class MCAgentsProvider {
      */
     public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, String modelId, String prompt, List<AITool> tools, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
         String type = AccountManager.normalize(accountType);
-        return this.fetchAccount(type, accountUuid).thenCompose(accountOpt ->
-            sendPromptWithTools(new AICredential(type, accountUuid, modelId, accountOpt.map(AIAccount::token).orElse("")), prompt, tools, preSummaryInterceptor));
+        return resolveApiKey(type, accountUuid).thenCompose(token ->
+            sendPromptWithTools(new AICredential(type, accountUuid, modelId, token), prompt, tools, preSummaryInterceptor));
     }
 
     /**
@@ -829,20 +926,45 @@ public class MCAgentsProvider {
     public record AIResponse(String content, int promptTokens, int completionTokens, int totalTokens) {}
 
     /**
-     * Who a prompt runs as, on which model, and with which token.
+     * Who a prompt runs as, on which model, and with which key.
      *
-     * <p>Where the token comes from is the caller's business, which is what
-     * lets one workflow serve both kinds of account: a player's is stored and
-     * read back through {@link #resolveCredential(String, String)}, while the
-     * console's and the tester's are read from {@code config.yml} on every use
-     * and never touch storage.</p>
+     * <p>Which key that is was decided by the caller's type before the
+     * credential was built — see {@link #resolveApiKey(String, String)} — so
+     * one workflow serves every kind of caller: a player spends their own key,
+     * a guild the guild's, and anything running as the server spends
+     * {@code server_openrouter_api_key}, which is read from {@code config.yml}
+     * on every use and never touches storage.</p>
      *
-     * @param accountType The account type, for example {@code player} or {@code console}.
-     * @param accountUuid The account's unique identifier within that type.
+     * @param accountType The caller type, for example {@value #CALLER_TYPE_PLAYER} or {@value #CALLER_TYPE_SERVER}.
+     * @param accountUuid The caller's unique identifier within that type.
      * @param modelId     The OpenRouter model answering the prompt.
-     * @param token       The plain text OpenRouter token authorizing the call.
+     * @param token       The plain text OpenRouter API key authorizing the call.
      */
     public record AICredential(String accountType, String accountUuid, String modelId, String token) {}
+
+    /**
+     * Where one caller type's OpenRouter API keys come from.
+     *
+     * <p>Implemented by a plugin that owns a kind of caller MCAgents does not
+     * know about and keeps its keys somewhere else, then handed to
+     * {@link #registerCallerType(String, ApiKeySource)}. A type nobody
+     * registers needs none of this: it already reads the key stored under its
+     * own type and identifier.</p>
+     *
+     * <p>Must not throw and must not block: return a future, and resolve a
+     * caller with no key to a blank string rather than to a failure.</p>
+     */
+    public interface ApiKeySource {
+
+        /**
+         * Resolves the API key one caller's request runs on.
+         *
+         * @param callerType The caller type this source was registered for.
+         * @param callerId   The caller's identifier within that type.
+         * @return A future completing with the key, blank when the caller has none.
+         */
+        CompletableFuture<String> resolve(String callerType, String callerId);
+    }
 
     /**
      * A single turn of an ongoing conversation.

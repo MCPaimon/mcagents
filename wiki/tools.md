@@ -7,8 +7,8 @@
 - `get_token`: Retrieves the token status for an account.
 - `delete_token`: Removes a token from an account.
 - `create_model`: Registers a new OpenRouter model (Requires OP).
-- `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The console saves server prompts into `prompts.json`; players save personal prompts into the database. After saving, fitting tools may be suggested (see [Prompts](prompts.md)) but are never added automatically.
-- `add_prompt_tools`: Adds owner-confirmed tools to an existing prompt — `prompts.json` for the console, the account's database prompt for players. Tools are only added, never removed.
+- `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into `prompts.json`; players save personal prompts into the database. After saving, fitting tools may be suggested (see [Prompts](prompts.md)) but are never added automatically.
+- `add_prompt_tools`: Adds owner-confirmed tools to an existing prompt — `prompts.json` for the server, the account's database prompt for players. Tools are only added, never removed.
 
 See [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the rules and template for
 creating new tools.
@@ -31,7 +31,7 @@ of sending every tool definition on every call:
    categories or tools until it has enough to answer.
 4. **Tool call** — only the shortlisted tools are sent with their full bodies
    (name, description, and JSON schema), so the model produces concrete calls;
-   the results are then summarised for the player.
+   the results are then summarised for the caller.
 
 Categories come from `categories.json`; see [Prompts](prompts.md).
 

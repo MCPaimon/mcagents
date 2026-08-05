@@ -2,6 +2,7 @@ package io.github.mcpaimon.mcagents.bukkit;
 
 import io.github.mcpaimon.mcagents.api.model.AIModel;
 import io.github.mcpaimon.mcagents.bukkit.platform.PlatformSupport;
+import io.github.mcpaimon.mcagents.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -10,9 +11,6 @@ import java.io.File;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -22,12 +20,13 @@ import java.util.logging.Logger;
  *
  * <p>The enable and disable lifecycle is identical on SpigotMC, PaperMC, and
  * Folia: read the configuration, bring storage up through
- * {@link MCAgentsProvider}, register the OpenRouter models the configuration
- * names, and wire the core features. All of that lives here.</p>
+ * {@link MCAgentsProvider}, install the server's API key, register the
+ * OpenRouter models the configuration names, and wire the core features. All of
+ * that lives here.</p>
  *
- * <p>The console gets no account of its own here. Its model and token are read
- * from {@code config.yml} whenever it runs a prompt, so nothing about it is
- * copied into storage at startup.</p>
+ * <p>The server gets no account of its own here. Its key is read from
+ * {@code server_openrouter_api_key} in {@code config.yml} on every enable and
+ * handed to the provider, so nothing about it is copied into storage.</p>
  *
  * <p>What genuinely differs between platforms is how work is scheduled off the
  * main thread. That is gathered behind {@link PlatformSupport}, so a subclass
@@ -54,14 +53,10 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     private PlatformSupport platformSupport;
 
     /**
-     * The accounts currently in an AI chat session, shared with the command
-     * that toggles them and the listener that reads them.
-     *
-     * <p>Concurrent because chat events are delivered asynchronously: the
-     * listener reads this set off the main thread while the command mutates it
-     * on the main thread.</p>
+     * The file backend the category and prompt registries were loaded from;
+     * null until {@link #onEnable()} has wired the core features.
      */
-    private final Set<UUID> aiChatSessions = ConcurrentHashMap.newKeySet();
+    private FileStorageBackend storageBackend;
 
     /**
      * Constructs the shared bootstrap.
@@ -94,12 +89,23 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     }
 
     /**
-     * Gets the accounts currently in an AI chat session.
+     * Rereads the server prompt registry from {@code prompts.json}.
      *
-     * @return The live set of session ids; it is mutated as sessions start and end.
+     * <p>MCAgents has no command that sends a prompt any more, so it has none
+     * that reloads one either. The operation itself still belongs here — the
+     * file is MCAgents' own — and is exposed so the plugin that owns the
+     * command can ask for it.</p>
+     *
+     * @return True when the registry was reread, false when the plugin has not
+     *         enabled and there is nothing to reread.
      */
-    public Set<UUID> getAiChatSessions() {
-        return this.aiChatSessions;
+    public boolean reloadPrompts() {
+        if (this.provider == null || this.storageBackend == null) {
+            return false;
+        }
+        this.provider.clearPrompts();
+        this.storageBackend.loadPromptsInto(this.provider);
+        return true;
     }
 
     /**
@@ -139,10 +145,11 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
 
         this.platformSupport = createPlatformSupport();
         this.provider = createProvider();
+        applyServerApiKey();
         registerConfiguredModels();
 
-        // Built-in core features: the /ai command, chat listener, categories, and tools.
-        MCAgentsCore.register(this, this.provider, this.aiChatSessions);
+        // Built-in core features: the /agents command, categories, tools, and prompts.
+        this.storageBackend = MCAgentsCore.register(this, this.provider);
 
         logger.info("MCAgents Plugin has been successfully enabled!");
     }
@@ -205,6 +212,28 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     }
 
     /**
+     * Installs the API key everything running as the server spends.
+     *
+     * <p>Read from {@code server_openrouter_api_key} rather than stored, so the
+     * file stays the single source of truth: an operator who edits it and
+     * restarts is using the new key, and no server key is ever written to the
+     * database.</p>
+     *
+     * <p>A blank key is not an error at startup — a server whose players all
+     * bring their own keys never needs one — so it is reported as a warning and
+     * only the requests that actually run as the server fail.</p>
+     */
+    private void applyServerApiKey() {
+        String serverApiKey = getConfig().getString("server_openrouter_api_key", "");
+        this.provider.setServerApiKey(serverApiKey);
+
+        if (this.provider.getServerApiKey().isBlank()) {
+            getLogger().warning("No 'server_openrouter_api_key' is set in config.yml. "
+                    + "Anything running as the server (console, admin actions) cannot reach the AI until one is.");
+        }
+    }
+
+    /**
      * Registers every model listed under {@code openrouter.models} in
      * {@code config.yml}, skipping the ones already stored, and makes the first
      * of them the server default.
@@ -218,7 +247,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
         List<String> configured = getConfig().getStringList("openrouter.models");
 
         if (configured.isEmpty()) {
-            logger.warning("No models defined in config.yml under 'openrouter.models'; '/ai active set' will have nothing to offer.");
+            logger.warning("No models defined in config.yml under 'openrouter.models'; '/agents model' will have nothing to offer.");
             return;
         }
 

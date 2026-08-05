@@ -10,11 +10,11 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Tool for creating a new reusable prompt. When invoked from the console the prompt is
- * saved into {@code prompts.json} (the console-only server registry); when invoked by a
+ * Tool for creating a new reusable prompt. When invoked for the server the prompt is
+ * saved into {@code prompts.json} (the server-only registry); when invoked by a
  * player it is saved as a personal prompt owned by that player in the database. The
  * prompt may optionally be limited to a set of tools, which restricts the AI to exactly
- * those tools when the prompt runs via {@code /ai prompt <id>}.
+ * those tools whenever the prompt is run.
  *
  * <p>After a successful save, registered tools that might fit the new prompt are looked
  * up with a single, cheap AI call (only tool names and descriptions are sent) and
@@ -49,7 +49,7 @@ public class CreatePromptTool implements AITool {
     /** {@inheritDoc} */
     @Override
     public String getDescription() {
-        return "Creates and saves a new reusable prompt, optionally limited to specific tools. The console saves server prompts into prompts.json; players save personal prompts into the database. Existing prompt ids are never overwritten. The result may include a batched suggestion of fitting tools; they are not added automatically and require the owner's confirmation.";
+        return "Creates and saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into prompts.json; players save personal prompts into the database. Existing prompt ids are never overwritten. The result may include a batched suggestion of fitting tools; they are not added automatically and require the owner's confirmation.";
     }
 
     /** {@inheritDoc} */
@@ -103,8 +103,8 @@ public class CreatePromptTool implements AITool {
                 ? " (full workflow)."
                 : " limited to tools: " + String.join(", ", tools) + ".";
 
-        if (ToolPermissions.isConsole(account)) {
-            // Console: persist into the console-only prompts.json registry.
+        if (ToolPermissions.isServer(account)) {
+            // Server: persist into the server-only prompts.json registry.
             boolean added = provider.registerPrompt(id, prompt, tools);
             if (!added) {
                 return CompletableFuture.completedFuture("Error: Prompt '" + id + "' already exists; nothing was changed.");
@@ -123,8 +123,7 @@ public class CreatePromptTool implements AITool {
             }
             return provider.createAccountPrompt(account.accountType(), account.accountUuid(), id, prompt, toolsValue)
                     .thenCompose(saved -> appendSuggestions(
-                            "Success: Personal prompt '" + id + "' saved" + toolsSummary
-                                    + " Run it with /ai prompt " + id + "." + warning,
+                            "Success: Personal prompt '" + id + "' saved" + toolsSummary + warning,
                             id, prompt, tools, account));
         });
     }

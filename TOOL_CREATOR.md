@@ -120,7 +120,7 @@ public class UniversalCustomTool implements AITool {
         // "check if player is op if not then check if player have permission if not then denied it"
         // ========================================================================
         
-        // Permission Check: console or online OP players only (fails closed)
+        // Permission Check: the server or online OP players only (fails closed)
         Optional<String> denied = ToolPermissions.requireOp(account, "register new models");
         if (denied.isPresent()) {
             // TODO: Implement specific permission node check here for non-OP players if applicable.

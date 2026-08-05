@@ -11,10 +11,9 @@ import org.bukkit.command.CommandSender;
  * is a compile error rather than a silently open command. Each node is
  * {@value #PREFIX} followed by what it grants.</p>
  *
- * <p>Everyday player commands default to {@code true} — talking to the AI costs
- * the player's own token, so there is nothing to protect the server from — while
- * the commands that spend a shared token or write to disk default to
- * {@code op}.</p>
+ * <p>Both subcommands default to {@code true}: setting a key and choosing a
+ * model only ever affect the caller's own account, and a request costs the
+ * caller's own key, so there is nothing to protect the server from.</p>
  */
 public final class Permissions {
 
@@ -24,51 +23,20 @@ public final class Permissions {
     public static final String PREFIX = "mcpaimon.mcagents.";
 
     /**
-     * Grants use of the {@code /ai} command at all. Every subcommand requires
-     * this node as well as its own.
+     * Grants use of the {@code /agents} command at all. Both subcommands require
+     * this node as well as their own.
      */
     public static final String COMMAND = PREFIX + "command";
 
     /**
-     * Grants {@code /ai help}.
-     */
-    public static final String COMMAND_HELP = COMMAND + ".help";
-
-    /**
-     * Grants {@code /ai ask}, the stateless ask mode.
-     */
-    public static final String COMMAND_ASK = COMMAND + ".ask";
-
-    /**
-     * Grants {@code /ai chat}, the continued chat mode.
-     */
-    public static final String COMMAND_CHAT = COMMAND + ".chat";
-
-    /**
-     * Grants {@code /ai prompt}, running a saved prompt.
-     */
-    public static final String COMMAND_PROMPT = COMMAND + ".prompt";
-
-    /**
-     * Grants {@code /ai active set}, choosing the model to talk to.
-     */
-    public static final String COMMAND_ACTIVE = COMMAND + ".active";
-
-    /**
-     * Grants {@code /ai token set}, storing the caller's own OpenRouter token.
+     * Grants {@code /agents token set}, storing the caller's own OpenRouter API key.
      */
     public static final String COMMAND_TOKEN = COMMAND + ".token";
 
     /**
-     * Grants {@code /ai reload}, rereading the prompt registry from disk.
+     * Grants {@code /agents model set}, choosing the model the caller talks to.
      */
-    public static final String COMMAND_RELOAD = COMMAND + ".reload";
-
-    /**
-     * Grants {@code /ai tester}, which spends the tester token and writes
-     * report files.
-     */
-    public static final String COMMAND_TESTER = COMMAND + ".tester";
+    public static final String COMMAND_MODEL = COMMAND + ".model";
 
     /**
      * Prevents instantiation: this class is a holder of permission node constants.

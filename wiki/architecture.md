@@ -9,10 +9,19 @@ which selects the backend named by `database.type` — a concrete backend is
 never constructed by a caller.
 
 Internally the provider delegates its work to `common.utils`: the token cipher,
-the platform resolver, the account manager, the workflow engine, the tool,
-category, and prompt registries, and the tool-list and conversation helpers. The
-package-private `DatabaseFactory` is the only place that names a concrete
-backend.
+the platform resolver, the account manager, the API key resolver, the workflow
+engine, the tool, category, and prompt registries, and the tool-list and
+conversation helpers. The package-private `DatabaseFactory` is the only place
+that names a concrete backend.
+
+## What MCAgents is, and is not
+
+MCAgents is the ecosystem's **core provider**: AI connectivity, tool
+registration, and prompt caching. It never talks to a player. A conversation
+belongs to the plugin that owns it — MCAgentsChat for chatting — which reaches
+the same provider, the same registered tools, and the same prompt cache from
+outside. The command surface is two subcommands wide for that reason; see
+[Commands](commands.md).
 
 ## The enforced boundary
 
@@ -38,13 +47,11 @@ enable time and installs the matching one, which is why a single shaded
 
 ## Core features built into the plugin
 
-The essential commands, listeners, and tools formerly shipped as a separate
-Core extension are built into the plugin:
-
-- **`/ai` command** — the main command (alias `/mcagents`) for players and console. See [Commands](commands.md).
-- **Account management tools** — setting, changing, getting, and deleting OpenRouter API tokens per account type.
+- **`/agents` command** — `token` and `model`, nothing else. See [Commands](commands.md).
+- **Caller-type API key resolution** — one rule deciding whose key a request spends, extensible to new kinds of owner. See [API key resolution](keys.md).
+- **Account management tools** — setting, changing, getting, and deleting OpenRouter API keys per caller type.
 - **System configuration tools** — registering new OpenRouter models dynamically.
-- **Continued AI chat mode** — a session that carries prior turns as context while still running the full tool workflow.
+- **The staged tool workflow** — category selection, tool selection, execution, and prompt caching, shared by every plugin built on the provider.
 - **Dynamic categories** — management categories created automatically from `categories.json`.
 - **Custom external tools** — external scripts (`.py`, `.sh`, `.bat`) mapped via Markdown definitions.
-- **Reusable prompt system** — load, run, and reload JSON-based prompts, optionally limited to specific tools.
+- **Reusable prompt registry** — JSON-backed server prompts and per-account prompts, optionally limited to specific tools.

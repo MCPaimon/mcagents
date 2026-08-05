@@ -1,8 +1,8 @@
 # Architecture & Technical Standards
 
 `mcagents` is a single Gradle multi project build that produces the MCPaimon
-Minecraft AI framework. Every module shares one semantic version
-(`project-version` in `gradle.properties`, currently `5.1.0`) and the group
+core AI provider. Every module shares one semantic version
+(`project-version` in `gradle.properties`, currently `6.0.0`) and the group
 `io.github.mcpaimon`. Java sources live under the base package
 `io.github.mcpaimon.mcagents`; the group id deliberately stays
 `io.github.mcpaimon`, so the published coordinates are unaffected. Inter module
@@ -21,7 +21,7 @@ OpenRouter is the only AI platform the framework integrates with. The provider
 registers it on first use and every account, session, model, and log hangs off
 it, so no layer above `MCAgentsProvider` selects a platform. Models stay
 configurable, because OpenRouter serves many of them behind one endpoint.
-| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | Shared Bukkit platform core: `AbstractMCAgentsPlugin`, the `/ai` command and handlers, chat listener, events, prompt test manager, tab completer, and built-in AI tools reused by every platform. Compiles against the Spigot API. Depends on `api` and `common`; never on a platform module. |
+| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | Shared Bukkit platform core: `AbstractMCAgentsPlugin`, the `/agents` command and its two handlers, caller identity, events, tab completer, and built-in AI tools reused by every platform. Compiles against the Spigot API. Depends on `api` and `common`; never on a platform module. |
 | spigotmc | `platforms/spigotmc/` | not published | SpigotMC entry point. Shaded into the runnable `MCAgentsSpigotMC` jar. |
 | papermc | `platforms/papermc/` | not published | PaperMC entry point. Shaded into the runnable `MCAgentsPaperMC` jar. |
 | foliamc | `platforms/foliamc/` | not published | FoliaMC entry point, respecting regionised threading. Shaded into the runnable `MCAgentsFoliaMC` jar. |
@@ -40,9 +40,9 @@ configurable, because OpenRouter serves many of them behind one endpoint.
   AI workflow. No platform code.
 - `MCAgentsProvider` is the single source of truth and the module's whole
   public surface. It is a facade and holds no logic of its own: the
-  token cipher, the platform resolver, the account manager, the AI workflow
-  engine, the tool, category, and prompt registries, and the tool-list and
-  conversation helpers all live in `common.utils`, which the boundary test keeps
+  token cipher, the platform resolver, the account manager, the API key
+  resolver, the AI workflow engine, the tool, category, and prompt registries,
+  and the tool-list and conversation helpers all live in `common.utils`, which the boundary test keeps
   out of reach of bukkit and the platform modules just like `common.database`
   and `common.client`. Add a new responsibility there and delegate to it; do not
   inline it back into the provider. It owns the storage backend and the workflow client and keeps
@@ -81,3 +81,15 @@ configurable, because OpenRouter serves many of them behind one endpoint.
   repository with stable artifact ids (`mcagents-api`, `mcagents-tools`,
   `mcagents-common`, `mcagents-bukkit`). The platform modules do NOT publish:
   they are distributed as plugin jars, so they must not carry `maven-publish`.
+- Only `platforms/engine` registers an `exportJar` task. The universal jar is
+  the artifact the project installs and tests with; the three per-platform
+  modules build their shadow jar and stop there.
+
+## Scope (CRITICAL)
+
+MCAgents is a provider, not a place to talk to an AI from. It owns AI
+connectivity, the tool registry, and prompt caching. It does NOT own a
+conversation, a chat mode, conversation memory, or any command that sends a
+prompt — those belong to the plugin that owns the feature, such as MCAgentsChat.
+The `/agents` command has exactly two subcommands, `token` and `model`; adding a
+third that talks to the AI is a design error, not a feature.

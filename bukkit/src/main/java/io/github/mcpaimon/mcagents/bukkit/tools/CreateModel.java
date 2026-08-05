@@ -72,7 +72,7 @@ public class CreateModel implements AITool {
     /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
-        // Permission Check: console or online OP players only (fails closed)
+        // Permission Check: the server or online OP players only (fails closed)
         Optional<String> denied = ToolPermissions.requireOp(account, "register new models");
         if (denied.isPresent()) {
             return CompletableFuture.completedFuture(denied.get());

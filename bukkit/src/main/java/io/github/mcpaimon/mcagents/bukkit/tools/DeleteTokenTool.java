@@ -45,7 +45,7 @@ public class DeleteTokenTool implements AITool {
         return "{"
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
-                + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to modify (e.g., player, console, clan).\" },"
+                + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to modify (e.g., player, guild, server).\" },"
                 + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account.\" }"
                 + "  }"
                 + "}";
@@ -65,7 +65,7 @@ public class DeleteTokenTool implements AITool {
         String targetType = rawTargetType != null ? (String) rawTargetType : account.accountType();
         String targetUuid = rawTargetUuid != null ? (String) rawTargetUuid : account.accountUuid();
 
-        // Permission Check: only console or OP players may touch other accounts (fails closed)
+        // Permission Check: only the server or OP players may touch other accounts (fails closed)
         Optional<String> denied = ToolPermissions.requireTargetAccess(account, targetType, targetUuid, "delete tokens for other accounts");
         if (denied.isPresent()) {
             return CompletableFuture.completedFuture(denied.get());

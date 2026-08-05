@@ -1,17 +1,63 @@
+# =============================================================================
+#  MCAgents — core AI provider for the MCPaimon ecosystem
+# =============================================================================
+#  MCAgents supplies AI connectivity, the tool registry, and prompt caching to
+#  the plugins built on it (MCAgentsChat, MCAgentsNPC, and your own). It does
+#  not talk to players itself, so nothing here configures a conversation.
+# =============================================================================
+
+# Master switch. The plugin ships disabled: dropping the jar into a server
+# changes nothing until an operator sets this to true and restarts.
 enable: false
 
 license: "free"
 
 token:
+  # The secret every stored API key is encrypted with before it reaches the
+  # database, and decrypted with on the way out, so a backend never holds a key
+  # in plain text.
+  #
+  # CHANGE THIS before the first start, and keep it: rotating it makes every
+  # already stored key unreadable, and their owners have to set them again with
+  # '/agents token set <openrouter api key>'.
   secret: "secretkey"
 
-# Maximum number of tool iterations per prompt to prevent infinite loops
+# Maximum number of tool iterations per prompt, which stops a tool loop from
+# running forever.
+#
+# This bounds the staged tool workflow itself — category selection, tool
+# selection, execution, repeat — which runs inside MCAgents for every plugin
+# built on it. It is not a chat setting and does not belong in a consumer
+# plugin's config: a conversation in MCAgentsChat, an NPC instruction, and a
+# prompt sent by your own plugin all run through the same engine and are all
+# bounded by this one value.
 max_workflow_iterations: 5
 
-# Seconds a normal player's AI request stays pending before the countdown
-# expires and they may send again. While pending they cannot send another
-# prompt or quit chat mode. Console and OPs are exempt.
-ai_response_timeout: 60
+# -----------------------------------------------------------------------------
+#  The server's own OpenRouter API key
+# -----------------------------------------------------------------------------
+#  MCAgents resolves which key a request spends from the *caller type* it was
+#  made for, never from who happens to be logged in:
+#
+#    player  -> the key that player stored with '/agents token set <key>'
+#    guild   -> the key stored for that guild
+#    server  -> the key below
+#
+#  Anything acting for the server itself resolves to 'server' and therefore
+#  spends this key: the console, an operator command run on the server's behalf,
+#  an administrative action, and any scheduled or automated work. A player is
+#  never charged to it — being an operator does not change that, because the
+#  caller type is decided by what kind of caller it is, not by permissions.
+#
+#  A caller type nobody registered reads the key stored under its own type and
+#  identifier, so a plugin can add a new kind of owner without a change here.
+#
+#  Leave it as the placeholder if no server-side request ever needs the AI; only
+#  those requests fail, and players keep working on their own keys. Get a key at
+#  https://openrouter.ai/keys — it is stored only in this file, never in the
+#  database, and it is read fresh on every start.
+# -----------------------------------------------------------------------------
+server_openrouter_api_key: "your_openrouter_api_key"
 
 database:
   type: "sqlite"
@@ -38,24 +84,11 @@ database:
     token: "your-api-token"
 
 # OpenRouter (https://openrouter.ai) is the only AI platform MCAgents talks to,
-# and its endpoint is built in. Every account authenticates with its own
+# and its endpoint is built in. Every caller authenticates with its own
 # OpenRouter API key.
 openrouter:
-  # The models offered by '/ai active set <model>', registered on startup.
-  # The first entry is the server default, used by an account that has not
+  # The models offered by '/agents model set <model>', registered on startup.
+  # The first entry is the server default, used by any caller that has not
   # selected a model of its own.
   models:
     - deepseek/deepseek-v4-flash
-
-# The console's own credential. It is read from here on every prompt the console
-# runs, so it is never stored in the database and survives a config reload.
-console:
-  model: "deepseek/deepseek-v4-flash"
-  token: "your-console-token"
-
-# Dedicated credential used by the automated '/ai tester' command. Test prompts
-# run on this model and token, independent of any player or the console, and
-# like the console's it is read from here on every run.
-tester:
-  model: deepseek/deepseek-v4-flash
-  token: "your-tester-token"

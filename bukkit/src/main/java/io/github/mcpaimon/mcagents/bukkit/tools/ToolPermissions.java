@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
 import io.github.mcpaimon.mcagents.api.model.AIAccount;
+import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
@@ -21,24 +22,29 @@ final class ToolPermissions {
     }
 
     /**
-     * Checks whether the executing account belongs to the server console.
+     * Checks whether the tool is being executed for the server itself.
+     *
+     * <p>That covers the console and every administrative action a plugin runs
+     * on the server's behalf, all of which share the {@code server} caller type
+     * and spend the configured server key.</p>
      *
      * @param account The account executing the tool.
-     * @return True when the account type is console.
+     * @return True when the caller type is the server.
      */
-    static boolean isConsole(AIAccount account) {
-        return account.accountType() != null && account.accountType().equalsIgnoreCase("console");
+    static boolean isServer(AIAccount account) {
+        return account.accountType() != null
+                && account.accountType().equalsIgnoreCase(MCAgentsProvider.CALLER_TYPE_SERVER);
     }
 
     /**
-     * Requires the caller to be the console or an online OP player.
+     * Requires the caller to be the server or an online OP player.
      *
      * @param account The account executing the tool.
      * @param action  Short description of the attempted action for the error message.
      * @return An error message when access is denied, otherwise empty.
      */
     static Optional<String> requireOp(AIAccount account, String action) {
-        if (isConsole(account)) {
+        if (isServer(account)) {
             return Optional.empty();
         }
 
@@ -59,7 +65,7 @@ final class ToolPermissions {
     }
 
     /**
-     * Requires OP status (or console) when the tool targets an account other
+     * Requires OP status (or the server) when the tool targets an account other
      * than the caller's own account.
      *
      * @param account    The account executing the tool.

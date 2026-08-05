@@ -14,7 +14,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * Tool to change tokens.
  * Logic: Fully dynamic. It applies changes strictly to the target AIAccount,
- * making it perfectly safe for players, consoles, clans, or other custom account types.
+ * making it perfectly safe for players, guilds, the server, or other custom caller types.
  */
 public class ChangeTokenTool implements AITool {
 
@@ -47,7 +47,7 @@ public class ChangeTokenTool implements AITool {
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
                 + "    \"newToken\": { \"type\": \"string\" },"
-                + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to modify (e.g., player, console, clan). Defaults to current account if empty.\" },"
+                + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to modify (e.g., player, guild, server). Defaults to current account if empty.\" },"
                 + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account. Defaults to current account if empty.\" }"
                 + "  },"
                 + "  \"required\": [\"newToken\"]"
@@ -74,7 +74,7 @@ public class ChangeTokenTool implements AITool {
         String targetType = rawTargetType != null ? (String) rawTargetType : account.accountType();
         String targetUuid = rawTargetUuid != null ? (String) rawTargetUuid : account.accountUuid();
 
-        // Permission Check: only console or OP players may touch other accounts (fails closed)
+        // Permission Check: only the server or OP players may touch other accounts (fails closed)
         Optional<String> denied = ToolPermissions.requireTargetAccess(account, targetType, targetUuid, "change tokens for other accounts");
         if (denied.isPresent()) {
             return CompletableFuture.completedFuture(denied.get());
