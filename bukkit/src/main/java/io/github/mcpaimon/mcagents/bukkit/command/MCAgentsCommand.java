@@ -24,8 +24,8 @@ import java.util.List;
  * how their requests reach OpenRouter:</p>
  *
  * <ul>
- *   <li>{@code /agents token <openrouter api key>} — the key they spend.</li>
- *   <li>{@code /agents model <openrouter model>} — the model that answers.</li>
+ *   <li>{@code /agents token set <openrouter api key>} — the key they spend.</li>
+ *   <li>{@code /agents model set <openrouter model>} — the model that answers.</li>
  * </ul>
  *
  * <p>Talking to the AI is not here and is not coming back: that belongs to the
@@ -150,10 +150,10 @@ public class MCAgentsCommand implements CommandExecutor {
     private static void usage(CommandSender sender) {
         sender.sendMessage(ChatColor.YELLOW + "--- MCAgents ---");
         if (sender.hasPermission(Permissions.COMMAND_TOKEN)) {
-            sender.sendMessage(ChatColor.WHITE + "/agents token <openrouter api key> - Store your own OpenRouter API key");
+            sender.sendMessage(ChatColor.WHITE + "/agents token set <openrouter api key> - Store your own OpenRouter API key");
         }
         if (sender.hasPermission(Permissions.COMMAND_MODEL)) {
-            sender.sendMessage(ChatColor.WHITE + "/agents model <openrouter model> - Choose the OpenRouter model that answers you");
+            sender.sendMessage(ChatColor.WHITE + "/agents model set <openrouter model> - Choose the OpenRouter model that answers you");
         }
     }
 }

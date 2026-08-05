@@ -2,6 +2,7 @@ package io.github.mcpaimon.mcagents.bukkit;
 
 import io.github.mcpaimon.mcagents.api.model.AIModel;
 import io.github.mcpaimon.mcagents.bukkit.platform.PlatformSupport;
+import io.github.mcpaimon.mcagents.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -52,6 +53,12 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     private PlatformSupport platformSupport;
 
     /**
+     * The file backend the category and prompt registries were loaded from;
+     * null until {@link #onEnable()} has wired the core features.
+     */
+    private FileStorageBackend storageBackend;
+
+    /**
      * Constructs the shared bootstrap.
      *
      * <p>Called implicitly by a platform entry point extending this class;
@@ -79,6 +86,26 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
      */
     public MCAgentsProvider getProvider() {
         return this.provider;
+    }
+
+    /**
+     * Rereads the server prompt registry from {@code prompts.json}.
+     *
+     * <p>MCAgents has no command that sends a prompt any more, so it has none
+     * that reloads one either. The operation itself still belongs here — the
+     * file is MCAgents' own — and is exposed so the plugin that owns the
+     * command can ask for it.</p>
+     *
+     * @return True when the registry was reread, false when the plugin has not
+     *         enabled and there is nothing to reread.
+     */
+    public boolean reloadPrompts() {
+        if (this.provider == null || this.storageBackend == null) {
+            return false;
+        }
+        this.provider.clearPrompts();
+        this.storageBackend.loadPromptsInto(this.provider);
+        return true;
     }
 
     /**
@@ -122,7 +149,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
         registerConfiguredModels();
 
         // Built-in core features: the /agents command, categories, tools, and prompts.
-        MCAgentsCore.register(this, this.provider);
+        this.storageBackend = MCAgentsCore.register(this, this.provider);
 
         logger.info("MCAgents Plugin has been successfully enabled!");
     }

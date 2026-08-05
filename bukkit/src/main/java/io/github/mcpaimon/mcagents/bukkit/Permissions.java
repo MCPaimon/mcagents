@@ -29,12 +29,12 @@ public final class Permissions {
     public static final String COMMAND = PREFIX + "command";
 
     /**
-     * Grants {@code /agents token}, storing the caller's own OpenRouter API key.
+     * Grants {@code /agents token set}, storing the caller's own OpenRouter API key.
      */
     public static final String COMMAND_TOKEN = COMMAND + ".token";
 
     /**
-     * Grants {@code /agents model}, choosing the model the caller talks to.
+     * Grants {@code /agents model set}, choosing the model the caller talks to.
      */
     public static final String COMMAND_MODEL = COMMAND + ".model";
 

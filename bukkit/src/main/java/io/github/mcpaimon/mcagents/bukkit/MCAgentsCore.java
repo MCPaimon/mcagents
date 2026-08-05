@@ -45,8 +45,10 @@ public final class MCAgentsCore {
      *
      * @param plugin   The MCAgents plugin instance for the current platform.
      * @param provider The central provider for AI workflows and queries.
+     * @return The file backend the registries were loaded from, so the plugin
+     *         can reread them later.
      */
-    public static void register(JavaPlugin plugin, MCAgentsProvider provider) {
+    public static FileStorageBackend register(JavaPlugin plugin, MCAgentsProvider provider) {
         // Persist categories and prompts under plugins/MCAgents
         File mcagentsDir = plugin.getDataFolder();
         FileStorageBackend storageBackend = new FileStorageBackend(mcagentsDir, plugin.getLogger());
@@ -89,5 +91,6 @@ public final class MCAgentsCore {
         storageBackend.loadPromptsInto(provider);
 
         plugin.getLogger().info("Core features loaded. Tools, command, categories, and prompts registered.");
+        return storageBackend;
     }
 }

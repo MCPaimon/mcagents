@@ -19,7 +19,7 @@ token:
   #
   # CHANGE THIS before the first start, and keep it: rotating it makes every
   # already stored key unreadable, and their owners have to set them again with
-  # '/agents token <openrouter api key>'.
+  # '/agents token set <openrouter api key>'.
   secret: "secretkey"
 
 # Maximum number of tool iterations per prompt, which stops a tool loop from
@@ -39,7 +39,7 @@ max_workflow_iterations: 5
 #  MCAgents resolves which key a request spends from the *caller type* it was
 #  made for, never from who happens to be logged in:
 #
-#    player  -> the key that player stored with '/agents token <key>'
+#    player  -> the key that player stored with '/agents token set <key>'
 #    guild   -> the key stored for that guild
 #    server  -> the key below
 #
@@ -87,7 +87,7 @@ database:
 # and its endpoint is built in. Every caller authenticates with its own
 # OpenRouter API key.
 openrouter:
-  # The models offered by '/agents model <model>', registered on startup.
+  # The models offered by '/agents model set <model>', registered on startup.
   # The first entry is the server default, used by any caller that has not
   # selected a model of its own.
   models:

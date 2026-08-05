@@ -44,7 +44,15 @@ public class MCAgentsTabCompleter implements TabCompleter {
             // Suggest only the subcommands this sender is actually allowed to run.
             addIfPermitted(rawCompletions, sender, "token", Permissions.COMMAND_TOKEN);
             addIfPermitted(rawCompletions, sender, "model", Permissions.COMMAND_MODEL);
-        } else if (args.length == 2 && args[0].equalsIgnoreCase("model") && sender.hasPermission(Permissions.COMMAND_MODEL)) {
+        } else if (args.length == 2) {
+            // Both subcommands take the same action word.
+            if (args[0].equalsIgnoreCase("token") && sender.hasPermission(Permissions.COMMAND_TOKEN)) {
+                rawCompletions.add("set");
+            } else if (args[0].equalsIgnoreCase("model") && sender.hasPermission(Permissions.COMMAND_MODEL)) {
+                rawCompletions.add("set");
+            }
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("model") && args[1].equalsIgnoreCase("set")
+                && sender.hasPermission(Permissions.COMMAND_MODEL)) {
             // Suggest the registered OpenRouter models. A key needs no
             // completion: it is the caller's own secret.
             rawCompletions.addAll(command.getModelCache());

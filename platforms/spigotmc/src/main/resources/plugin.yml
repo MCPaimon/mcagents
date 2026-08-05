@@ -8,7 +8,7 @@ description: A plugin for SpigotMC
 commands:
   agents:
     description: Core command for MCAgents
-    usage: /agents <token|model>
+    usage: /agents <token set <key>|model set <model>>
     aliases: [mcagents]
     permission: mcpaimon.mcagents.command
     permission-message: You do not have permission to use the MCAgents command.
@@ -18,10 +18,10 @@ permissions:
     description: Use the /agents command. Both subcommands need this node as well as their own.
     default: true
   mcpaimon.mcagents.command.token:
-    description: Store your own OpenRouter API key with /agents token.
+    description: Store your own OpenRouter API key with /agents token set.
     default: true
   mcpaimon.mcagents.command.model:
-    description: Choose the OpenRouter model that answers you with /agents model.
+    description: Choose the OpenRouter model that answers you with /agents model set.
     default: true
 
 libraries:

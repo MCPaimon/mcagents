@@ -8,7 +8,7 @@ import org.bukkit.command.CommandSender;
 import java.util.List;
 
 /**
- * Handles {@code /agents model <openrouter model>}, selecting the model the
+ * Handles {@code /agents model set <openrouter model>}, selecting the model the
  * caller talks to.
  *
  * <p>OpenRouter is the only platform MCAgents talks to, so a session is
@@ -33,20 +33,20 @@ public final class HandleModel {
      * @param sender  The sender of the command.
      * @param type    The caller type.
      * @param uuid    The unique identifier of the caller.
-     * @param args    The command arguments; {@code args[1]}, when present, is the model.
+     * @param args    The command arguments; {@code args[2]}, when present, is the model.
      */
     public static void invoke(MCAgentsCommand command, CommandSender sender, String type, String uuid, String[] args) {
         List<String> models = command.getModelCache();
 
-        if (args.length < 2) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents model <openrouter model>");
+        if (args.length < 3 || !args[1].equalsIgnoreCase("set")) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents model set <openrouter model>");
             if (!models.isEmpty()) {
                 sender.sendMessage(ChatColor.GRAY + "[MCAgents] Available models: " + String.join(", ", models));
             }
             return;
         }
 
-        String modelId = args[1];
+        String modelId = args[2];
         if (models.stream().noneMatch(m -> m.equalsIgnoreCase(modelId))) {
             sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Model '" + modelId + "' is not registered.");
             if (!models.isEmpty()) {

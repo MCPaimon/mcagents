@@ -8,8 +8,8 @@ import org.bukkit.command.CommandSender;
 import java.util.Arrays;
 
 /**
- * Handles {@code /agents token <openrouter api key>}, storing the caller's own
- * OpenRouter API key.
+ * Handles {@code /agents token set <openrouter api key>}, storing the caller's
+ * own OpenRouter API key.
  *
  * <p>OpenRouter is the only platform MCAgents talks to, so a key needs no
  * platform to go with it. The key is encrypted before it is stored and every
@@ -34,11 +34,11 @@ public final class HandleToken {
      * @param sender  The sender of the command.
      * @param type    The caller type.
      * @param uuid    The unique identifier of the caller.
-     * @param args    The command arguments; everything after {@code token} is the key.
+     * @param args    The command arguments; everything after {@code token set} is the key.
      */
     public static void invoke(MCAgentsCommand command, CommandSender sender, String type, String uuid, String[] args) {
-        if (args.length < 2) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents token <openrouter api key>");
+        if (args.length < 3 || !args[1].equalsIgnoreCase("set")) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents token set <openrouter api key>");
             return;
         }
 
@@ -47,11 +47,11 @@ public final class HandleToken {
             return;
         }
 
-        // Everything after the subcommand is the key, so a key carrying a space
-        // is stored whole rather than silently truncated.
-        String token = String.join(" ", Arrays.copyOfRange(args, 1, args.length)).trim();
+        // Everything after 'set' is the key, so a key carrying a space is
+        // stored whole rather than silently truncated.
+        String token = String.join(" ", Arrays.copyOfRange(args, 2, args.length)).trim();
         if (token.isEmpty()) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents token <openrouter api key>");
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents token set <openrouter api key>");
             return;
         }
 
