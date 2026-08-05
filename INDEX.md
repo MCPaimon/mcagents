@@ -12,11 +12,28 @@ This file is the entry point for any agent working in this repository. Read it f
 | SKILLS.md | Platform operating skills (bukkit, spigotmc, papermc, foliamc). |
 | TOOL_CREATOR.md | Rules and universal template for creating new AITool classes. |
 | TESTER_CREATOR.md | Rules and template for registering automated tests (`tester.json`) for a plugin. |
-| README.md | Project overview. |
+| README.md | Project overview; routes to `wiki/` for every detail. |
 | LICENSE | License. |
 | settings.gradle | Multi project definition and module includes. |
 | gradle.properties | Shared build configuration, project identity, and `project-version`. |
 | gradlew / gradlew.bat / gradle/ | Gradle wrapper and version catalog. |
+
+## wiki/
+
+User and integrator documentation, one page per topic. `README.md` links here
+rather than carrying the detail itself.
+
+| Path | Purpose |
+|---|---|
+| wiki/README.md | Wiki index. |
+| wiki/installation.md | Module map, which jar to install, build, and publishing. |
+| wiki/configuration.md | `config.yml`: OpenRouter models, console and tester credentials, database backends, and the central API server. |
+| wiki/commands.md | Every `/ai` subcommand, the chat modes, and the permission nodes. |
+| wiki/tools.md | Built-in AI tools, custom external tools, the staged tool workflow, and prompt caching. |
+| wiki/prompts.md | `categories.json` and `prompts.json`, player prompts, and tool suggestions on save. |
+| wiki/testing.md | `/ai tester`, the `tester.json` registry, the tester account, and the Markdown reports. |
+| wiki/architecture.md | `MCAgentsProvider`, the enforced module boundary, layering, and the built-in core features. |
+| wiki/extensions.md | How another plugin registers tools through the provider, plus the 4.0.0 and 5.0.0 migration notes. |
 
 ## Modules
 
