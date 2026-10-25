@@ -34,30 +34,44 @@ token:
 max_workflow_iterations: 5
 
 # -----------------------------------------------------------------------------
-#  The server's own OpenRouter API key
+#  The server's own model and OpenRouter API key
 # -----------------------------------------------------------------------------
-#  MCAgents resolves which key a request spends from the *caller type* it was
-#  made for, never from who happens to be logged in:
+#  model  The server default model, used by any caller that has not selected a
+#         model of its own with '/agents model set <model>'. It is registered on
+#         startup. 'openrouter/free' is OpenRouter's free router, which picks a
+#         free model for each request.
 #
-#    player  -> the key that player stored with '/agents token set <key>'
-#    guild   -> the key stored for that guild
-#    server  -> the key below
+#  token  The OpenRouter API key everything running as the server spends.
+#         MCAgents resolves which key a request spends from the *caller type*
+#         it was made for, never from who happens to be logged in:
 #
-#  Anything acting for the server itself resolves to 'server' and therefore
-#  spends this key: the console, an operator command run on the server's behalf,
-#  an administrative action, and any scheduled or automated work. A player is
-#  never charged to it — being an operator does not change that, because the
-#  caller type is decided by what kind of caller it is, not by permissions.
+#           player  -> the key that player stored with '/agents token set <key>'
+#           guild   -> the key stored for that guild
+#           server  -> this key
 #
-#  A caller type nobody registered reads the key stored under its own type and
-#  identifier, so a plugin can add a new kind of owner without a change here.
+#         Anything acting for the server itself resolves to 'server' and
+#         therefore spends this key: the console, an operator command run on
+#         the server's behalf, an administrative action, and any scheduled or
+#         automated work. A player is never charged to it — being an operator
+#         does not change that, because the caller type is decided by what kind
+#         of caller it is, not by permissions.
 #
-#  Leave it as the placeholder if no server-side request ever needs the AI; only
-#  those requests fail, and players keep working on their own keys. Get a key at
-#  https://openrouter.ai/keys — it is stored only in this file, never in the
-#  database, and it is read fresh on every start.
+#         Leave it as the placeholder 'openrouter_api_key' if no server-side
+#         request ever needs the AI; only those requests fail, and players keep
+#         working on their own keys. Get a key at https://openrouter.ai/keys —
+#         it is stored only in this file, never in the database, and it is read
+#         fresh on every start.
+#
+#  Plugins built on MCAgents (MCPackage, MCAgentsChat, ...) carry an 'agents'
+#  block of their own. Wherever one of them says 'global', it uses the value
+#  set here.
+#
+#  Replaces the old top-level 'server_openrouter_api_key', which is still read
+#  when 'agents.token' is missing.
 # -----------------------------------------------------------------------------
-server_openrouter_api_key: "your_openrouter_api_key"
+agents:
+  model: openrouter/free
+  token: openrouter_api_key
 
 database:
   type: "sqlite"
@@ -87,8 +101,10 @@ database:
 # and its endpoint is built in. Every caller authenticates with its own
 # OpenRouter API key.
 openrouter:
-  # The models offered by '/agents model set <model>', registered on startup.
-  # The first entry is the server default, used by any caller that has not
-  # selected a model of its own.
-  models:
-    - deepseek/deepseek-v4-flash
+  # Further models offered by '/agents model set <model>', registered on
+  # startup next to 'agents.model', which stays the server default. Add one
+  # entry per model, for example:
+  #
+  #   models:
+  #     - deepseek/deepseek-v4-flash
+  models: []
