@@ -13,10 +13,10 @@ methods it calls.
 ## Subcommands
 
 - `/agents token set <openrouter api key>`: Store your own OpenRouter API key. It is encrypted before it reaches the database, and every request you make spends it. Get one at <https://openrouter.ai/keys>.
-- `/agents model set <openrouter model>`: Choose which of the server's registered OpenRouter models answers you. Run it with no model to list what is on offer. Without a selection you run on the first entry under `openrouter.models`.
+- `/agents model set <openrouter model>`: Choose which of the server's registered OpenRouter models answers you. Run it with no model to list what is on offer. Without a selection you run on the server default, `agents.model`.
 
 The server does not store a key with this command. Anything running as the
-server spends `server_openrouter_api_key` from `config.yml` — see
+server spends `agents.token` from `config.yml` — see
 [API key resolution](keys.md).
 
 ## Permissions

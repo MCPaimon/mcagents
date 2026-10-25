@@ -39,7 +39,44 @@ The `type` is the caller type, and it decides whose key is spent — see
 a player asked for, and `server` for something the plugin does on the server's
 own behalf.
 
+## Reading the global agents settings
+
+A plugin built on MCAgents carries its own `agents` block in its own
+`config.yml`:
+
+```yaml
+agents:
+  model: global
+  token: global
+```
+
+`global` means "use whatever MCAgents is configured with". The plugin resolves
+it at runtime from two public methods on the MCAgents plugin instance:
+
+| Method | Returns |
+|---|---|
+| `getAgentsModel()` | `agents.model` from `plugins/MCAgents/config.yml` — the server default model. |
+| `getAgentsToken()` | `agents.token` from the same file — the server's OpenRouter API key, blank when none is set. |
+
+Both are plain `String` getters on `AbstractMCAgentsPlugin`, so a plugin can
+bind to them by reflection without a compile dependency on MCAgents:
+
+```java
+Plugin mcagents = Bukkit.getPluginManager().getPlugin("MCAgents");
+String model = (String) mcagents.getClass().getMethod("getAgentsModel").invoke(mcagents);
+String token = (String) mcagents.getClass().getMethod("getAgentsToken").invoke(mcagents);
+```
+
+They are read live, so call them when the value is needed rather than once at
+startup: MCAgents may enable after the plugin asking. Their names and
+signatures are part of the public contract.
+
 ## Migration notes
+
+> **As of 6.2.0 the server's model and key live under `agents`.**
+> `server_openrouter_api_key` becomes `agents.token`, and the server default
+> model is `agents.model` (shipped as `openrouter/free`) instead of the first
+> entry of `openrouter.models`. Files that still use the old keys keep working.
 
 > **As of 6.0.0 MCAgents is a provider only.** `/ai` is gone: the two settings
 > it still owns are `/agents token set <openrouter api key>` and
@@ -51,7 +88,7 @@ own behalf.
 > provider itself.
 >
 > The `console` and `tester` configuration sections are replaced by
-> `server_openrouter_api_key`, and the `console` account type by the `server`
+> `server_openrouter_api_key` (since 6.2.0 `agents.token`), and the `console` account type by the `server`
 > caller type. An extension that passed `"console"` must pass
 > `MCAgentsProvider.CALLER_TYPE_SERVER`.
 
