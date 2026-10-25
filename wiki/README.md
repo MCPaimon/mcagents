@@ -9,7 +9,7 @@ overview; every detail lives here, one page per topic.
 |---|---|
 | [Installation](installation.md) | The module map, which jar to install, and building from source. |
 | [Configuration](configuration.md) | `config.yml` in full — the OpenRouter models, the server API key, key encryption, and every database backend. |
-| [API key resolution](keys.md) | Which key a request spends, why anything running as the server falls back to `server_openrouter_api_key`, and how to add a caller type of your own. |
+| [API key resolution](keys.md) | Which key a request spends, why anything running as the server falls back to `agents.token`, and how to add a caller type of your own. |
 | [Commands](commands.md) | Both `/agents` subcommands, the permission nodes, and what replaced the old `/ai` surface. |
 | [Tools](tools.md) | The built-in AI tools, the staged tool workflow, and prompt caching. |
 | [Prompts](prompts.md) | The data files in `plugins/MCAgents/`, server prompts, account prompts, and tool suggestions. |

@@ -10,13 +10,21 @@ Models remain configurable, because OpenRouter serves many of them behind that
 single endpoint:
 
 ```yaml
+agents:
+  # The server default model, registered on startup and used by any caller
+  # that has not selected a model of its own.
+  model: openrouter/free
+  # The OpenRouter API key everything running as the server spends.
+  token: openrouter_api_key
+
 openrouter:
-  # The models offered by '/agents model <model>', registered on startup.
-  # The first entry is the server default, used by any caller that has not
-  # selected a model of its own.
-  models:
-    - deepseek/deepseek-v4-flash
+  # Further models offered by '/agents model set <model>', registered on startup
+  # next to agents.model.
+  models: []
 ```
+
+`openrouter/free` is OpenRouter's free router, which picks a free model for each
+request. Model identifiers are lower-cased when they are read.
 
 ## API keys
 
@@ -26,16 +34,30 @@ is follows from the caller's type. Players store theirs with
 one configured here:
 
 ```yaml
-# Anything acting for the server itself — the console, an operator command run
-# on the server's behalf, an administrative action, any scheduled work —
-# resolves to the 'server' caller type and spends this key.
-server_openrouter_api_key: "your_openrouter_api_key"
+agents:
+  # Anything acting for the server itself — the console, an operator command run
+  # on the server's behalf, an administrative action, any scheduled work —
+  # resolves to the 'server' caller type and spends this key.
+  token: openrouter_api_key
 ```
 
 It is read from the file on every start and never written to the database, so
 an edit plus a restart takes effect immediately. Leaving it as the placeholder
-is allowed: only requests that actually run as the server fail, and players keep
-working on their own keys.
+`openrouter_api_key` is allowed: only requests that actually run as the server
+fail, and players keep working on their own keys.
+
+`agents.token` replaces the old top-level `server_openrouter_api_key`. A file
+that still has only the old key keeps working — MCAgents reads it and logs a
+deprecation warning — and a file without `agents.model` uses the first entry of
+`openrouter.models` as the default.
+
+## Plugins that say `global`
+
+Plugins built on MCAgents carry an `agents` block of their own. Wherever one of
+them sets `model` or `token` to `global`, it uses `agents.model` or
+`agents.token` from this file, read at runtime through
+`AbstractMCAgentsPlugin#getAgentsModel()` and `#getAgentsToken()` — see
+[Extending MCAgents](extensions.md#reading-the-global-agents-settings).
 
 Players are unaffected by it and always spend their own key — the server key is
 never a fallback for a player, and being an operator does not change that. The

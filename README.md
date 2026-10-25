@@ -21,8 +21,7 @@ detects the server at startup and installs the matching scheduling support.
 - **One AI provider.** OpenRouter, built in. Models stay configurable because
   OpenRouter serves many of them behind a single endpoint.
 - **Keys resolved by caller type.** A player spends their own key, a guild the
-  guild's, and anything running as the server spends
-  `server_openrouter_api_key`. New kinds of owner plug in without a change to
+  guild's, and anything running as the server spends `agents.token`. New kinds of owner plug in without a change to
   the rule.
 - **Tools, not just answers.** Built-in tools, external scripts, and tools
   registered by other plugins, resolved through a staged workflow with prompt
@@ -34,9 +33,9 @@ detects the server at startup and installs the matching scheduling support.
 
 1. Install `MCAgents.jar` (the `engine` module build) into `plugins/` and start
    the server once.
-2. In `plugins/MCAgents/config.yml`, set `enable: true`, list the OpenRouter
-   models the server offers, and set `server_openrouter_api_key` if anything on
-   the server side will use the AI.
+2. In `plugins/MCAgents/config.yml`, set `enable: true`, pick the server default
+   model under `agents.model` (`openrouter/free` out of the box), and set
+   `agents.token` if anything on the server side will use the AI.
 3. Store your own key with `/agents token set <openrouter api key>`.
 4. Install a plugin that uses it — MCAgentsChat for `/chat`.
 
