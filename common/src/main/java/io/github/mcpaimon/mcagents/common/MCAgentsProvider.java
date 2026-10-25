@@ -262,7 +262,7 @@ public class MCAgentsProvider {
     /**
      * Sets the API key everything running as the server spends.
      *
-     * <p>Supplied by the platform layer from {@code server_openrouter_api_key}
+     * <p>Supplied by the platform layer from {@code agents.token}
      * in {@code config.yml} on every enable and reload, so the file stays the
      * single source of truth and no server key is ever written to storage.</p>
      *
@@ -628,7 +628,7 @@ public class MCAgentsProvider {
      * <p>Works for every caller type, because the key comes from
      * {@link #resolveApiKey(String, String)} rather than from storage directly:
      * a player spends their own key, a guild the guild's, and anything running
-     * as the server spends {@code server_openrouter_api_key}.</p>
+     * as the server spends {@code agents.token}.</p>
      *
      * <p>A caller that has not selected a model runs on the configured default,
      * so resolving to empty means there is no model at all: none selected and
@@ -932,7 +932,7 @@ public class MCAgentsProvider {
      * credential was built — see {@link #resolveApiKey(String, String)} — so
      * one workflow serves every kind of caller: a player spends their own key,
      * a guild the guild's, and anything running as the server spends
-     * {@code server_openrouter_api_key}, which is read from {@code config.yml}
+     * {@code agents.token}, which is read from {@code config.yml}
      * on every use and never touches storage.</p>
      *
      * @param accountType The caller type, for example {@value #CALLER_TYPE_PLAYER} or {@value #CALLER_TYPE_SERVER}.

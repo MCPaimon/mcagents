@@ -99,7 +99,7 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
         return "Authentication failed (HTTP " + status + "): the AI provider rejected the API token"
                 + (detail.isBlank() ? "" : " (\"" + detail + "\")")
                 + ". The key is missing, invalid, or expired. Set a valid one with"
-                + " '/agents token <openrouter api key>', or update 'server_openrouter_api_key' in config.yml"
+                + " '/agents token <openrouter api key>', or update 'agents.token' in config.yml"
                 + " for anything running as the server.";
     }
 

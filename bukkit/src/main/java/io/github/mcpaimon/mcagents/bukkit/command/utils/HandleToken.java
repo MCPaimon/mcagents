@@ -16,7 +16,7 @@ import java.util.Arrays;
  * caller authenticates with their own.</p>
  *
  * <p>The server does not store a key here: anything running as the server
- * spends {@code server_openrouter_api_key} from {@code config.yml}, so this
+ * spends {@code agents.token} from {@code config.yml}, so this
  * command tells the console to edit the file instead.</p>
  */
 public final class HandleToken {
@@ -43,7 +43,7 @@ public final class HandleToken {
         }
 
         if (command.isServerCaller(type)) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] The server's key is not stored here. Set 'server_openrouter_api_key' in config.yml instead.");
+            sender.sendMessage(ChatColor.RED + "[MCAgents] The server's key is not stored here. Set 'agents.token' in config.yml instead.");
             return;
         }
 

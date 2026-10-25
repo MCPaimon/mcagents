@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *       {@code /agents token}.</li>
  *   <li>{@value #GUILD} — the key stored for that guild, read exactly the same
  *       way, under the guild's own identifier.</li>
- *   <li>{@value #SERVER} — the key from {@code server_openrouter_api_key} in
+ *   <li>{@value #SERVER} — the key from {@code agents.token} in
  *       {@code config.yml}. Everything the server itself runs resolves here:
  *       the console, an operator command acting for the server, an
  *       administrative action, and any scheduled or automated work.</li>
@@ -60,7 +60,7 @@ public final class ApiKeyResolver {
     /**
      * The caller type of the server itself: the console, operator and
      * administrative actions, and anything else running on the server's own
-     * behalf. It spends {@code server_openrouter_api_key}.
+     * behalf. It spends {@code agents.token}.
      */
     public static final String SERVER = "server";
 
