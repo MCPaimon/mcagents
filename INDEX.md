@@ -33,6 +33,7 @@ rather than carrying the detail itself.
 | wiki/prompts.md | `categories.json` and `prompts.json`, account prompts, and tool suggestions on save. |
 | wiki/architecture.md | `MCAgentsProvider`, the enforced module boundary, layering, and the built-in core features. |
 | wiki/extensions.md | How another plugin registers tools and sends prompts through the provider, plus the migration notes. |
+| wiki/logs/6/1/0/CHANGELOG.md | Release notes for 6.1.0; the Release workflow attaches the file for each version as its GitHub release notes. |
 
 ## Modules
 

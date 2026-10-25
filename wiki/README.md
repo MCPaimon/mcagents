@@ -16,6 +16,15 @@ overview; every detail lives here, one page per topic.
 | [Architecture](architecture.md) | `MCAgentsProvider`, the module boundary, and the test that enforces it. |
 | [Extensions](extensions.md) | How another plugin adds its own tools, and the migration notes for 4.0.0, 5.0.0, and 6.0.0. |
 
+## Release logs
+
+One `CHANGELOG.md` per version under `logs/{Major}/{Minor}/{Patch}/`, newest
+first. The Release workflow attaches it to that version's GitHub release.
+
+| Version | Released | Notes |
+|---|---|---|
+| 6.1.0 | 2026-10-25 | [CHANGELOG](logs/6/1/0/CHANGELOG.md) |
+
 ## Contributor documentation
 
 These stay at the repository root because the agent instruction set routes to
