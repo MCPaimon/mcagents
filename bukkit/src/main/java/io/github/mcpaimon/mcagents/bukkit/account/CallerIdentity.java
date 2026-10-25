@@ -22,7 +22,7 @@ import java.util.UUID;
  *       key.</li>
  *   <li>Everything else — the console, a command block, a remote sender — runs
  *       as the {@code server} and spends
- *       {@code server_openrouter_api_key}.</li>
+ *       {@code agents.token}.</li>
  * </ul>
  *
  * <p>An administrative action a plugin performs for the server, rather than for
