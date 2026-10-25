@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit;
 
 import io.github.mcpaimon.mcagents.api.model.AIModel;
+import io.github.mcpaimon.mcagents.bukkit.config.AgentsConfig;
 import io.github.mcpaimon.mcagents.bukkit.platform.PlatformSupport;
 import io.github.mcpaimon.mcagents.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
@@ -25,8 +26,11 @@ import java.util.logging.Logger;
  * that lives here.</p>
  *
  * <p>The server gets no account of its own here. Its key is read from
- * {@code server_openrouter_api_key} in {@code config.yml} on every enable and
- * handed to the provider, so nothing about it is copied into storage.</p>
+ * {@code agents.token} in {@code config.yml} on every enable and handed to the
+ * provider, so nothing about it is copied into storage. {@code agents.model} is
+ * the server default model. Plugins built on MCAgents whose own
+ * {@code agents} block says {@code global} read both through
+ * {@link #getAgentsModel()} and {@link #getAgentsToken()}.</p>
  *
  * <p>What genuinely differs between platforms is how work is scheduled off the
  * main thread. That is gathered behind {@link PlatformSupport}, so a subclass
@@ -59,6 +63,11 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     private FileStorageBackend storageBackend;
 
     /**
+     * The {@code agents} block read during {@link #onEnable()}; null until then.
+     */
+    private volatile AgentsConfig agentsConfig;
+
+    /**
      * Constructs the shared bootstrap.
      *
      * <p>Called implicitly by a platform entry point extending this class;
@@ -86,6 +95,40 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
      */
     public MCAgentsProvider getProvider() {
         return this.provider;
+    }
+
+    /**
+     * Gets the model MCAgents runs on by default: {@code agents.model} in
+     * {@code config.yml}.
+     *
+     * <p>This is the value a plugin built on MCAgents uses when its own
+     * {@code agents.model} is {@code global}. Such plugins bind to MCAgents by
+     * reflection, so the name and signature of this method are part of the
+     * public contract.</p>
+     *
+     * @return The server default model, or {@value AgentsConfig#DEFAULT_MODEL}
+     *         when the plugin has not enabled.
+     */
+    public String getAgentsModel() {
+        AgentsConfig config = this.agentsConfig;
+        return (config == null) ? AgentsConfig.DEFAULT_MODEL : config.model();
+    }
+
+    /**
+     * Gets the OpenRouter API key MCAgents spends as the server:
+     * {@code agents.token} in {@code config.yml}.
+     *
+     * <p>This is the value a plugin built on MCAgents uses when its own
+     * {@code agents.token} is {@code global}. Such plugins bind to MCAgents by
+     * reflection, so the name and signature of this method are part of the
+     * public contract.</p>
+     *
+     * @return The server's key, blank when none is configured or the plugin has
+     *         not enabled.
+     */
+    public String getAgentsToken() {
+        AgentsConfig config = this.agentsConfig;
+        return (config == null) ? "" : config.token();
     }
 
     /**
@@ -145,6 +188,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
 
         this.platformSupport = createPlatformSupport();
         this.provider = createProvider();
+        this.agentsConfig = AgentsConfig.read(getConfig());
         applyServerApiKey();
         registerConfiguredModels();
 
@@ -214,29 +258,32 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     /**
      * Installs the API key everything running as the server spends.
      *
-     * <p>Read from {@code server_openrouter_api_key} rather than stored, so the
-     * file stays the single source of truth: an operator who edits it and
-     * restarts is using the new key, and no server key is ever written to the
-     * database.</p>
+     * <p>Read from {@code agents.token} rather than stored, so the file stays
+     * the single source of truth: an operator who edits it and restarts is
+     * using the new key, and no server key is ever written to the database.</p>
      *
-     * <p>A blank key is not an error at startup — a server whose players all
-     * bring their own keys never needs one — so it is reported as a warning and
-     * only the requests that actually run as the server fail.</p>
+     * <p>A blank key — or the shipped placeholder — is not an error at startup:
+     * a server whose players all bring their own keys never needs one, so it is
+     * reported as a warning and only the requests that actually run as the
+     * server fail.</p>
      */
     private void applyServerApiKey() {
-        String serverApiKey = getConfig().getString("server_openrouter_api_key", "");
-        this.provider.setServerApiKey(serverApiKey);
+        AgentsConfig config = this.agentsConfig;
+        this.provider.setServerApiKey(config.token());
 
+        if (config.legacyKey()) {
+            getLogger().warning("'" + AgentsConfig.LEGACY_TOKEN_PATH + "' is deprecated; move the key to 'agents.token' in config.yml.");
+        }
         if (this.provider.getServerApiKey().isBlank()) {
-            getLogger().warning("No 'server_openrouter_api_key' is set in config.yml. "
+            getLogger().warning("No 'agents.token' is set in config.yml. "
                     + "Anything running as the server (console, admin actions) cannot reach the AI until one is.");
         }
     }
 
     /**
-     * Registers every model listed under {@code openrouter.models} in
-     * {@code config.yml}, skipping the ones already stored, and makes the first
-     * of them the server default.
+     * Registers {@code agents.model} and every model listed under
+     * {@code openrouter.models} in {@code config.yml}, skipping the ones
+     * already stored, and makes {@code agents.model} the server default.
      *
      * <p>OpenRouter itself needs no entry: it is the only platform MCAgents
      * talks to and the provider registers it on first use. All that is left to
@@ -244,21 +291,12 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
      */
     private void registerConfiguredModels() {
         Logger logger = getLogger();
-        List<String> configured = getConfig().getStringList("openrouter.models");
-
-        if (configured.isEmpty()) {
-            logger.warning("No models defined in config.yml under 'openrouter.models'; '/agents model' will have nothing to offer.");
-            return;
-        }
+        AgentsConfig config = this.agentsConfig;
 
         try {
             List<String> existing = this.provider.getModels().join().stream().map(AIModel::modelId).toList();
 
-            for (String entry : configured) {
-                String model = entry.trim();
-                if (model.isEmpty()) {
-                    continue;
-                }
+            for (String model : config.models()) {
                 if (existing.stream().anyMatch(model::equalsIgnoreCase)) {
                     logger.info("Found existing OpenRouter model: " + model);
                     continue;
@@ -267,9 +305,9 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
                 logger.info("Auto-registered OpenRouter model: " + model);
             }
 
-            // The first configured model answers for an account that has not
-            // selected one of its own.
-            this.provider.setDefaultModel(configured.get(0).trim());
+            // agents.model answers for an account that has not selected one of
+            // its own.
+            this.provider.setDefaultModel(config.model());
         } catch (Exception e) {
             logger.log(Level.SEVERE, "Error during auto-creating OpenRouter models", e);
         }
