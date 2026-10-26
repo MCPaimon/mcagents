@@ -46,8 +46,16 @@ A plugin built on MCAgents carries its own `agents` block in its own
 
 ```yaml
 agents:
-  model: global
   token: global
+  text: global
+  image: global
+  video: global
+  speech: global
+  decisions: global
+  embeddings: global
+  rerank: global
+  transcription: global
+  audio: global
 ```
 
 `global` means "use whatever MCAgents is configured with". The plugin resolves
@@ -55,23 +63,35 @@ it at runtime from two public methods on the MCAgents plugin instance:
 
 | Method | Returns |
 |---|---|
-| `getAgentsModel()` | `agents.model` from `plugins/MCAgents/config.yml` — the server default model. |
-| `getAgentsToken()` | `agents.token` from the same file — the server's OpenRouter API key, blank when none is set. |
+| `getAgentsText()`, `getAgentsImage()`, `getAgentsVideo()`, `getAgentsSpeech()`, `getAgentsDecisions()`, `getAgentsEmbeddings()`, `getAgentsRerank()`, `getAgentsTranscription()`, `getAgentsAudio()` | `agents.{modality}` from `plugins/MCAgents/config.yml`. `getAgentsText()` is the server default model. |
+| `getAgentsModel(String modality)` | The same, by modality key, such as `"embeddings"`; `openrouter/free` for an unknown key. |
+| `getAgentsModel()` | The text model. Kept for plugins written against 6.2.0. |
+| `getAgentsAlternatives(String modality)` | The alternative models named in `modalities/{modality}.json`, as a `List<String>`. |
+| `getAgentsToken()` | `agents.token` — the server's OpenRouter API key, blank when none is set. |
 
-Both are plain `String` getters on `AbstractMCAgentsPlugin`, so a plugin can
-bind to them by reflection without a compile dependency on MCAgents:
+They are plain getters on `AbstractMCAgentsPlugin`, so a plugin can bind to
+them by reflection without a compile dependency on MCAgents:
 
 ```java
 Plugin mcagents = Bukkit.getPluginManager().getPlugin("MCAgents");
-String model = (String) mcagents.getClass().getMethod("getAgentsModel").invoke(mcagents);
+String text = (String) mcagents.getClass().getMethod("getAgentsText").invoke(mcagents);
+String embeddings = (String) mcagents.getClass().getMethod("getAgentsEmbeddings").invoke(mcagents);
 String token = (String) mcagents.getClass().getMethod("getAgentsToken").invoke(mcagents);
 ```
+
+A plugin that must also run on MCAgents 6.2.0 falls back to `getAgentsModel()`
+for the text model when `getAgentsText()` is missing.
 
 They are read live, so call them when the value is needed rather than once at
 startup: MCAgents may enable after the plugin asking. Their names and
 signatures are part of the public contract.
 
 ## Migration notes
+
+> **As of 6.3.0 MCAgents reads the nine modalities.** `agents.text` is the
+> server default model, with `agents.model` still read when `text` is missing,
+> and each modality has its own getter for plugins that say `global`. The new
+> `modalities/` folder lists alternative models per modality.
 
 > **As of 6.2.0 the server's model and key live under `agents`.**
 > `server_openrouter_api_key` becomes `agents.token`, and the server default

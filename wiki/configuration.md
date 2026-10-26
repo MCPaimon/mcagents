@@ -34,10 +34,38 @@ openrouter:
 `openrouter/free` is OpenRouter's free router, which picks a free model for each
 request. Model identifiers are lower-cased when they are read.
 
-MCAgents 6.2.0 does not read the nine modality keys yet. It runs on its built-in
-default, `openrouter/free`, or on `agents.model` when an older `config.yml` still
-carries it. The keys are what other plugins' `global` modalities resolve against,
-and the block a later MCAgents reads.
+A file written before the modalities existed keeps working: when `agents.text` is
+missing, its `agents.model` is read as the text model. Any other missing modality
+runs on `openrouter/free`. Every modality's model is registered on startup.
+
+## Alternative models per modality
+
+The `modalities` folder next to `config.yml` holds one JSON file per modality:
+`text.json`, `image.json`, `video.json`, `speech.json`, `decisions.json`,
+`embeddings.json`, `rerank.json`, `transcription.json` and `audio.json`. Each is
+written on first start and never overwritten:
+
+```json
+{
+  "model": "openrouter/free"
+}
+```
+
+The models a file names are alternatives that can be used for that modality. They
+are registered on startup, so players can select them with `/agents model set`,
+and plugins built on MCAgents can list them through
+`AbstractMCAgentsPlugin#getAgentsAlternatives(String)`. Name one model with
+`"model"`, or several with a `"models"` list:
+
+```json
+{
+  "model": "openai/gpt-5",
+  "models": ["deepseek/deepseek-v4-flash", "anthropic/claude-sonnet-5"]
+}
+```
+
+A file that is not valid JSON is reported once at startup and contributes no
+alternatives until it is fixed.
 
 ## API keys
 
@@ -61,15 +89,15 @@ fail, and players keep working on their own keys.
 
 `agents.token` replaces the old top-level `server_openrouter_api_key`. A file
 that still has only the old key keeps working — MCAgents reads it and logs a
-deprecation warning — and a file without `agents.model` uses the first entry of
-`openrouter.models` as the default.
+deprecation warning — and a file with neither `agents.text` nor `agents.model`
+uses the first entry of `openrouter.models` as the default.
 
 ## Plugins that say `global`
 
 Plugins built on MCAgents carry an `agents` block of their own. Wherever one of
-them sets `model` or `token` to `global`, it uses `agents.model` or
-`agents.token` from this file, read at runtime through
-`AbstractMCAgentsPlugin#getAgentsModel()` and `#getAgentsToken()` — see
+them sets a modality or `token` to `global`, it uses the same key from this file,
+read at runtime through `AbstractMCAgentsPlugin`'s `getAgents{Modality}()` getters
+(such as `getAgentsText()`) and `#getAgentsToken()` — see
 [Extending MCAgents](extensions.md#reading-the-global-agents-settings).
 
 Players are unaffected by it and always spend their own key — the server key is
