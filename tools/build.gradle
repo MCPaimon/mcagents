@@ -10,6 +10,14 @@ repositories {
 dependencies {
     // AIAccount in the AITool execute contract comes from the api module
     api project(':api')
+
+    testImplementation 'org.junit.jupiter:junit-jupiter-api:6.1.0'
+    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:6.1.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+test {
+    useJUnitPlatform()
 }
 
 base {
