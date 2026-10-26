@@ -64,6 +64,9 @@ class AgentManagerTest {
         @Override
         public CompletableFuture<AIResponse> generateFinalSummary(AIPlatform platform, String modelId, AIAccount account, String originalPrompt, String toolResults) {
             if (originalPrompt.startsWith("You are a ")) {
+                if (originalPrompt.endsWith("never finish")) {
+                    return new CompletableFuture<>();
+                }
                 this.agentModels.add(modelId);
                 String task = originalPrompt.substring(originalPrompt.indexOf("Task:\n") + 6);
                 return CompletableFuture.completedFuture(new AIResponse("done: " + task, 1, 1, 2));
@@ -140,6 +143,22 @@ class AgentManagerTest {
 
         assertTrue(response.content().contains("--- Report from agent 'executor-1' (executor, text) ---\ndone: say hi"));
         assertTrue(progress.contains("Assigned executor-1 (executor, text): say hi"));
+    }
+
+    @Test
+    void aWorkerThatTimesOutReportsATimeoutBesideTheOtherAnswers() {
+        ScriptedClient client = new ScriptedClient()
+                .turn(spawn("slow", "executor", "text", "never finish"),
+                        spawn("quick", "executor", "text", "answer now"), finish());
+        AIWorkflowEngine engine = engine(client, Integer.MAX_VALUE);
+        engine.setWorkerTimeout(1);
+        List<String> progress = new CopyOnWriteArrayList<>();
+
+        AIResponse response = engine.run(PLATFORM, "m", ACCOUNT, "p", null, progress::add).join();
+
+        assertTrue(response.content().contains("done: answer now"));
+        assertTrue(response.content().contains(AgentManager.timeoutReport("slow", 1)));
+        assertTrue(progress.contains("slow timed out after 1s."));
     }
 
     @Test

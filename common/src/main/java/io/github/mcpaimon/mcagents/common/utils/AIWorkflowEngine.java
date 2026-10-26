@@ -83,6 +83,17 @@ public final class AIWorkflowEngine {
     private final Map<MODALITY, String> modalityModels = new ConcurrentHashMap<>();
 
     /**
+     * Seconds an agent may work before the manager gets a timeout report
+     * instead of its answer; zero or less waits for ever.
+     */
+    private volatile int workerTimeoutSeconds = DEFAULT_WORKER_TIMEOUT_SECONDS;
+
+    /**
+     * The worker timeout used until one is configured.
+     */
+    public static final int DEFAULT_WORKER_TIMEOUT_SECONDS = 120;
+
+    /**
      * The tool an agent calls to end its own loop.
      */
     private final AITool finishTask = new FinishTaskTool();
@@ -119,6 +130,16 @@ public final class AIWorkflowEngine {
         } else {
             this.modalityModels.put(key, modelId.trim());
         }
+    }
+
+    /**
+     * Sets how long an agent may work before the manager gets a timeout report
+     * instead of its answer.
+     *
+     * @param seconds The timeout in seconds; zero or less waits for ever.
+     */
+    public void setWorkerTimeout(int seconds) {
+        this.workerTimeoutSeconds = seconds;
     }
 
     /**
@@ -219,7 +240,7 @@ public final class AIWorkflowEngine {
                                     List<AITool> providedTools, BiFunction<AIAccount, String, String> interceptor,
                                     Consumer<String> progress) {
         return new AgentManager(this, this.client, platform, modelId, account, prompt, providedTools, interceptor,
-                progress, this.maxIterations, this.modalityModels);
+                progress, this.maxIterations, this.modalityModels, this.workerTimeoutSeconds);
     }
 
     /**
