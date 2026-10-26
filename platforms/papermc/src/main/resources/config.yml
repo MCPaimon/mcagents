@@ -43,11 +43,17 @@ max_workflow_iterations: 5
 #         'text' is the server default model, used by any caller that has not
 #         selected a model of its own with '/agents model set <model>'.
 #
-#         MCAgents 6.2.0 reads none of these keys yet: it runs on its built-in
-#         default, 'openrouter/free', or on 'model' when an older config.yml
-#         still carries it. They are the values plugins built on MCAgents
-#         resolve their 'global' modalities against, and the block a later
-#         MCAgents reads.
+#         A 'model' key left over from an older config.yml is still read as
+#         the text model when 'text' is missing. These are the values plugins
+#         built on MCAgents resolve their 'global' modalities against.
+#
+#         Alternative models per modality live in the 'modalities' folder next
+#         to this file: modalities/text.json, image.json, video.json,
+#         speech.json, decisions.json, embeddings.json, rerank.json,
+#         transcription.json and audio.json. Each is written on first start as
+#           { "model": "openrouter/free" }
+#         and never overwritten. Name one model with "model", or several with a
+#         "models" list; every model named there is registered on start.
 #
 #  token  The OpenRouter API key everything running as the server spends.
 #         MCAgents resolves which key a request spends from the *caller type*
