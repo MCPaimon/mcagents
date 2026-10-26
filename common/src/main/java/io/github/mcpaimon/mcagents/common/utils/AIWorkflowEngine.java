@@ -7,6 +7,8 @@ import io.github.mcpaimon.mcagents.common.MCAgentsProvider.ChatMessage;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider.IAIWorkflowClient;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider.ToolCall;
 import io.github.mcpaimon.mcagents.tools.AITool;
+import io.github.mcpaimon.mcagents.tools.agent.FinishTaskTool;
+import io.github.mcpaimon.mcagents.tools.agent.MODALITY;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -14,12 +16,19 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 
 /**
  * The staged funnel that turns a prompt into an answer.
  *
- * <p>Answering is not one call but a loop: the AI picks categories, then the
+ * <p>Every prompt is answered by a manager and the agents it spawns: a fresh
+ * {@link AgentManager} per session hands each piece of the work to an agent,
+ * and each agent runs the funnel below on its own task. The manager never
+ * runs the funnel itself.</p>
+ *
+ * <p>For an agent, answering is not one call but a loop: the AI picks categories, then the
  * tools in them are narrowed by name and description, then the finalists are
  * sent with their full schemas so it can produce concrete calls, and the
  * results feed back in until it stops asking for tools. Only then is a summary
@@ -62,10 +71,21 @@ public final class AIWorkflowEngine {
     private final CategoryRegistry categories;
 
     /**
-     * The maximum number of tool iterations per prompt, which stops a tool loop
-     * from running forever.
+     * The maximum number of iterations of a manager's or an agent's loop,
+     * {@link Integer#MAX_VALUE} when they run until they finish.
      */
     private final int maxIterations;
+
+    /**
+     * The model each non-text modality runs on, supplied from
+     * {@code agents.{modality}}.
+     */
+    private final Map<MODALITY, String> modalityModels = new ConcurrentHashMap<>();
+
+    /**
+     * The tool an agent calls to end its own loop.
+     */
+    private final AITool finishTask = new FinishTaskTool();
 
     /**
      * Builds the engine.
@@ -73,7 +93,8 @@ public final class AIWorkflowEngine {
      * @param client        The client every AI call is issued through.
      * @param tools         The registry the funnel selects and runs tools from.
      * @param categories    The registry the funnel selects categories from.
-     * @param maxIterations The maximum number of tool iterations per prompt.
+     * @param maxIterations The maximum number of iterations per loop;
+     *                      {@link Integer#MAX_VALUE} runs until finish_task.
      */
     public AIWorkflowEngine(IAIWorkflowClient client, ToolRegistry tools, CategoryRegistry categories, int maxIterations) {
         this.client = client;
@@ -83,8 +104,26 @@ public final class AIWorkflowEngine {
     }
 
     /**
-     * Answers a prompt with the full funnel, letting the AI choose categories
-     * and tools for itself.
+     * Sets the model one modality's agents run on.
+     *
+     * @param modality The modality key, such as {@code embeddings}; unknown keys are ignored.
+     * @param modelId  The model; blank clears it, so the caller's model is used.
+     */
+    public void setModalityModel(String modality, String modelId) {
+        MODALITY key = MODALITY.fromKey(modality);
+        if (key == null) {
+            return;
+        }
+        if (modelId == null || modelId.isBlank()) {
+            this.modalityModels.remove(key);
+        } else {
+            this.modalityModels.put(key, modelId.trim());
+        }
+    }
+
+    /**
+     * Answers a prompt with a manager whose agents use the full funnel,
+     * choosing categories and tools for themselves.
      *
      * @param platform    The platform to call.
      * @param modelId     The model to call.
@@ -95,7 +134,24 @@ public final class AIWorkflowEngine {
      */
     public CompletableFuture<AIResponse> run(AIPlatform platform, String modelId, AIAccount account, String prompt,
                                       BiFunction<AIAccount, String, String> interceptor) {
-        return executeWorkflowLoop(platform, modelId, account, prompt, "", 0, interceptor, 0, 0, 0);
+        return run(platform, modelId, account, prompt, interceptor, null);
+    }
+
+    /**
+     * Answers a prompt with a manager whose agents use the full funnel, and
+     * reports its progress as it goes.
+     *
+     * @param platform    The platform to call.
+     * @param modelId     The model to call.
+     * @param account     The account whose token authorizes the calls.
+     * @param prompt      The prompt being answered.
+     * @param interceptor A function to modify tool results before the summary; may be null.
+     * @param progress    Receives the manager's progress reports; may be null.
+     * @return A future completing with the answer and the tokens the whole workflow spent.
+     */
+    public CompletableFuture<AIResponse> run(AIPlatform platform, String modelId, AIAccount account, String prompt,
+                                      BiFunction<AIAccount, String, String> interceptor, Consumer<String> progress) {
+        return newManager(platform, modelId, account, prompt, null, interceptor, progress).run();
     }
 
     /**
@@ -115,7 +171,55 @@ public final class AIWorkflowEngine {
      */
     public CompletableFuture<AIResponse> runWithTools(AIPlatform platform, String modelId, AIAccount account, String prompt,
                                                List<AITool> providedTools, BiFunction<AIAccount, String, String> interceptor) {
-        return executeWorkflowLoopWithTools(platform, modelId, account, prompt, providedTools, "", 0, interceptor, 0, 0, 0);
+        return runWithTools(platform, modelId, account, prompt, providedTools, interceptor, null);
+    }
+
+    /**
+     * Answers a prompt with a manager whose agents may use only the tools the
+     * caller supplied, and reports its progress as it goes.
+     *
+     * @param platform      The platform to call.
+     * @param modelId       The model to call.
+     * @param account       The account whose token authorizes the calls.
+     * @param prompt        The prompt being answered.
+     * @param providedTools The exact tools the agents may choose from.
+     * @param interceptor   A function to modify tool results before the summary; may be null.
+     * @param progress      Receives the manager's progress reports; may be null.
+     * @return A future completing with the answer and the tokens the whole workflow spent.
+     */
+    public CompletableFuture<AIResponse> runWithTools(AIPlatform platform, String modelId, AIAccount account, String prompt,
+                                               List<AITool> providedTools, BiFunction<AIAccount, String, String> interceptor,
+                                               Consumer<String> progress) {
+        List<AITool> tools = (providedTools == null) ? List.of() : List.copyOf(providedTools);
+        return newManager(platform, modelId, account, prompt, tools, interceptor, progress).run();
+    }
+
+    /**
+     * Runs one agent's funnel on its task, for the manager that spawned it.
+     *
+     * @param platform      The platform to call.
+     * @param modelId       The model the agent runs on.
+     * @param account       The account whose token authorizes the calls.
+     * @param prompt        The agent's prompt, carrying its task.
+     * @param providedTools The tools the agent is limited to, or null for the full funnel.
+     * @param interceptor   A function to modify tool results before the summary; may be null.
+     * @return A future completing with the agent's answer and the tokens it spent.
+     */
+    CompletableFuture<AIResponse> runAgent(AIPlatform platform, String modelId, AIAccount account, String prompt,
+                                           List<AITool> providedTools, BiFunction<AIAccount, String, String> interceptor) {
+        return (providedTools == null)
+                ? executeWorkflowLoop(platform, modelId, account, prompt, "", 0, interceptor, 0, 0, 0)
+                : executeWorkflowLoopWithTools(platform, modelId, account, prompt, providedTools, "", 0, interceptor, 0, 0, 0);
+    }
+
+    /**
+     * Builds the manager of a new session.
+     */
+    private AgentManager newManager(AIPlatform platform, String modelId, AIAccount account, String prompt,
+                                    List<AITool> providedTools, BiFunction<AIAccount, String, String> interceptor,
+                                    Consumer<String> progress) {
+        return new AgentManager(this, this.client, platform, modelId, account, prompt, providedTools, interceptor,
+                progress, this.maxIterations, this.modalityModels);
     }
 
     /**
@@ -231,7 +335,7 @@ public final class AIWorkflowEngine {
 
                 // Step 3 (final selection): send the full bodies (name, description, JSON schema) of
                 // only the selected tools so the AI can produce concrete tool calls with arguments.
-                return this.client.decideTools(platform, modelId, account, finalDecisionPrompt, selectedTools).thenCompose(toolResult -> {
+                return this.client.decideTools(platform, modelId, account, finalDecisionPrompt, withFinish(selectedTools)).thenCompose(toolResult -> {
                     List<ToolCall> toolCalls = toolResult.data();
 
                     int newPromptTokens = afterSelectPromptTokens + toolResult.promptTokens();
@@ -245,9 +349,12 @@ public final class AIWorkflowEngine {
                     }
 
                     // Step 4: Wait for all tools to finish, accumulate results, and loop so the AI can
-                    // decide whether it still needs more categories or tools.
-                    return runToolCalls(toolCalls, account, Map.of(), currentIteration, accumulatedToolResults).thenCompose(newResults ->
-                            executeWorkflowLoop(platform, modelId, account, originalPrompt, newResults, currentIteration + 1, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens));
+                    // decide whether it still needs more categories or tools; finish_task ends it after this round.
+                    boolean finished = toolCalls.stream().anyMatch(call -> FinishTaskTool.isFinish(call.toolName()));
+                    List<ToolCall> work = withoutFinish(toolCalls);
+                    return runToolCalls(work, account, Map.of(), currentIteration, accumulatedToolResults).thenCompose(newResults -> finished
+                            ? finalizeWorkflow(platform, modelId, account, originalPrompt, newResults.isEmpty() ? NO_TOOLS_USED : newResults, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens)
+                            : executeWorkflowLoop(platform, modelId, account, originalPrompt, newResults, currentIteration + 1, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens));
                 });
             });
         });
@@ -278,7 +385,7 @@ public final class AIWorkflowEngine {
         }
 
         // Skip category selection: let the AI choose only from the explicitly provided tools
-        return this.client.decideTools(platform, modelId, account, finalDecisionPrompt, providedTools).thenCompose(toolResult -> {
+        return this.client.decideTools(platform, modelId, account, finalDecisionPrompt, withFinish(providedTools)).thenCompose(toolResult -> {
             List<ToolCall> toolCalls = toolResult.data();
 
             int newPromptTokens = accumulatedPromptTokens + toolResult.promptTokens();
@@ -291,10 +398,42 @@ public final class AIWorkflowEngine {
                 return finalizeWorkflow(platform, modelId, account, originalPrompt, finalResults, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens);
             }
 
-            // Wait for all tools to finish, accumulate results, and loop
-            return runToolCalls(toolCalls, account, toolLookup, currentIteration, accumulatedToolResults).thenCompose(newResults ->
-                    executeWorkflowLoopWithTools(platform, modelId, account, originalPrompt, providedTools, newResults, currentIteration + 1, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens));
+            // Wait for all tools to finish, accumulate results, and loop; finish_task ends it after this round
+            boolean finished = toolCalls.stream().anyMatch(call -> FinishTaskTool.isFinish(call.toolName()));
+            List<ToolCall> work = withoutFinish(toolCalls);
+            return runToolCalls(work, account, toolLookup, currentIteration, accumulatedToolResults).thenCompose(newResults -> finished
+                    ? finalizeWorkflow(platform, modelId, account, originalPrompt, newResults.isEmpty() ? NO_TOOLS_USED : newResults, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens)
+                    : executeWorkflowLoopWithTools(platform, modelId, account, originalPrompt, providedTools, newResults, currentIteration + 1, preSummaryInterceptor, newPromptTokens, newCompletionTokens, newTotalTokens));
         });
+    }
+
+    /**
+     * Adds {@code finish_task} to the tools an agent is offered, so an agent
+     * running without an iteration limit can end its own loop.
+     *
+     * @param tools The tools chosen for this iteration.
+     * @return The same tools plus {@code finish_task}.
+     */
+    private List<AITool> withFinish(List<AITool> tools) {
+        List<AITool> offered = new ArrayList<>(tools);
+        offered.add(this.finishTask);
+        return offered;
+    }
+
+    /**
+     * Drops the {@code finish_task} calls, which end the loop rather than run.
+     *
+     * @param calls The calls the AI asked for.
+     * @return Every other call.
+     */
+    private static List<ToolCall> withoutFinish(List<ToolCall> calls) {
+        List<ToolCall> work = new ArrayList<>();
+        for (ToolCall call : calls) {
+            if (!FinishTaskTool.isFinish(call.toolName())) {
+                work.add(call);
+            }
+        }
+        return work;
     }
 
     /**
@@ -341,7 +480,7 @@ public final class AIWorkflowEngine {
         }
         // Provide context to the AI so it knows what has already been executed
         return originalPrompt + "\n\n--- Context from previous tool actions ---\n" + accumulated
-                + "\n-----------------------------------\nBased on the results above, do you need to execute more tools to fully answer the original prompt? If the information is sufficient, return an empty tool call list.";
+                + "\n-----------------------------------\nBased on the results above, do you need to execute more tools to fully answer the original prompt? If the information is sufficient, call finish_task.";
     }
 
     /**
