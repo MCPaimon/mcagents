@@ -42,4 +42,11 @@ class WorkflowConfigTest {
         assertEquals(WorkflowConfig.DEFAULT_ITERATIONS, read("max_workflow_iterations: 0\n").maxIterations());
         assertEquals(WorkflowConfig.DEFAULT_ITERATIONS, read("max_workflow_iterations: lots\n").maxIterations());
     }
+
+    @Test
+    void readsTheWorkerTimeout() throws InvalidConfigurationException {
+        assertEquals(30, read("worker_timeout: 30\n").workerTimeoutSeconds());
+        assertEquals(WorkflowConfig.DEFAULT_WORKER_TIMEOUT, read("enable: true\n").workerTimeoutSeconds());
+        assertEquals(0, read("worker_timeout: -5\n").workerTimeoutSeconds());
+    }
 }

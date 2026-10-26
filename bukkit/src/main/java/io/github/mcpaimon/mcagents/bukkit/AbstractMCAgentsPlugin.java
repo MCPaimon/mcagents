@@ -317,6 +317,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
 
         this.platformSupport = createPlatformSupport();
         this.provider = createProvider();
+        this.provider.setWorkerTimeout(WorkflowConfig.read(getConfig()).workerTimeoutSeconds());
         this.agentsConfig = AgentsConfig.read(getConfig());
         this.alternatives = ModalityFiles.load(getDataFolder().toPath(), logger);
         applyServerApiKey();
