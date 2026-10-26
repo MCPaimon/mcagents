@@ -22,15 +22,21 @@ token:
   # '/agents token set <openrouter api key>'.
   secret: "secretkey"
 
-# Maximum number of tool iterations per prompt, which stops a tool loop from
-# running forever.
+# How many rounds a prompt's workflow may loop.
 #
-# This bounds the staged tool workflow itself — category selection, tool
-# selection, execution, repeat — which runs inside MCAgents for every plugin
-# built on it. It is not a chat setting and does not belong in a consumer
-# plugin's config: a conversation in MCAgentsChat, an NPC instruction, and a
-# prompt sent by your own plugin all run through the same engine and are all
-# bounded by this one value.
+# Every prompt is answered by a manager agent of its own. The manager never
+# does the work itself: it hands each piece of it to agents with the
+# 'spawn_agent' tool, and each agent runs the staged tool workflow (category
+# selection, tool selection, execution, repeat) on its own task. This value
+# bounds both loops: the manager's rounds of assignments and each agent's tool
+# rounds.
+#
+# Set a number, or 'infinite' to let the manager and its agents loop as long
+# as they need, until they call the 'finish_task' tool.
+#
+# It runs inside MCAgents for every plugin built on it, so it does not belong
+# in a consumer plugin's config: a conversation in MCAgentsChat, an NPC
+# instruction, and a prompt sent by your own plugin all use this one value.
 max_workflow_iterations: 5
 
 # -----------------------------------------------------------------------------
