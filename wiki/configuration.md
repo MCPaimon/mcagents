@@ -11,20 +11,33 @@ single endpoint:
 
 ```yaml
 agents:
-  # The server default model, registered on startup and used by any caller
-  # that has not selected a model of its own.
-  model: openrouter/free
   # The OpenRouter API key everything running as the server spends.
   token: openrouter_api_key
+  # One model per modality. 'text' is the server default model, used by any
+  # caller that has not selected a model of its own.
+  text: openrouter/free
+  image: openrouter/free
+  video: openrouter/free
+  speech: openrouter/free
+  decisions: openrouter/free
+  embeddings: openrouter/free
+  rerank: openrouter/free
+  transcription: openrouter/free
+  audio: openrouter/free
 
 openrouter:
   # Further models offered by '/agents model set <model>', registered on startup
-  # next to agents.model.
+  # next to agents.text.
   models: []
 ```
 
 `openrouter/free` is OpenRouter's free router, which picks a free model for each
 request. Model identifiers are lower-cased when they are read.
+
+MCAgents 6.2.0 does not read the nine modality keys yet. It runs on its built-in
+default, `openrouter/free`, or on `agents.model` when an older `config.yml` still
+carries it. The keys are what other plugins' `global` modalities resolve against,
+and the block a later MCAgents reads.
 
 ## API keys
 
