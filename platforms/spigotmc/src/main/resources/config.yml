@@ -34,12 +34,20 @@ token:
 max_workflow_iterations: 5
 
 # -----------------------------------------------------------------------------
-#  The server's own model and OpenRouter API key
+#  The server's own OpenRouter API key and models
 # -----------------------------------------------------------------------------
-#  model  The server default model, used by any caller that has not selected a
-#         model of its own with '/agents model set <model>'. It is registered on
-#         startup. 'openrouter/free' is OpenRouter's free router, which picks a
-#         free model for each request.
+#  text, image, video, speech, decisions, embeddings, rerank, transcription,
+#  audio
+#         The model for each of the nine modalities. 'openrouter/free' is
+#         OpenRouter's free router, which picks a free model for each request.
+#         'text' is the server default model, used by any caller that has not
+#         selected a model of its own with '/agents model set <model>'.
+#
+#         MCAgents 6.2.0 reads none of these keys yet: it runs on its built-in
+#         default, 'openrouter/free', or on 'model' when an older config.yml
+#         still carries it. They are the values plugins built on MCAgents
+#         resolve their 'global' modalities against, and the block a later
+#         MCAgents reads.
 #
 #  token  The OpenRouter API key everything running as the server spends.
 #         MCAgents resolves which key a request spends from the *caller type*
@@ -64,14 +72,22 @@ max_workflow_iterations: 5
 #
 #  Plugins built on MCAgents (MCPackage, MCAgentsChat, ...) carry an 'agents'
 #  block of their own. Wherever one of them says 'global', it uses the value
-#  set here.
+#  set here for the same key.
 #
 #  Replaces the old top-level 'server_openrouter_api_key', which is still read
 #  when 'agents.token' is missing.
 # -----------------------------------------------------------------------------
 agents:
-  model: openrouter/free
   token: openrouter_api_key
+  text: openrouter/free
+  image: openrouter/free
+  video: openrouter/free
+  speech: openrouter/free
+  decisions: openrouter/free
+  embeddings: openrouter/free
+  rerank: openrouter/free
+  transcription: openrouter/free
+  audio: openrouter/free
 
 database:
   type: "sqlite"
@@ -102,7 +118,7 @@ database:
 # OpenRouter API key.
 openrouter:
   # Further models offered by '/agents model set <model>', registered on
-  # startup next to 'agents.model', which stays the server default. Add one
+  # startup next to 'agents.text', which stays the server default. Add one
   # entry per model, for example:
   #
   #   models:
