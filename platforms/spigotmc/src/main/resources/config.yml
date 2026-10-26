@@ -39,6 +39,11 @@ token:
 # instruction, and a prompt sent by your own plugin all use this one value.
 max_workflow_iterations: 5
 
+# Seconds one worker agent may spend on its task. A worker that runs out of
+# time sends its manager a timeout message instead of an answer, so the final
+# answer can combine real answers with timeouts. 0 waits for ever.
+worker_timeout: 120
+
 # -----------------------------------------------------------------------------
 #  The server's own OpenRouter API key and models
 # -----------------------------------------------------------------------------
