@@ -32,7 +32,9 @@ offered only two tools:
 - `finish_task` — ends the session once the agents' reports answer the prompt.
 
 Each agent runs the tool workflow below on its own task, and answers only the
-manager. The manager reads the reports, assigns more work if anything is
+manager. An agent that passes `worker_timeout` (see
+[Configuration](configuration.md#the-workflow)) answers with a timeout message
+instead, so the final answer can mix answers and timeouts. The manager reads the reports, assigns more work if anything is
 missing, and writes the final answer. If its first round assigns nothing, the
 whole prompt goes to one `executor` agent. A caller can pass a progress
 listener (see [Extensions](extensions.md)) to hear when each agent is assigned

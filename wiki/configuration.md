@@ -121,6 +121,7 @@ stored key unreadable, and their owners have to set them again.
 
 ```yaml
 max_workflow_iterations: 5        # or: infinite
+worker_timeout: 120               # seconds; 0 waits for ever
 ```
 
 Every prompt is answered by a manager and the agents it spawns (see
@@ -133,6 +134,12 @@ they need, until they call `finish_task`. A value below one, or one that is
 neither a number nor `infinite`, falls back to `5`. It applies to every plugin
 built on the provider, because they all run through the same engine inside
 MCAgents.
+
+`worker_timeout` is how long one agent may spend on its task. An agent that
+runs out of time sends its manager `Timeout: worker '{id}' did not finish its
+task within {n}s, so it has no answer.` instead of an answer, so the final
+answer can combine real answers with timeouts; the manager may also retry that
+work with a new agent. A negative value is read as `0`, which waits for ever.
 
 Agents run on the model of their modality: text agents on the caller's own
 model, and decisions, embeddings and rerank agents on `agents.decisions`,
