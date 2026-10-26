@@ -14,7 +14,7 @@ coordinates.
 | Module | Path | Publishes | Purpose |
 |---|---|---|---|
 | api | `api/` | `io.github.mcpaimon:mcagents-api` | Pure Java interfaces and immutable data models (`IAIDatabase`, the `AI*` models). Async contracts via `CompletableFuture`. |
-| tools | `tools/` | `io.github.mcpaimon:mcagents-tools` | Pure Java tool creation contracts: the `AITool` interface. Depends on `api` only. |
+| tools | `tools/` | `io.github.mcpaimon:mcagents-tools` | Pure Java tool creation contracts: the `AITool` interface, and the agent roster in `tools.agent` (`AGENT_TYPE`, `MODALITY`, and the `spawn_agent` and `finish_task` control tools). Depends on `api` only. |
 | common | `common/` | `io.github.mcpaimon:mcagents-common` | Pure Java cross platform data layer: SQLite, MySQL, PostgreSQL, MongoDB and central API backends, the workflow client, and `MCAgentsProvider`. Depends on `api` and `tools`. |
 
 OpenRouter is the only AI platform the framework integrates with. The provider
