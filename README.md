@@ -34,7 +34,7 @@ detects the server at startup and installs the matching scheduling support.
 1. Install `MCAgents.jar` (the `engine` module build) into `plugins/` and start
    the server once.
 2. In `plugins/MCAgents/config.yml`, set `enable: true`, pick the server default
-   model under `agents.model` (`openrouter/free` out of the box), and set
+   model under `agents.text` (`openrouter/free` out of the box), and set
    `agents.token` if anything on the server side will use the AI.
 3. Store your own key with `/agents token set <openrouter api key>`.
 4. Install a plugin that uses it — MCAgentsChat for `/chat`.
