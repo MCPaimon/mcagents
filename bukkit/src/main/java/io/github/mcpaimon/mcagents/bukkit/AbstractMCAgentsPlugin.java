@@ -3,6 +3,7 @@ package io.github.mcpaimon.mcagents.bukkit;
 import io.github.mcpaimon.mcagents.api.model.AIModel;
 import io.github.mcpaimon.mcagents.bukkit.config.AgentsConfig;
 import io.github.mcpaimon.mcagents.bukkit.config.ModalityFiles;
+import io.github.mcpaimon.mcagents.bukkit.config.WorkflowConfig;
 import io.github.mcpaimon.mcagents.bukkit.platform.PlatformSupport;
 import io.github.mcpaimon.mcagents.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
@@ -357,7 +358,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
                 type,
                 options,
                 getConfig().getString("token.secret", "secretkey"),
-                getConfig().getInt("max_workflow_iterations", 5),
+                WorkflowConfig.read(getConfig()).maxIterations(),
                 getLogger());
     }
 
@@ -446,6 +447,12 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
             // agents.text answers for an account that has not selected one of
             // its own.
             this.provider.setDefaultModel(config.model());
+
+            // Agents of the other modalities run on agents.{modality}; text
+            // agents run on the caller's own model.
+            for (AgentsConfig.Modality modality : AgentsConfig.Modality.values()) {
+                this.provider.setModalityModel(modality.key(), config.model(modality));
+            }
         } catch (Exception e) {
             logger.log(Level.SEVERE, "Error during auto-creating OpenRouter models", e);
         }
