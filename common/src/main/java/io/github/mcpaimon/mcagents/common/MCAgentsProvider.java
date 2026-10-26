@@ -19,6 +19,7 @@ import io.github.mcpaimon.mcagents.tools.AITool;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.BiFunction;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 
 /**
@@ -86,6 +87,13 @@ public class MCAgentsProvider {
      * spends the configured server key.
      */
     public static final String CALLER_TYPE_SERVER = ApiKeyResolver.SERVER;
+
+    /**
+     * The iteration limit meaning "no limit": a manager and its agents loop
+     * until they call {@code finish_task}. {@code max_workflow_iterations:
+     * infinite} in {@code config.yml} maps to this.
+     */
+    public static final int INFINITE_WORKFLOW_ITERATIONS = Integer.MAX_VALUE;
 
     /**
      * The answer returned when a prompt is sent without a usable token.
@@ -248,6 +256,20 @@ public class MCAgentsProvider {
      */
     public void setDefaultModel(String modelId) {
         this.accounts.setDefaultModel(modelId);
+    }
+
+    /**
+     * Sets the model the agents of one modality run on.
+     *
+     * <p>Supplied by the platform layer from {@code agents.{modality}}. Text
+     * agents always run on the caller's own model, so this matters for the
+     * other available modalities: decisions, embeddings and rerank.</p>
+     *
+     * @param modality The modality key, such as {@code rerank}.
+     * @param modelId  The model; blank falls back to the caller's model.
+     */
+    public void setModalityModel(String modality, String modelId) {
+        this.workflow.setModalityModel(modality, modelId);
     }
 
     /**
@@ -660,7 +682,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPrompt(IAIAccountProvider provider, String modelId, String prompt) {
-        return sendPrompt(provider.getAccountType(), provider.getAccountUuid(), modelId, prompt, null);
+        return sendPrompt(provider.getAccountType(), provider.getAccountUuid(), modelId, prompt, (BiFunction<AIAccount, String, String>) null);
     }
 
     /**
@@ -673,7 +695,24 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, String modelId, String prompt) {
-        return sendPrompt(accountType, accountUuid, modelId, prompt, null);
+        return sendPrompt(accountType, accountUuid, modelId, prompt, (BiFunction<AIAccount, String, String>) null);
+    }
+
+    /**
+     * Sends a prompt like {@link #sendPrompt(String, String, String, String)}, and passes the
+     * manager's progress reports to a listener as its agents are assigned and report back.
+     *
+     * @param accountType The type of account.
+     * @param accountUuid The UUID of the account.
+     * @param modelId     The ID of the AI model.
+     * @param prompt      The user's input prompt.
+     * @param progress    Receives each progress report; may be null.
+     * @return A CompletableFuture containing the final AIResponse.
+     */
+    public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, String modelId, String prompt, Consumer<String> progress) {
+        String type = AccountManager.normalize(accountType);
+        return resolveApiKey(type, accountUuid).thenCompose(token ->
+            sendPrompt(new AICredential(type, accountUuid, modelId, token), prompt, null, progress));
     }
 
     /**
@@ -706,11 +745,28 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPrompt(AICredential credential, String prompt, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
+        return sendPrompt(credential, prompt, preSummaryInterceptor, null);
+    }
+
+    /**
+     * Sends a prompt with a caller-resolved credential, and passes the manager's progress
+     * reports to a listener as its agents are assigned and report back.
+     *
+     * <p>Every prompt runs in a session of its own: a manager that hands the work to agents
+     * and writes the answer from their reports. No two prompts share a manager.</p>
+     *
+     * @param credential            The identity, model, and token the prompt runs with.
+     * @param prompt                The user's input prompt.
+     * @param preSummaryInterceptor A function to intercept and modify tool results before sending to the AI.
+     * @param progress              Receives each progress report; may be null.
+     * @return A CompletableFuture containing the final AIResponse.
+     */
+    public CompletableFuture<AIResponse> sendPrompt(AICredential credential, String prompt, BiFunction<AIAccount, String, String> preSummaryInterceptor, Consumer<String> progress) {
         if (credential == null || credential.token() == null || credential.token().isBlank()) {
             return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
         }
         return this.platforms.openRouter().thenCompose(platform ->
-            this.workflow.run(platform, credential.modelId(), AccountManager.toAccount(credential, platform.id()), prompt, preSummaryInterceptor));
+            this.workflow.run(platform, credential.modelId(), AccountManager.toAccount(credential, platform.id()), prompt, preSummaryInterceptor, progress));
     }
 
     /**
@@ -771,6 +827,23 @@ public class MCAgentsProvider {
     }
 
     /**
+     * Continues a conversation with tools like
+     * {@link #continueChatWithTools(String, String, String, List, String)}, and passes the
+     * manager's progress reports to a listener.
+     *
+     * @param accountType The type of account.
+     * @param accountUuid The UUID of the account.
+     * @param modelId     The ID of the AI model.
+     * @param history     The prior conversation turns, oldest first; may be empty for a new chat.
+     * @param message     The new user message continuing the conversation.
+     * @param progress    Receives each progress report; may be null.
+     * @return A CompletableFuture containing the AI's reply.
+     */
+    public CompletableFuture<AIResponse> continueChatWithTools(String accountType, String accountUuid, String modelId, List<ChatMessage> history, String message, Consumer<String> progress) {
+        return sendPrompt(accountType, accountUuid, modelId, ConversationComposer.compose(history, message), progress);
+    }
+
+    /**
      * Continues a multi-turn conversation with tools using a caller-resolved credential, the
      * console's path into chat mode.
      *
@@ -780,7 +853,21 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the AI's reply.
      */
     public CompletableFuture<AIResponse> continueChatWithTools(AICredential credential, List<ChatMessage> history, String message) {
-        return sendPrompt(credential, ConversationComposer.compose(history, message), null);
+        return sendPrompt(credential, ConversationComposer.compose(history, message), null, null);
+    }
+
+    /**
+     * Continues a conversation with tools using a caller-resolved credential, and passes the
+     * manager's progress reports to a listener.
+     *
+     * @param credential The identity, model, and token the conversation runs with.
+     * @param history    The prior conversation turns, oldest first; may be empty for a new chat.
+     * @param message    The new user message continuing the conversation.
+     * @param progress   Receives each progress report; may be null.
+     * @return A CompletableFuture containing the AI's reply.
+     */
+    public CompletableFuture<AIResponse> continueChatWithTools(AICredential credential, List<ChatMessage> history, String message, Consumer<String> progress) {
+        return sendPrompt(credential, ConversationComposer.compose(history, message), null, progress);
     }
 
     /**
@@ -830,7 +917,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPromptWithTools(IAIAccountProvider provider, String modelId, String prompt, List<AITool> tools) {
-        return sendPromptWithTools(provider.getAccountType(), provider.getAccountUuid(), modelId, prompt, tools, null);
+        return sendPromptWithTools(provider.getAccountType(), provider.getAccountUuid(), modelId, prompt, tools, (BiFunction<AIAccount, String, String>) null);
     }
 
     /**
@@ -845,7 +932,26 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, String modelId, String prompt, List<AITool> tools) {
-        return sendPromptWithTools(accountType, accountUuid, modelId, prompt, tools, null);
+        return sendPromptWithTools(accountType, accountUuid, modelId, prompt, tools, (BiFunction<AIAccount, String, String>) null);
+    }
+
+    /**
+     * Sends a tool-restricted prompt like
+     * {@link #sendPromptWithTools(String, String, String, String, List)}, and passes the
+     * manager's progress reports to a listener.
+     *
+     * @param accountType The type of account.
+     * @param accountUuid The UUID of the account.
+     * @param modelId     The ID of the AI model.
+     * @param prompt      The user's input prompt.
+     * @param tools       The explicit set of tools the agents are allowed to use.
+     * @param progress    Receives each progress report; may be null.
+     * @return A CompletableFuture containing the final AIResponse.
+     */
+    public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, String modelId, String prompt, List<AITool> tools, Consumer<String> progress) {
+        String type = AccountManager.normalize(accountType);
+        return resolveApiKey(type, accountUuid).thenCompose(token ->
+            sendPromptWithTools(new AICredential(type, accountUuid, modelId, token), prompt, tools, null, progress));
     }
 
     /**
@@ -881,12 +987,27 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPromptWithTools(AICredential credential, String prompt, List<AITool> tools, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
+        return sendPromptWithTools(credential, prompt, tools, preSummaryInterceptor, null);
+    }
+
+    /**
+     * Sends a tool-restricted prompt with a caller-resolved credential, and passes the
+     * manager's progress reports to a listener.
+     *
+     * @param credential            The identity, model, and token the prompt runs with.
+     * @param prompt                The user's input prompt.
+     * @param tools                 The explicit set of tools the agents are allowed to use.
+     * @param preSummaryInterceptor A function to intercept and modify tool results before sending to the AI.
+     * @param progress              Receives each progress report; may be null.
+     * @return A CompletableFuture containing the final AIResponse.
+     */
+    public CompletableFuture<AIResponse> sendPromptWithTools(AICredential credential, String prompt, List<AITool> tools, BiFunction<AIAccount, String, String> preSummaryInterceptor, Consumer<String> progress) {
         if (credential == null || credential.token() == null || credential.token().isBlank()) {
             return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
         }
         List<AITool> providedTools = (tools == null) ? Collections.emptyList() : new ArrayList<>(tools);
         return this.platforms.openRouter().thenCompose(platform ->
-            this.workflow.runWithTools(platform, credential.modelId(), AccountManager.toAccount(credential, platform.id()), prompt, providedTools, preSummaryInterceptor));
+            this.workflow.runWithTools(platform, credential.modelId(), AccountManager.toAccount(credential, platform.id()), prompt, providedTools, preSummaryInterceptor, progress));
     }
 
     /**
