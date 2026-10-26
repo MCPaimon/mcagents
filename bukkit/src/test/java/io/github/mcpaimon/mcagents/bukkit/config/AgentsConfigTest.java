@@ -46,7 +46,8 @@ class AgentsConfigTest {
 
         assertEquals("openai/gpt-5", config.model());
         assertEquals("sk-or-123", config.token());
-        assertEquals(List.of("openai/gpt-5", "deepseek/deepseek-v4-flash"), config.models());
+        // The eight modalities the file leaves out run on the default model, so it is registered too.
+        assertEquals(List.of("openai/gpt-5", "openrouter/free", "deepseek/deepseek-v4-flash"), config.models());
     }
 
     @Test
@@ -66,5 +67,29 @@ class AgentsConfigTest {
         assertEquals(AgentsConfig.DEFAULT_MODEL, config.model());
         assertEquals("", config.token());
         assertFalse(config.legacyKey());
+    }
+
+    @Test
+    void readsEveryModality() throws InvalidConfigurationException {
+        AgentsConfig config = AgentsConfig.read(yaml(
+                "agents:\n  token: k\n  text: OpenAI/GPT-5\n  embeddings: openai/text-embedding-3-small\n"));
+
+        assertEquals("openai/gpt-5", config.model());
+        assertEquals("openai/gpt-5", config.model(AgentsConfig.Modality.TEXT));
+        assertEquals("openai/text-embedding-3-small", config.model(AgentsConfig.Modality.EMBEDDINGS));
+        assertEquals(AgentsConfig.DEFAULT_MODEL, config.model(AgentsConfig.Modality.AUDIO));
+        assertEquals(List.of("openai/gpt-5", "openrouter/free", "openai/text-embedding-3-small"), config.models());
+    }
+
+    @Test
+    void textWinsOverTheLegacyModel() throws InvalidConfigurationException {
+        assertEquals("a/text", AgentsConfig.read(yaml("agents:\n  model: a/old\n  text: a/text\n")).model());
+        assertEquals("a/old", AgentsConfig.read(yaml("agents:\n  model: a/old\n")).model());
+    }
+
+    @Test
+    void findsModalitiesByKey() {
+        assertEquals(AgentsConfig.Modality.RERANK, AgentsConfig.Modality.fromKey(" Rerank "));
+        assertEquals(null, AgentsConfig.Modality.fromKey("smell"));
     }
 }
