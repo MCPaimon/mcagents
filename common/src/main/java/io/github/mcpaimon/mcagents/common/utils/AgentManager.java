@@ -18,6 +18,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -268,27 +269,32 @@ final class AgentManager {
 
         // Whichever settles first wins: the agent's answer, its failure, or
         // the timeout. A late answer after a timeout is dropped, so the
-        // manager never hears from that agent twice.
+        // manager never hears from that agent twice. The winner reports
+        // progress and counts tokens before completing, because completing
+        // can run the manager's final answer on this same thread.
         CompletableFuture<String> report = new CompletableFuture<>();
+        AtomicBoolean settled = new AtomicBoolean();
         this.engine.runAgent(this.platform, model, this.account, agentPrompt(type, task), this.providedTools, this.interceptor)
                 .whenComplete((response, error) -> {
+                    if (!settled.compareAndSet(false, true)) {
+                        return;
+                    }
                     if (error == null) {
-                        if (report.complete(response.content())) {
-                            count(response.promptTokens(), response.completionTokens(), response.totalTokens());
-                            this.progress.accept(agentId + " finished its task.");
-                        }
+                        count(response.promptTokens(), response.completionTokens(), response.totalTokens());
+                        this.progress.accept(agentId + " finished its task.");
+                        report.complete(response.content());
                     } else {
                         String reason = rootMessage(error);
-                        if (report.complete("Agent failed: " + reason)) {
-                            this.progress.accept(agentId + " failed: " + reason);
-                        }
+                        this.progress.accept(agentId + " failed: " + reason);
+                        report.complete("Agent failed: " + reason);
                     }
                 });
 
         if (this.workerTimeoutSeconds > 0) {
             CompletableFuture.delayedExecutor(this.workerTimeoutSeconds, TimeUnit.SECONDS).execute(() -> {
-                if (report.complete(timeoutReport(agentId, this.workerTimeoutSeconds))) {
+                if (settled.compareAndSet(false, true)) {
                     this.progress.accept(agentId + " timed out after " + this.workerTimeoutSeconds + "s.");
+                    report.complete(timeoutReport(agentId, this.workerTimeoutSeconds));
                 }
             });
         }
