@@ -24,11 +24,6 @@ agents:
   rerank: openrouter/free
   transcription: openrouter/free
   audio: openrouter/free
-
-openrouter:
-  # Further models offered by '/agents model set <model>', registered on startup
-  # next to agents.text.
-  models: []
 ```
 
 `openrouter/free` is OpenRouter's free router, which picks a free model for each
@@ -90,7 +85,12 @@ fail, and players keep working on their own keys.
 `agents.token` replaces the old top-level `server_openrouter_api_key`. A file
 that still has only the old key keeps working — MCAgents reads it and logs a
 deprecation warning — and a file with neither `agents.text` nor `agents.model`
-uses the first entry of `openrouter.models` as the default.
+runs on `openrouter/free`.
+
+The `openrouter.models` list was removed in 6.4.0: further models are now listed
+per modality in the `modalities` folder. A file that still carries the block
+starts normally; the list is ignored, so move its models into the matching
+`modalities/*.json` file.
 
 ## Plugins that say `global`
 

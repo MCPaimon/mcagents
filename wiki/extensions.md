@@ -88,6 +88,10 @@ signatures are part of the public contract.
 
 ## Migration notes
 
+> **As of 6.4.0 `openrouter.models` is gone.** The extra models it listed now
+> live in `modalities/*.json`; the block is ignored when an older config.yml
+> still carries it.
+
 > **As of 6.3.0 MCAgents reads the nine modalities.** `agents.text` is the
 > server default model, with `agents.model` still read when `text` is missing,
 > and each modality has its own getter for plugins that say `global`. The new

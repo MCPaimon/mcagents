@@ -46,8 +46,9 @@ class AgentsConfigTest {
 
         assertEquals("openai/gpt-5", config.model());
         assertEquals("sk-or-123", config.token());
-        // The eight modalities the file leaves out run on the default model, so it is registered too.
-        assertEquals(List.of("openai/gpt-5", "openrouter/free", "deepseek/deepseek-v4-flash"), config.models());
+        // The eight modalities the file leaves out run on the default model, so it is registered
+        // too; the removed openrouter.models list is ignored.
+        assertEquals(List.of("openai/gpt-5", "openrouter/free"), config.models());
     }
 
     @Test
@@ -55,7 +56,7 @@ class AgentsConfigTest {
         AgentsConfig config = AgentsConfig.read(yaml(
                 "server_openrouter_api_key: sk-or-legacy\nopenrouter:\n  models:\n    - deepseek/deepseek-v4-flash\n"));
 
-        assertEquals("deepseek/deepseek-v4-flash", config.model());
+        assertEquals(AgentsConfig.DEFAULT_MODEL, config.model());
         assertEquals("sk-or-legacy", config.token());
         assertTrue(config.legacyKey());
     }
