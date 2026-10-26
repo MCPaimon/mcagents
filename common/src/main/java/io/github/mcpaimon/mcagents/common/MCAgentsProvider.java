@@ -273,6 +273,19 @@ public class MCAgentsProvider {
     }
 
     /**
+     * Sets how long one agent may work on its task. When it runs out of time
+     * the manager receives a timeout report in place of its answer, so a
+     * final answer can combine real answers with timeouts.
+     *
+     * <p>Supplied by the platform layer from {@code worker_timeout}.</p>
+     *
+     * @param seconds The timeout in seconds; zero or less waits for ever.
+     */
+    public void setWorkerTimeout(int seconds) {
+        this.workflow.setWorkerTimeout(seconds);
+    }
+
+    /**
      * Gets the model used by an account that has not selected one of its own.
      *
      * @return The fallback model identifier, blank when none is configured.

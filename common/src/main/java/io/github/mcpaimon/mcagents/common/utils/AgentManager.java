@@ -17,6 +17,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
@@ -106,6 +107,12 @@ final class AgentManager {
     private final Map<MODALITY, String> modalityModels;
 
     /**
+     * Seconds an agent may work before its answer is replaced by a timeout
+     * report; zero or less waits for ever.
+     */
+    private final int workerTimeoutSeconds;
+
+    /**
      * Every agent id used in this session.
      */
     private final Set<String> usedIds = ConcurrentHashMap.newKeySet();
@@ -136,11 +143,12 @@ final class AgentManager {
      * @param progress       Receives progress reports; may be null.
      * @param maxIterations  The most rounds of assignments the manager makes.
      * @param modalityModels The model of each non-text modality.
+     * @param workerTimeoutSeconds Seconds an agent may work; zero or less waits for ever.
      */
     AgentManager(AIWorkflowEngine engine, IAIWorkflowClient client, AIPlatform platform, String modelId,
                  AIAccount account, String prompt, List<AITool> providedTools,
                  BiFunction<AIAccount, String, String> interceptor, Consumer<String> progress,
-                 int maxIterations, Map<MODALITY, String> modalityModels) {
+                 int maxIterations, Map<MODALITY, String> modalityModels, int workerTimeoutSeconds) {
         this.engine = engine;
         this.client = client;
         this.platform = platform;
@@ -152,6 +160,7 @@ final class AgentManager {
         this.progress = safe(progress);
         this.maxIterations = maxIterations;
         this.modalityModels = Map.copyOf(modalityModels);
+        this.workerTimeoutSeconds = workerTimeoutSeconds;
         this.controlTools = List.of(new SpawnAgentTool(this::spawn), new FinishTaskTool());
     }
 
@@ -256,17 +265,45 @@ final class AgentManager {
         this.progress.accept("Assigned " + agentId + " (" + type.key() + ", " + modality.key() + "): " + preview(task));
 
         String model = (modality == MODALITY.TEXT) ? this.modelId : this.modalityModels.getOrDefault(modality, this.modelId);
-        return this.engine.runAgent(this.platform, model, this.account, agentPrompt(type, task), this.providedTools, this.interceptor)
-                .thenApply(response -> {
-                    count(response.promptTokens(), response.completionTokens(), response.totalTokens());
-                    this.progress.accept(agentId + " finished its task.");
-                    return response.content();
-                })
-                .exceptionally(e -> {
-                    String reason = rootMessage(e);
-                    this.progress.accept(agentId + " failed: " + reason);
-                    return "Agent failed: " + reason;
+
+        // Whichever settles first wins: the agent's answer, its failure, or
+        // the timeout. A late answer after a timeout is dropped, so the
+        // manager never hears from that agent twice.
+        CompletableFuture<String> report = new CompletableFuture<>();
+        this.engine.runAgent(this.platform, model, this.account, agentPrompt(type, task), this.providedTools, this.interceptor)
+                .whenComplete((response, error) -> {
+                    if (error == null) {
+                        if (report.complete(response.content())) {
+                            count(response.promptTokens(), response.completionTokens(), response.totalTokens());
+                            this.progress.accept(agentId + " finished its task.");
+                        }
+                    } else {
+                        String reason = rootMessage(error);
+                        if (report.complete("Agent failed: " + reason)) {
+                            this.progress.accept(agentId + " failed: " + reason);
+                        }
+                    }
                 });
+
+        if (this.workerTimeoutSeconds > 0) {
+            CompletableFuture.delayedExecutor(this.workerTimeoutSeconds, TimeUnit.SECONDS).execute(() -> {
+                if (report.complete(timeoutReport(agentId, this.workerTimeoutSeconds))) {
+                    this.progress.accept(agentId + " timed out after " + this.workerTimeoutSeconds + "s.");
+                }
+            });
+        }
+        return report;
+    }
+
+    /**
+     * Builds the report the manager receives from an agent that ran out of time.
+     *
+     * @param agentId The agent.
+     * @param seconds How long it was given.
+     * @return The timeout report.
+     */
+    static String timeoutReport(String agentId, int seconds) {
+        return "Timeout: worker '" + agentId + "' did not finish its task within " + seconds + "s, so it has no answer.";
     }
 
     /**
@@ -319,6 +356,8 @@ final class AgentManager {
         if (!reports.isEmpty()) {
             text.append("\n\n--- Reports from your agents so far ---\n").append(reports)
                     .append("---\nAgent ids already used: ").append(String.join(", ", this.usedIds))
+                    .append("\nA report starting with 'Timeout:' means that worker ran out of time and has no answer; ")
+                    .append("spawn a new agent to retry it, or answer with what you have.")
                     .append("\nSpawn more agents if anything is still missing; otherwise call finish_task.");
         }
         return text.toString();
