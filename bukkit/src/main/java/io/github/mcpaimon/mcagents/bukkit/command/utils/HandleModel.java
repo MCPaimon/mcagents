@@ -12,9 +12,9 @@ import java.util.List;
  * caller talks to.
  *
  * <p>OpenRouter is the only platform MCAgents talks to, so a session is
- * described by its model alone. Without a selection a caller runs on the first
- * model listed under {@code openrouter.models}, which is why this command is
- * optional rather than a prerequisite.</p>
+ * described by its model alone. Without a selection a caller runs on the
+ * server default, {@code agents.text}, which is why this command is optional
+ * rather than a prerequisite.</p>
  *
  * <p>Called with no model, it lists what the server offers.</p>
  */

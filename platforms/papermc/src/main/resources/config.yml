@@ -118,15 +118,3 @@ database:
   api:
     url: "http://localhost:3000"
     token: "your-api-token"
-
-# OpenRouter (https://openrouter.ai) is the only AI platform MCAgents talks to,
-# and its endpoint is built in. Every caller authenticates with its own
-# OpenRouter API key.
-openrouter:
-  # Further models offered by '/agents model set <model>', registered on
-  # startup next to 'agents.text', which stays the server default. Add one
-  # entry per model, for example:
-  #
-  #   models:
-  #     - deepseek/deepseek-v4-flash
-  models: []

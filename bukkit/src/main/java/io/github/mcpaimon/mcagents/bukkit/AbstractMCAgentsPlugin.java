@@ -410,8 +410,7 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     }
 
     /**
-     * Registers the model of every modality under {@code agents}, every model
-     * listed under {@code openrouter.models} in {@code config.yml}, and every
+     * Registers the model of every modality under {@code agents} and every
      * alternative model in {@code modalities/}, skipping the ones already
      * stored, and makes {@code agents.text} the server default.
      *

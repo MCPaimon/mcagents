@@ -35,8 +35,8 @@ import java.util.Map;
  * getters, such as {@code getAgentsText()} and {@code getAgentsToken()}.</p>
  *
  * <p>Configurations written before these blocks existed keep working: a
- * missing {@code agents.text} falls back to the old {@code agents.model}, then
- * to the first entry of {@code openrouter.models}; a missing
+ * missing {@code agents.text} falls back to the old {@code agents.model}; a
+ * missing
  * {@code agents.token} falls back to the old {@code server_openrouter_api_key};
  * any other missing modality runs on {@value #DEFAULT_MODEL}.</p>
  *
@@ -158,23 +158,12 @@ public record AgentsConfig(String model, String token, List<String> models, bool
      * @return The resolved settings.
      */
     public static AgentsConfig read(ConfigurationSection config) {
-        List<String> extra = new ArrayList<>();
-        for (String entry : config.getStringList("openrouter.models")) {
-            String model = normalizeModel(entry);
-            if (!model.isEmpty()) {
-                extra.add(model);
-            }
-        }
-
         // isSet ignores the defaults Bukkit layers under the file, so only a
         // value the operator wrote counts; an older file keeps the model it had.
         String textPath = "agents." + Modality.TEXT.key();
         String model = config.isSet(textPath) ? normalizeModel(config.getString(textPath)) : "";
         if (model.isEmpty() && config.isSet(LEGACY_MODEL_PATH)) {
             model = normalizeModel(config.getString(LEGACY_MODEL_PATH));
-        }
-        if (model.isEmpty() && !extra.isEmpty()) {
-            model = extra.get(0);
         }
         if (model.isEmpty()) {
             model = DEFAULT_MODEL;
@@ -193,11 +182,6 @@ public record AgentsConfig(String model, String token, List<String> models, bool
             String value = modalities.get(modality);
             if (!models.contains(value)) {
                 models.add(value);
-            }
-        }
-        for (String entry : extra) {
-            if (!models.contains(entry)) {
-                models.add(entry);
             }
         }
 
