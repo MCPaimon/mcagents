@@ -33,6 +33,10 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
     private static final int MAX_RETRIES = 3;
     /** Base back-off (ms); the delay grows linearly per attempt. */
     private static final long RETRY_BACKOFF_MILLIS = 300L;
+    /** Sent as {@code HTTP-Referer} so OpenRouter-style providers can attribute the traffic. */
+    private static final String HTTP_REFERER = "https://github.com/MCPaimon";
+    /** Sent as {@code X-Title} alongside the referer. */
+    private static final String X_TITLE = "MCAgents";
 
     /**
      * The HTTP client every platform call is issued on. Shared across calls so
@@ -311,6 +315,8 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
                         .uri(URI.create(targetUrl))
                         .header("Content-Type", "application/json")
                         .header("Authorization", "Bearer " + account.token())
+                        .header("HTTP-Referer", HTTP_REFERER)
+                        .header("X-Title", X_TITLE)
                         .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody), StandardCharsets.UTF_8))
                         .build();
 
@@ -412,6 +418,8 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
                         .uri(URI.create(targetUrl))
                         .header("Content-Type", "application/json")
                         .header("Authorization", "Bearer " + account.token())
+                        .header("HTTP-Referer", HTTP_REFERER)
+                        .header("X-Title", X_TITLE)
                         .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody), StandardCharsets.UTF_8))
                         .build();
 
@@ -493,6 +501,8 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
                         .uri(URI.create(targetUrl))
                         .header("Content-Type", "application/json")
                         .header("Authorization", "Bearer " + account.token())
+                        .header("HTTP-Referer", HTTP_REFERER)
+                        .header("X-Title", X_TITLE)
                         .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody), StandardCharsets.UTF_8))
                         .build();
 
@@ -579,6 +589,8 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
                         .uri(URI.create(targetUrl))
                         .header("Content-Type", "application/json")
                         .header("Authorization", "Bearer " + account.token())
+                        .header("HTTP-Referer", HTTP_REFERER)
+                        .header("X-Title", X_TITLE)
                         .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody), StandardCharsets.UTF_8))
                         .build();
 
@@ -630,6 +642,8 @@ public class MCAgentsAPIClient implements MCAgentsProvider.IAIWorkflowClient {
                         .uri(URI.create(targetUrl))
                         .header("Content-Type", "application/json")
                         .header("Authorization", "Bearer " + account.token())
+                        .header("HTTP-Referer", HTTP_REFERER)
+                        .header("X-Title", X_TITLE)
                         .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(requestBody), StandardCharsets.UTF_8))
                         .build();
 
