@@ -19,6 +19,39 @@ Beyond the built-in set, the plugin dynamically loads and executes external
 scripts (`.py`, `.sh`, `.bat`) mapped through Markdown definitions, so a server
 can add its own tools without writing Java.
 
+## Managers and agents
+
+Every prompt runs in a session of its own, with a **manager** agent that never
+does the work itself, even when the prompt is a single step. The manager is
+offered only two tools:
+
+- `spawn_agent` — hands one task to a new agent. It takes `agent-id` (unique
+  within the session, so a problem can always be traced to one agent), `type`,
+  `modality` and `task`. Several calls in one turn run their agents in
+  parallel.
+- `finish_task` — ends the session once the agents' reports answer the prompt.
+
+Each agent runs the tool workflow below on its own task, and answers only the
+manager. The manager reads the reports, assigns more work if anything is
+missing, and writes the final answer. If its first round assigns nothing, the
+whole prompt goes to one `executor` agent. A caller can pass a progress
+listener (see [Extensions](extensions.md)) to hear when each agent is assigned
+and when it reports back. No two sessions share a manager, so no two players or
+operations do either.
+
+The agent types are listed in `AGENT_TYPE` in the `tools` module:
+
+| Group | Types |
+|---|---|
+| Management and control | `orchestrator`, `planner`, `router` |
+| Execution and processing | `executor`, `generator`, `analyzer`, `extractor`, `summarizer`, `translator` |
+| Validation and monitoring | `monitor`, `auditor`, `validator`, `critic` |
+
+The nine modalities are listed in `MODALITY`. MCAgents is chat based, so only
+`text`, `decisions`, `embeddings` and `rerank` are available. Asking for any
+other modality answers `This {modality} service is not available.` without
+spawning an agent.
+
 ## The tool workflow
 
 To keep token usage low, a prompt is resolved through a staged funnel instead
@@ -28,7 +61,7 @@ of sending every tool definition on every call:
 2. **Tool shortlist** — the AI is shown only the *names and descriptions* of the
    tools in those categories (never their JSON schemas) and picks the relevant ones.
 3. **Loop** — after any tools run, the workflow loops so the AI can request more
-   categories or tools until it has enough to answer.
+   categories or tools until it has enough to answer, or calls `finish_task`.
 4. **Tool call** — only the shortlisted tools are sent with their full bodies
    (name, description, and JSON schema), so the model produces concrete calls;
    the results are then summarised for the caller.

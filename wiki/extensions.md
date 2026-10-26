@@ -28,10 +28,17 @@ universal template.
 
 | Through the provider | Does |
 |---|---|
-| `provider.sendPrompt(type, id, model, prompt)` | Runs the full staged tool workflow and returns the answer. |
-| `provider.sendPromptWithTools(type, id, model, prompt, tools)` | The same, restricted to an explicit tool set. |
+| `provider.sendPrompt(type, id, model, prompt)` | Runs a manager and its agents on the prompt and returns the answer. |
+| `provider.sendPromptWithTools(type, id, model, prompt, tools)` | The same, with the agents restricted to an explicit tool set. |
 | `provider.continueChat(type, id, model, history, message)` | One conversational call carrying the prior turns, shaped so OpenRouter's prompt cache can reuse them. |
-| `provider.continueChatWithTools(type, id, model, history, message)` | The same with the tool workflow available. |
+| `provider.continueChatWithTools(type, id, model, history, message)` | The same, answered by a manager and its agents with tools available. |
+
+`sendPrompt`, `sendPromptWithTools` and `continueChatWithTools` each also take a
+trailing `Consumer<String> progress`, in both the account form and the
+`AICredential` form. It receives the manager's progress reports as they happen
+(an agent was assigned, an agent finished), so a player waiting on a long
+answer can see what is being done. Pass `null`, or use the shorter overloads,
+to receive none. See [Managers and agents](tools.md#managers-and-agents).
 | `provider.resolveCredential(type, id)` | The model and key that caller runs on, without sending anything. |
 
 The `type` is the caller type, and it decides whose key is spent — see
