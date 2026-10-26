@@ -51,7 +51,8 @@ enable time and installs the matching one, which is why a single shaded
 - **Caller-type API key resolution** — one rule deciding whose key a request spends, extensible to new kinds of owner. See [API key resolution](keys.md).
 - **Account management tools** — setting, changing, getting, and deleting OpenRouter API keys per caller type.
 - **System configuration tools** — registering new OpenRouter models dynamically.
-- **The staged tool workflow** — category selection, tool selection, execution, and prompt caching, shared by every plugin built on the provider.
+- **Managers and agents** — a manager per prompt that hands the work to agents through `spawn_agent` and ends with `finish_task`. See [Tools](tools.md#managers-and-agents).
+- **The staged tool workflow** — category selection, tool selection, execution, and prompt caching, run by every agent and shared by every plugin built on the provider.
 - **Dynamic categories** — management categories created automatically from `categories.json`.
 - **Custom external tools** — external scripts (`.py`, `.sh`, `.bat`) mapped via Markdown definitions.
 - **Reusable prompt registry** — JSON-backed server prompts and per-account prompts, optionally limited to specific tools.

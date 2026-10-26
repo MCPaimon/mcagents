@@ -11,7 +11,7 @@ overview; every detail lives here, one page per topic.
 | [Configuration](configuration.md) | `config.yml` in full — the OpenRouter models, the server API key, key encryption, and every database backend. |
 | [API key resolution](keys.md) | Which key a request spends, why anything running as the server falls back to `agents.token`, and how to add a caller type of your own. |
 | [Commands](commands.md) | Both `/agents` subcommands, the permission nodes, and what replaced the old `/ai` surface. |
-| [Tools](tools.md) | The built-in AI tools, the staged tool workflow, and prompt caching. |
+| [Tools](tools.md) | The built-in AI tools, managers and agents, the staged tool workflow, and prompt caching. |
 | [Prompts](prompts.md) | The data files in `plugins/MCAgents/`, server prompts, account prompts, and tool suggestions. |
 | [Architecture](architecture.md) | `MCAgentsProvider`, the module boundary, and the test that enforces it. |
 | [Extensions](extensions.md) | How another plugin adds its own tools, and the migration notes for 4.0.0, 5.0.0, and 6.0.0. |

@@ -117,15 +117,26 @@ and decrypted on the way out, so a backend never holds a key in plain text.
 Change it before the first start and keep it: rotating it makes every already
 stored key unreadable, and their owners have to set them again.
 
-## The tool workflow
+## The workflow
 
 ```yaml
-max_workflow_iterations: 5
+max_workflow_iterations: 5        # or: infinite
 ```
 
-Bounds the staged tool workflow — category selection, tool selection, execution,
-repeat — so a tool loop cannot run forever. It applies to every plugin built on
-the provider, because they all run through the same engine inside MCAgents.
+Every prompt is answered by a manager and the agents it spawns (see
+[Managers and agents](tools.md#managers-and-agents)). This value bounds both
+loops: the manager's rounds of assignments, and each agent's staged tool
+workflow (category selection, tool selection, execution, repeat).
+
+Set a number, or `infinite` to let the manager and its agents loop as long as
+they need, until they call `finish_task`. A value below one, or one that is
+neither a number nor `infinite`, falls back to `5`. It applies to every plugin
+built on the provider, because they all run through the same engine inside
+MCAgents.
+
+Agents run on the model of their modality: text agents on the caller's own
+model, and decisions, embeddings and rerank agents on `agents.decisions`,
+`agents.embeddings` and `agents.rerank`.
 
 ## Databases
 
