@@ -4,6 +4,7 @@ import io.github.mcpaimon.mcagents.bukkit.command.MCAgentsCommand;
 import io.github.mcpaimon.mcagents.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.mcagents.bukkit.tabcompleter.MCAgentsTabCompleter;
 import io.github.mcpaimon.mcagents.bukkit.tools.AddPromptToolsTool;
+import io.github.mcpaimon.mcagents.bukkit.tools.AskGlobalTool;
 import io.github.mcpaimon.mcagents.bukkit.tools.ChangeTokenTool;
 import io.github.mcpaimon.mcagents.bukkit.tools.CreateModel;
 import io.github.mcpaimon.mcagents.bukkit.tools.CreatePromptTool;
@@ -82,6 +83,13 @@ public final class MCAgentsCore {
         provider.registerTool(new GetTokenTool(provider));
         provider.registerTool(new CreatePromptTool(provider));
         provider.registerTool(new AddPromptToolsTool(provider));
+
+        // The second brain: only with database.type central, where the central
+        // server's own agent is there to ask.
+        if (provider.isGlobalAgentAvailable()) {
+            provider.registerCategory(AskGlobalTool.CATEGORY, AskGlobalTool.CATEGORY_DESCRIPTION);
+            provider.registerTool(new AskGlobalTool(provider));
+        }
 
         // 4. Load custom script tools from the external directory
         File customToolsDir = new File(mcagentsDir, "tools");
