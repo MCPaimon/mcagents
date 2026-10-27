@@ -69,7 +69,7 @@ class CentralBrainClientTest {
         status = 200;
         reply = "{\"answer\":\"Diamonds sit lowest at Y -59.\",\"sources\":[{\"type\":\"web\",\"title\":\"Wiki\",\"ref\":\"https://minecraft.wiki\"}],\"model\":\"m\",\"steps\":2,\"total_tokens\":10}";
 
-        String answer = client().ask("Where are diamonds?", "sk-or-player", "openrouter/free").join();
+        String answer = client().ask("Where are diamonds?", "sk-or-player", "openrouter/free", null).join();
 
         JsonObject sent = JsonParser.parseString(received.get()).getAsJsonObject();
         assertEquals("Where are diamonds?", sent.get("question").getAsString());
@@ -85,8 +85,20 @@ class CentralBrainClientTest {
         status = 200;
         reply = "{\"answer\":\"ok\",\"sources\":[]}";
 
-        assertEquals("ok", client().ask("q", "k", " ").join());
+        assertEquals("ok", client().ask("q", "k", " ", null).join());
         assertTrue(!JsonParser.parseString(received.get()).getAsJsonObject().has("model"));
+        assertTrue(!JsonParser.parseString(received.get()).getAsJsonObject().has("api_url"));
+    }
+
+    @Test
+    @DisplayName("Sends api_url when openrouter.url points at another service")
+    void sendsCustomApiUrl() {
+        status = 200;
+        reply = "{\"answer\":\"ok\",\"sources\":[]}";
+
+        assertEquals("ok", client().ask("q", "k", null, "https://ai.example.com/v1").join());
+        assertEquals("https://ai.example.com/v1",
+                JsonParser.parseString(received.get()).getAsJsonObject().get("api_url").getAsString());
     }
 
     @Test
@@ -95,7 +107,7 @@ class CentralBrainClientTest {
         status = 502;
         reply = "{\"error\":{\"code\":\"ai_api_failed\",\"message\":\"The AI API failed.\"}}";
 
-        assertEquals("Error: The central server answered HTTP 502: The AI API failed.", client().ask("q", "k", null).join());
+        assertEquals("Error: The central server answered HTTP 502: The AI API failed.", client().ask("q", "k", null, null).join());
     }
 
     @Test
@@ -104,7 +116,7 @@ class CentralBrainClientTest {
         int port = server.getAddress().getPort();
         server.stop(0);
 
-        String answer = new CentralBrainClient("http://127.0.0.1:" + port, "t", 2).ask("q", "k", null).join();
+        String answer = new CentralBrainClient("http://127.0.0.1:" + port, "t", 2).ask("q", "k", null, null).join();
 
         assertTrue(answer.startsWith("Error: Could not reach the central server"), answer);
     }

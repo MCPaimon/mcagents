@@ -20,7 +20,8 @@ import java.util.concurrent.CompletableFuture;
  * central server runs a second agent that can search the network-wide knowledge store (MCLog's
  * log and the knowledge pages) and the web. This client hands that second agent one question
  * at {@code POST /api/mcagents/ask_global}, together with the caller's own OpenRouter key, which
- * the central server spends for that one request and never stores.</p>
+ * the central server spends for that one request and never stores, and, when {@code openrouter.url}
+ * is set to another service, that service's URL.</p>
  *
  * <p>Every failure — an unreachable server, a non-2xx status, a body that is not the expected
  * shape — becomes an {@code Error: ...} string rather than an exception, because the answer is
@@ -77,14 +78,19 @@ public final class CentralBrainClient {
      * @param question The question, in plain language.
      * @param token    The caller's own OpenRouter API key, spent by the central agent.
      * @param model    The model the central agent should run on, or {@code null} for its default.
+     * @param apiUrl   The OpenRouter-compatible API the key belongs to, or {@code null} for the
+     *                 central server's own. The central server refuses a private or local address.
      * @return The answer followed by its sources, or a line starting with {@code Error:}.
      */
-    public CompletableFuture<String> ask(String question, String token, String model) {
+    public CompletableFuture<String> ask(String question, String token, String model, String apiUrl) {
         JsonObject body = new JsonObject();
         body.addProperty("question", question);
         body.addProperty("token", token);
         if (model != null && !model.isBlank()) {
             body.addProperty("model", model);
+        }
+        if (apiUrl != null && !apiUrl.isBlank()) {
+            body.addProperty("api_url", apiUrl);
         }
 
         HttpRequest request;
