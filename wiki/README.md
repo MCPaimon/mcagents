@@ -23,6 +23,7 @@ first. The Release workflow attaches it to that version's GitHub release.
 
 | Version | Released | Notes |
 |---|---|---|
+| 6.6.0 | 2026-10-27 | [CHANGELOG](logs/6/6/0/CHANGELOG.md) |
 | 6.5.1 | 2026-10-26 | [CHANGELOG](logs/6/5/1/CHANGELOG.md) |
 | 6.5.0 | 2026-10-26 | [CHANGELOG](logs/6/5/0/CHANGELOG.md) |
 | 6.4.0 | 2026-10-26 | [CHANGELOG](logs/6/4/0/CHANGELOG.md) |
