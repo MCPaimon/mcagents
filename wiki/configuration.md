@@ -4,10 +4,10 @@ Everything on this page lives in `plugins/MCAgents/config.yml`.
 
 ## The AI platform
 
-MCAgents talks to exactly one AI provider: **OpenRouter**. Its endpoint is built
-in, so nothing has to be registered and no command takes a platform argument.
-Models remain configurable, because OpenRouter serves many of them behind that
-single endpoint:
+MCAgents talks to exactly one AI provider: **OpenRouter**, or any service that
+speaks the same API. Nothing has to be registered and no command takes a platform
+argument. Models remain configurable, because OpenRouter serves many of them
+behind that single endpoint:
 
 ```yaml
 agents:
@@ -32,6 +32,30 @@ request. Model identifiers are lower-cased when they are read.
 A file written before the modalities existed keeps working: when `agents.text` is
 missing, its `agents.model` is read as the text model. Any other missing modality
 runs on `openrouter/free`. Every modality's model is registered on startup.
+
+### Your own OpenRouter-compatible service
+
+`openrouter.url` is the base URL every AI request goes to:
+
+```yaml
+openrouter:
+  url: "https://openrouter.ai/api/v1"
+```
+
+Point it at your own service, or any other that serves the same API
+(`/chat/completions`, `/models`, `/embeddings`), and every request goes there
+instead: player keys set with `/agents token set` and `agents.token` are sent to
+that service, and the model names under `agents` must be ones it knows. A
+trailing slash is ignored, and a blank or missing value means OpenRouter. The
+URL is read on start; the platform row in storage keeps the URL it was first
+created with, and this setting is laid over it, so switching services needs a
+restart and nothing else.
+
+With `database.type: central`, `ask_global` also sends this URL to the central
+server as `api_url`, so the central agent spends the caller's key at the service
+it belongs to. The central server refuses a private or local address there
+(`localhost`, `10.x`, `192.168.x`, ...), so a service only your game server can
+reach works for MCAgents' own agents but not for `ask_global`.
 
 ## Alternative models per modality
 
