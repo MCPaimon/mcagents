@@ -14,6 +14,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executor;
 import java.util.logging.Level;
@@ -367,14 +368,24 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
      * Reads the connection settings of one database type from
      * {@code database.<type>}.
      *
+     * <p>The central server is the exception: its settings live in the
+     * top-level {@code central_server} block every plugin on the network
+     * shares. A config.yml from before that block still works, because
+     * {@code database.api} (and {@code database.central}) are read underneath
+     * it.</p>
+     *
      * @param type The configured database type.
      * @return The settings of that section, empty when the section is absent.
      */
     private Map<String, Object> readDatabaseOptions(String type) {
         Map<String, Object> options = new HashMap<>();
-        ConfigurationSection section = getConfig().getConfigurationSection("database." + type);
-        if (section != null) {
-            options.putAll(section.getValues(false));
+        String normalized = type == null ? "" : type.trim().toLowerCase(Locale.ROOT);
+        if (normalized.equals("central") || normalized.equals("api")) {
+            putSection(options, "database.api");
+            putSection(options, "database.central");
+            putSection(options, "central_server");
+        } else {
+            putSection(options, "database." + type);
         }
 
         // SQLite stores a file name; resolve it against the data folder, which
@@ -384,6 +395,20 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
         options.put("file", new File(getDataFolder(), fileName).getAbsolutePath());
 
         return options;
+    }
+
+    /**
+     * Copies one configuration section's values into the options, overriding
+     * any key an earlier section set.
+     *
+     * @param options The options being built.
+     * @param path    The section path; an absent section adds nothing.
+     */
+    private void putSection(Map<String, Object> options, String path) {
+        ConfigurationSection section = getConfig().getConfigurationSection(path);
+        if (section != null) {
+            options.putAll(section.getValues(false));
+        }
     }
 
     /**

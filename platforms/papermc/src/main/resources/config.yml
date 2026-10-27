@@ -106,6 +106,10 @@ agents:
   transcription: openrouter/free
   audio: openrouter/free
 
+# Where MCAgents keeps platforms, models, accounts, sessions, prompts and logs.
+# type: sqlite (default), mysql, postgresql, mongodb, or central. "central"
+# stores everything on the central server configured in 'central_server'
+# below. ("api" is the old name for central and still works.)
 database:
   type: "sqlite"
   sqlite:
@@ -125,7 +129,14 @@ database:
   mongodb:
     uri: "mongodb://localhost:27017"
     database: "mcagents"
-  # Remote central API server (server-expressjs). Used when type is "api".
-  api:
-    url: "http://localhost:3000"
-    token: "your-api-token"
+
+# Central server (MCEngine/server-expressjs), used when database.type is
+# "central". Every game server on the network, and every plugin on it, points
+# at the same deployment.
+central_server:
+  # Base URL of the central server (no trailing slash)
+  url: "https://api.server.com"
+  # Bearer token matching the central server SERVER_API_TOKEN value
+  token: ""
+  # HTTP request timeout in seconds
+  timeout_seconds: 120
