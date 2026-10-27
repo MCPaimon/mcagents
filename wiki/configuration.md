@@ -156,25 +156,31 @@ logs in the backend selected by `database.type`:
 | `mysql` | MySQL or MariaDB server (`database.mysql.*`). |
 | `postgresql` | PostgreSQL server (`database.postgresql.*`). |
 | `mongodb` | MongoDB server (`database.mongodb.uri`, `database.mongodb.database`). |
-| `api` | The central API server (see below). |
+| `central` | The central server (see below). `api` is its old name and still works. |
 
-## Central API server
+## Central server
 
 MCAgents is the core plugin of the MCPaimon ecosystem and can store its data on
-the central API server ([`MCEngine/server-expressjs`](https://github.com/MCEngine/server-expressjs))
+the central server ([`MCEngine/server-expressjs`](https://github.com/MCEngine/server-expressjs))
 so that multiple Minecraft servers share one platform, account, session, prompt,
-and log store. Set the database type to `api`:
+and log store. Set the database type to `central` and fill in the top-level
+`central_server` block, which has the same shape in every plugin on the network:
 
 ```yaml
 database:
-  type: "api"
-  api:
-    url: "http://localhost:3000"
-    token: "your-api-token"
+  type: "central"
+
+central_server:
+  url: "https://api.server.com"
+  token: ""            # the central server's SERVER_API_TOKEN
+  timeout_seconds: 120
 ```
 
-The backend behind that type talks to the server under the `/api/mcagents`
-route using a Bearer token; like every backend it is internal to the `common`
-module and reached only through `MCAgentsProvider`. A plugin that builds on
+The client lives in `io.github.mcpaimon.mcagents.common.central` and talks to
+the server under `/api/mcagents` with the token as a Bearer token; like every
+backend it is internal to the `common` module and reached only through
+`MCAgentsProvider`. A config.yml from before 6.6.0 that says `type: "api"` with
+a `database.api` block keeps working: `api` is read as `central`, and
+`database.api` is read underneath `central_server`. A plugin that builds on
 MCAgents only adds tools — it does not need a route of its own on the central
 server.
