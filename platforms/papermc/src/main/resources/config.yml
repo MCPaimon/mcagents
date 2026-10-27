@@ -109,7 +109,9 @@ agents:
 # Where MCAgents keeps platforms, models, accounts, sessions, prompts and logs.
 # type: sqlite (default), mysql, postgresql, mongodb, or central. "central"
 # stores everything on the central server configured in 'central_server'
-# below. ("api" is the old name for central and still works.)
+# below, and turns on the 'ask_global' tool, which asks the central server's
+# own agent. ("api" is the old name for central; it stores data centrally but
+# does not turn on ask_global.)
 database:
   type: "sqlite"
   sqlite:
@@ -138,5 +140,6 @@ central_server:
   url: "https://api.server.com"
   # Bearer token matching the central server SERVER_API_TOKEN value
   token: ""
-  # HTTP request timeout in seconds
+  # HTTP request timeout in seconds. ask_global waits on the central server's
+  # own agent, so keep this generous.
   timeout_seconds: 120
