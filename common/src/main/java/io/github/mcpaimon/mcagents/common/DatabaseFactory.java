@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.common;
 
 import io.github.mcpaimon.mcagents.api.database.IAIDatabase;
+import io.github.mcpaimon.mcagents.common.central.CentralBrainClient;
 import io.github.mcpaimon.mcagents.common.central.MCAgentsAPI;
 import io.github.mcpaimon.mcagents.common.database.mongodb.MCAgentsMongoDB;
 import io.github.mcpaimon.mcagents.common.database.mysql.MCAgentsMySQL;
@@ -73,6 +74,29 @@ final class DatabaseFactory {
                 intOption(options, "timeout_seconds", 120));
             default -> throw new IllegalArgumentException("Unknown database.type: " + type);
         };
+    }
+
+    /**
+     * Builds the client for the central server's own agent, the one
+     * {@code ask_global} talks to.
+     *
+     * <p>Only {@code database.type: central} turns it on. The old name
+     * {@code api} keeps the storage working but not the agent: asking the
+     * central brain is a central-server feature, opted into by name.</p>
+     *
+     * @param type    The configured database type.
+     * @param options The connection settings for that type.
+     * @return The client, or {@code null} when the type is not {@code central}.
+     */
+    static CentralBrainClient brain(String type, Map<String, Object> options) {
+        String normalized = type == null ? "" : type.trim().toLowerCase(Locale.ROOT);
+        if (!normalized.equals("central")) {
+            return null;
+        }
+        return new CentralBrainClient(
+            stringOption(options, "url", "http://localhost:3000"),
+            stringOption(options, "token", ""),
+            intOption(options, "timeout_seconds", 120));
     }
 
     /**

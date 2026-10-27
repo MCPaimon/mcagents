@@ -3,6 +3,7 @@ package io.github.mcpaimon.mcagents.common;
 import io.github.mcpaimon.mcagents.api.database.IAIDatabase;
 import io.github.mcpaimon.mcagents.api.model.*;
 import io.github.mcpaimon.mcagents.api.provider.IAIAccountProvider;
+import io.github.mcpaimon.mcagents.common.central.CentralBrainClient;
 import io.github.mcpaimon.mcagents.common.client.MCAgentsAPIClient;
 import io.github.mcpaimon.mcagents.common.utils.AIWorkflowEngine;
 import io.github.mcpaimon.mcagents.common.utils.AccountManager;
@@ -157,6 +158,12 @@ public class MCAgentsProvider {
     private final Logger logger;
 
     /**
+     * The client for the central server's own agent, or {@code null} unless
+     * {@code database.type} is {@code central}.
+     */
+    private CentralBrainClient centralBrain;
+
+    /**
      * Constructs a provider around a backend and a workflow client.
      *
      * <p>Package-private on purpose. A backend is built by
@@ -214,7 +221,53 @@ public class MCAgentsProvider {
      * @throws IllegalArgumentException When the database type is unknown.
      */
     public static MCAgentsProvider create(String type, Map<String, Object> options, String tokenSecret, int maxWorkflowIterations, Logger logger) {
-        return new MCAgentsProvider(DatabaseFactory.create(type, options), new MCAgentsAPIClient(), tokenSecret, maxWorkflowIterations, logger);
+        MCAgentsProvider provider = new MCAgentsProvider(DatabaseFactory.create(type, options), new MCAgentsAPIClient(), tokenSecret, maxWorkflowIterations, logger);
+        provider.centralBrain = DatabaseFactory.brain(type, options);
+        return provider;
+    }
+
+    /**
+     * Reports whether the central server's own agent can be asked, which is
+     * what {@code ask_global} needs.
+     *
+     * <p>True only when {@code database.type} is {@code central}.</p>
+     *
+     * @return True when {@link #askGlobal(String, AIAccount)} reaches the central agent.
+     */
+    public boolean isGlobalAgentAvailable() {
+        return this.centralBrain != null;
+    }
+
+    /**
+     * Hands a question to the central server's own agent — the second brain —
+     * which can search the network's knowledge store and the web.
+     *
+     * <p>The caller's own key travels with the question, so the central agent
+     * spends the same key the caller's prompt is spending; the central server
+     * never stores it. The model is the caller's selected model, or the
+     * server default when the caller has selected none.</p>
+     *
+     * @param question The question, in plain language.
+     * @param account  The account the calling prompt runs as, carrying its plain text key.
+     * @return The central agent's answer with its sources, or a line starting with {@code Error:}.
+     */
+    public CompletableFuture<String> askGlobal(String question, AIAccount account) {
+        CentralBrainClient brain = this.centralBrain;
+        if (brain == null) {
+            return CompletableFuture.completedFuture("Error: ask_global needs database.type: central.");
+        }
+        if (question == null || question.isBlank()) {
+            return CompletableFuture.completedFuture("Error: Provide a 'question'.");
+        }
+        if (account == null || account.token() == null || account.token().isBlank()) {
+            return CompletableFuture.completedFuture(MISSING_TOKEN_ERROR);
+        }
+        return getActiveSession(account.accountType(), account.accountUuid())
+                .exceptionally(e -> Optional.empty())
+                .thenCompose(session -> brain.ask(
+                        question.trim(),
+                        account.token(),
+                        session.map(AIActiveSession::modelId).orElseGet(this::getDefaultModel)));
     }
 
     /**
