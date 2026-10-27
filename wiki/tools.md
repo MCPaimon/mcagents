@@ -27,7 +27,8 @@ the central server) and a web search.
 with the caller's own OpenRouter key and model, at
 `POST /api/mcagents/ask_global`. The central server spends that key for the one
 request and never stores it, so the tool is open to every caller with no OP
-check. The answer comes back with its sources, for the local agent to use. It
+check. When `openrouter.url` points at another service, that URL goes along as
+`api_url` (see [Configuration](configuration.md#your-own-openrouter-compatible-service)). The answer comes back with its sources, for the local agent to use. It
 is listed under the `knowledge` category, which is added to `categories.json`
 the first time it is registered.
 
