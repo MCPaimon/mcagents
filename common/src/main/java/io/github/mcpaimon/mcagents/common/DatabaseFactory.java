@@ -1,7 +1,7 @@
 package io.github.mcpaimon.mcagents.common;
 
 import io.github.mcpaimon.mcagents.api.database.IAIDatabase;
-import io.github.mcpaimon.mcagents.common.database.api.MCAgentsAPI;
+import io.github.mcpaimon.mcagents.common.central.MCAgentsAPI;
 import io.github.mcpaimon.mcagents.common.database.mongodb.MCAgentsMongoDB;
 import io.github.mcpaimon.mcagents.common.database.mysql.MCAgentsMySQL;
 import io.github.mcpaimon.mcagents.common.database.postgresql.MCAgentsPostgreSQL;
@@ -33,14 +33,14 @@ final class DatabaseFactory {
      * Creates the backend matching the configured {@code database.type} value.
      *
      * <p>Supported types are {@code sqlite} (the default), {@code mysql},
-     * {@code postgresql}, {@code mongodb}, and {@code api} for the MCAgents
-     * central server. The options map carries the connection settings of the
+     * {@code postgresql}, {@code mongodb}, and {@code central} for the central
+     * server ({@code api} is still read as its old name). The options map carries the connection settings of the
      * selected type's configuration section: {@code file} for SQLite (an
      * already resolved path, because this module never guesses a plugin data
      * folder); {@code host}, {@code port}, {@code database}, {@code username},
      * and {@code password} for MySQL and PostgreSQL; {@code uri} and
-     * {@code database} for MongoDB; and {@code url} plus {@code token} for the
-     * central server.</p>
+     * {@code database} for MongoDB; and {@code url}, {@code token} and
+     * {@code timeout_seconds} for the central server.</p>
      *
      * @param type    The configured database type.
      * @param options The connection settings for that type.
@@ -67,9 +67,10 @@ final class DatabaseFactory {
             case "mongodb", "mongo" -> new MCAgentsMongoDB(
                 stringOption(options, "uri", "mongodb://localhost:27017"),
                 stringOption(options, "database", "mcagents"));
-            case "api", "central" -> new MCAgentsAPI(
+            case "central", "api" -> new MCAgentsAPI(
                 stringOption(options, "url", "http://localhost:3000"),
-                stringOption(options, "token", ""));
+                stringOption(options, "token", ""),
+                intOption(options, "timeout_seconds", 120));
             default -> throw new IllegalArgumentException("Unknown database.type: " + type);
         };
     }

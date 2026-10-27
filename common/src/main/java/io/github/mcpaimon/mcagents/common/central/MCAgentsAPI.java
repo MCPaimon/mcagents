@@ -1,4 +1,4 @@
-package io.github.mcpaimon.mcagents.common.database.api;
+package io.github.mcpaimon.mcagents.common.central;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -19,6 +19,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -47,6 +48,11 @@ public class MCAgentsAPI implements IAIDatabase {
     private final String apiToken;
 
     /**
+     * How long one request may take before it fails.
+     */
+    private final Duration timeout;
+
+    /**
      * The HTTP client used to issue requests.
      */
     private final HttpClient httpClient;
@@ -59,16 +65,18 @@ public class MCAgentsAPI implements IAIDatabase {
     /**
      * Constructs a new API backed database client.
      *
-     * @param baseUrl  The base URL of the remote API server (a trailing slash is stripped automatically).
-     * @param apiToken The Bearer token used to authenticate requests.
+     * @param baseUrl        The base URL of the remote API server (a trailing slash is stripped automatically).
+     * @param apiToken       The Bearer token used to authenticate requests.
+     * @param timeoutSeconds How long one request may take; zero or less falls back to 120 seconds.
      */
-    public MCAgentsAPI(String baseUrl, String apiToken) {
+    public MCAgentsAPI(String baseUrl, String apiToken, int timeoutSeconds) {
         if (baseUrl != null && baseUrl.endsWith("/")) {
             baseUrl = baseUrl.substring(0, baseUrl.length() - 1);
         }
         this.baseUrl = baseUrl;
         this.apiToken = apiToken == null ? "" : apiToken;
-        this.httpClient = HttpClient.newBuilder().build();
+        this.timeout = Duration.ofSeconds(timeoutSeconds > 0 ? timeoutSeconds : 120);
+        this.httpClient = HttpClient.newBuilder().connectTimeout(this.timeout).build();
         this.gson = new Gson();
     }
 
@@ -104,6 +112,7 @@ public class MCAgentsAPI implements IAIDatabase {
         try {
             HttpRequest.Builder builder = HttpRequest.newBuilder()
                     .uri(URI.create(url))
+                    .timeout(timeout)
                     .header("Content-Type", "application/json")
                     .header("Authorization", "Bearer " + apiToken);
 

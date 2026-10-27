@@ -52,7 +52,7 @@ class ArchitectureBoundaryTest {
         "\\b(IAIDatabase|MCAgentsSQLite|MCAgentsMySQL|MCAgentsPostgreSQL|MCAgentsMongoDB|MCAgentsAPI|MCAgentsAPIClient|DatabaseFactory"
             + "|AIWorkflowEngine|TokenCipher|ToolRegistry|CategoryRegistry|PromptRegistry"
             + "|PlatformResolver|AccountManager|ApiKeyResolver|ToolListParser|ConversationComposer)\\b"
-            + "|io\\.github\\.mcpaimon\\.mcagents\\.common\\.(database|client|utils)\\b");
+            + "|io\\.github\\.mcpaimon\\.mcagents\\.common\\.(database|central|client|utils)\\b");
 
     /**
      * Fails with every offending file and line when a platform source names one
