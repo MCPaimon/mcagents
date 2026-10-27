@@ -9,9 +9,30 @@
 - `create_model`: Registers a new OpenRouter model (Requires OP).
 - `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into `prompts.json`; players save personal prompts into the database. After saving, fitting tools may be suggested (see [Prompts](prompts.md)) but are never added automatically.
 - `add_prompt_tools`: Adds owner-confirmed tools to an existing prompt — `prompts.json` for the server, the account's database prompt for players. Tools are only added, never removed.
+- `ask_global`: Asks the central server's own agent a question (see [Two brains](#two-brains-ask_global)). Registered only when `database.type` is `central`.
 
 See [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the rules and template for
 creating new tools.
+
+## Two brains: `ask_global`
+
+With `database.type: central`, MCAgents runs two brains. Its own manager and
+workers answer every prompt on the game server, as always. The central server
+([`MCEngine/server-expressjs`](https://github.com/MCEngine/server-expressjs))
+runs a second agent with two tools of its own: a search over the network-wide
+knowledge store (MCLog's log from every server, plus knowledge pages added on
+the central server) and a web search.
+
+`ask_global(question)` hands one question from the first brain to the second,
+with the caller's own OpenRouter key and model, at
+`POST /api/mcagents/ask_global`. The central server spends that key for the one
+request and never stores it, so the tool is open to every caller with no OP
+check. The answer comes back with its sources, for the local agent to use. It
+is listed under the `knowledge` category, which is added to `categories.json`
+the first time it is registered.
+
+With any other `database.type` — including the old name `api` — the tool is
+not registered, so no agent ever sees it.
 
 ## Custom external tools
 

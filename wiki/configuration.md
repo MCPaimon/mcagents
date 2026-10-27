@@ -181,6 +181,8 @@ the server under `/api/mcagents` with the token as a Bearer token; like every
 backend it is internal to the `common` module and reached only through
 `MCAgentsProvider`. A config.yml from before 6.6.0 that says `type: "api"` with
 a `database.api` block keeps working: `api` is read as `central`, and
-`database.api` is read underneath `central_server`. A plugin that builds on
+`database.api` is read underneath `central_server`. `central` also registers the
+`ask_global` tool, which asks the central server's own agent (see
+[Tools](tools.md#two-brains-ask_global)); `api` does not. A plugin that builds on
 MCAgents only adds tools — it does not need a route of its own on the central
 server.
