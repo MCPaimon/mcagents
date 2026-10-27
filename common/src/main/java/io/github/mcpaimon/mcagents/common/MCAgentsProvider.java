@@ -67,7 +67,8 @@ public class MCAgentsProvider {
     public static final String OPENROUTER_NAME = PlatformResolver.OPENROUTER_NAME;
 
     /**
-     * The base URL of the OpenRouter API, the only endpoint MCAgents calls.
+     * The default base URL of the OpenRouter API, used when
+     * {@code openrouter.url} is not set.
      */
     public static final String OPENROUTER_URL = PlatformResolver.OPENROUTER_URL;
 
@@ -245,7 +246,9 @@ public class MCAgentsProvider {
      * <p>The caller's own key travels with the question, so the central agent
      * spends the same key the caller's prompt is spending; the central server
      * never stores it. The model is the caller's selected model, or the
-     * server default when the caller has selected none.</p>
+     * server default when the caller has selected none. When
+     * {@code openrouter.url} points somewhere other than OpenRouter, that URL
+     * goes too, so the central agent spends the key where it is valid.</p>
      *
      * @param question The question, in plain language.
      * @param account  The account the calling prompt runs as, carrying its plain text key.
@@ -267,7 +270,8 @@ public class MCAgentsProvider {
                 .thenCompose(session -> brain.ask(
                         question.trim(),
                         account.token(),
-                        session.map(AIActiveSession::modelId).orElseGet(this::getDefaultModel)));
+                        session.map(AIActiveSession::modelId).orElseGet(this::getDefaultModel),
+                        this.platforms.isCustomUrl() ? this.platforms.getUrl() : null));
     }
 
     /**
@@ -337,6 +341,29 @@ public class MCAgentsProvider {
      */
     public void setWorkerTimeout(int seconds) {
         this.workflow.setWorkerTimeout(seconds);
+    }
+
+    /**
+     * Points every AI request at an OpenRouter-compatible API: {@code openrouter.url}.
+     *
+     * <p>The stored platform row keeps the URL it was created with; this one is
+     * laid over it whenever the platform is resolved, so the setting takes
+     * effect on the next request without touching storage.</p>
+     *
+     * @param url The base URL, such as {@code https://openrouter.ai/api/v1};
+     *            {@code null} or blank restores {@link #OPENROUTER_URL}.
+     */
+    public void setOpenRouterUrl(String url) {
+        this.platforms.setUrl(url);
+    }
+
+    /**
+     * Gets the base URL every AI request goes to.
+     *
+     * @return The configured {@code openrouter.url}, without a trailing slash.
+     */
+    public String getOpenRouterUrl() {
+        return this.platforms.getUrl();
     }
 
     /**

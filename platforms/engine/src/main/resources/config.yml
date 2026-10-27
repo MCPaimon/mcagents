@@ -106,6 +106,15 @@ agents:
   transcription: openrouter/free
   audio: openrouter/free
 
+# OpenRouter-compatible API every AI request goes to. Point it at your own
+# service, or any other that speaks the same API (chat completions, models,
+# embeddings), and keys set with '/agents token set' and 'agents.token' are
+# sent there instead. No trailing slash; blank means OpenRouter.
+# With database.type "central", ask_global sends this URL to the central
+# server too, which refuses a private or local address.
+openrouter:
+  url: "https://openrouter.ai/api/v1"
+
 # Where MCAgents keeps platforms, models, accounts, sessions, prompts and logs.
 # type: sqlite (default), mysql, postgresql, mongodb, or central. "central"
 # stores everything on the central server configured in 'central_server'

@@ -15,6 +15,13 @@ import java.util.concurrent.CompletableFuture;
  * server runs — so it is resolved once and cached rather than queried on every
  * prompt.</p>
  *
+ * <p>The base URL requests go to is not the stored one: it is
+ * {@code openrouter.url} from config.yml, set with {@link #setUrl(String)} and
+ * laid over the stored row each time the platform is resolved. The row is
+ * created once and kept, so changing the setting and restarting is all it takes
+ * to point MCAgents at another OpenRouter-compatible service, with no stored
+ * data to migrate.</p>
+ *
  * <p><strong>Internal.</strong> This package sits behind
  * {@link io.github.mcpaimon.mcagents.common.MCAgentsProvider}: it is public only
  * because the provider lives in the parent package, and no module outside
@@ -30,7 +37,8 @@ public final class PlatformResolver {
     public static final String OPENROUTER_NAME = "openrouter";
 
     /**
-     * The base URL of the OpenRouter API, the only endpoint MCAgents calls.
+     * The base URL of the OpenRouter API, used when {@code openrouter.url} is
+     * not set.
      */
     public static final String OPENROUTER_URL = "https://openrouter.ai/api/v1";
 
@@ -46,6 +54,12 @@ public final class PlatformResolver {
     private volatile AIPlatform openRouterPlatform;
 
     /**
+     * The base URL requests go to, without a trailing slash. Volatile for the
+     * same reason as the cached row.
+     */
+    private volatile String url = OPENROUTER_URL;
+
+    /**
      * Builds a resolver over one storage backend.
      *
      * @param database The store the platform row lives in.
@@ -55,15 +69,83 @@ public final class PlatformResolver {
     }
 
     /**
+     * Sets the base URL of the OpenRouter-compatible API every request goes to.
+     *
+     * @param url The base URL, such as {@code https://openrouter.ai/api/v1}. A
+     *            trailing slash is stripped; {@code null} or blank restores
+     *            {@link #OPENROUTER_URL}.
+     */
+    public void setUrl(String url) {
+        this.url = normalize(url);
+    }
+
+    /**
+     * Gets the base URL every request goes to.
+     *
+     * @return The configured base URL, without a trailing slash.
+     */
+    public String getUrl() {
+        return this.url;
+    }
+
+    /**
+     * Reports whether the base URL is anything other than OpenRouter's own.
+     *
+     * @return True when {@code openrouter.url} points somewhere else.
+     */
+    public boolean isCustomUrl() {
+        return !OPENROUTER_URL.equals(this.url);
+    }
+
+    /**
+     * Trims a configured URL and strips its trailing slashes, falling back to
+     * {@link #OPENROUTER_URL} when nothing is left.
+     *
+     * @param url The configured value.
+     * @return The URL to use.
+     */
+    static String normalize(String url) {
+        String value = url == null ? "" : url.trim();
+        while (value.endsWith("/")) {
+            value = value.substring(0, value.length() - 1);
+        }
+        return value.isEmpty() ? OPENROUTER_URL : value;
+    }
+
+    /**
      * Resolves the OpenRouter platform, registering it on first use.
      *
      * <p>A second caller arriving before the first has finished may repeat the
      * lookup; both then see the same stored row, so the race costs one extra
      * query and nothing else.</p>
      *
-     * @return A future completing with the stored OpenRouter platform.
+     * @return A future completing with the stored OpenRouter platform, carrying
+     *         the configured base URL.
      */
     public CompletableFuture<AIPlatform> openRouter() {
+        return stored().thenApply(this::withUrl);
+    }
+
+    /**
+     * Lays the configured base URL over a stored platform row.
+     *
+     * @param stored The row as stored.
+     * @return The same row with {@link #getUrl()} as its URL.
+     */
+    private AIPlatform withUrl(AIPlatform stored) {
+        String current = this.url;
+        if (current.equals(stored.url())) {
+            return stored;
+        }
+        return new AIPlatform(stored.id(), stored.displayName(), current, stored.createdAt(), stored.updatedAt());
+    }
+
+    /**
+     * Looks up or creates the stored OpenRouter row, cached after the first answer.
+     *
+     * @return A future completing with the row as stored.
+     */
+    private CompletableFuture<AIPlatform> stored() {
         AIPlatform cached = this.openRouterPlatform;
         if (cached != null) {
             return CompletableFuture.completedFuture(cached);
