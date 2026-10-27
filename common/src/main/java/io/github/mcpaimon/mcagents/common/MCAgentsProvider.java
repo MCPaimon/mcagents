@@ -200,7 +200,8 @@ public class MCAgentsProvider {
      *
      * @param type                  The configured database type — {@code sqlite} (the
      *                              default), {@code mysql}, {@code postgresql},
-     *                              {@code mongodb}, or {@code api}.
+     *                              {@code mongodb}, or {@code central} ({@code api} is its
+     *                              old name).
      * @param options               The connection settings of that type's configuration
      *                              section; see {@link DatabaseFactory} for the keys each
      *                              type reads. The SQLite {@code file} option must already
