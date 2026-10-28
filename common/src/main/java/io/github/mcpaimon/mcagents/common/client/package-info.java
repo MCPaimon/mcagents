@@ -8,6 +8,11 @@
  * calls, the continued chat, and the final summary — and uses prompt caching
  * where the model behind OpenRouter supports it.</p>
  *
+ * <p>The client says only what each stage asks for. The package-private
+ * {@code ChatRequests} shapes request bodies, {@code OpenRouterTransport} sends
+ * them with retries and turns provider errors into actionable messages, and
+ * {@code ChatResponses} reads usage, content, and tool calls back out.</p>
+ *
  * <p><strong>Internal.</strong> The provider constructs and owns the client, so
  * nothing outside this module references it; the boundary is enforced by
  * {@code ArchitectureBoundaryTest}.</p>
