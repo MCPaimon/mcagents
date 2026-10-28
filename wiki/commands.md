@@ -32,6 +32,21 @@ caller's own account, and a request costs the caller's own key.
 | `mcpaimon.mcagents.command.token` | `/agents token set` | `true` |
 | `mcpaimon.mcagents.command.model` | `/agents model set` | `true` |
 
+### Admin nodes
+
+MCAgents has no admin command, but two of its built-in AI tools reach past the
+caller's own account. Any plugin that runs the AI for a player — MCAgentsChat,
+for example — can call them, so they are guarded by nodes that default to `op`.
+An operator passes without the node; granting it opens the action to a player
+who is not one. Anything running as the server is always allowed.
+
+| Node | Grants | Default |
+|---|---|---|
+| `mcpaimon.mcagents.admin.model` | The `create_model` tool: register a model every account on the server can then select. | `op` |
+| `mcpaimon.mcagents.admin.token` | The `get_token`, `set_token`, `change_token`, and `delete_token` tools on another account's key. A player's own key needs no node. | `op` |
+| `mcpaimon.mcagents.admin` | Both admin nodes above. | `op` |
+| `mcpaimon.mcagents.*` | Every node on this page. | `op` |
+
 The usage listing and tab completion show only the subcommands the sender holds
 a node for, so revoking one hides it as well as blocking it.
 

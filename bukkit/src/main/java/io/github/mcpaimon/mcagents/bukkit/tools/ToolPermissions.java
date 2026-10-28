@@ -37,13 +37,20 @@ final class ToolPermissions {
     }
 
     /**
-     * Requires the caller to be the server or an online OP player.
+     * Requires the caller to be the server, an online operator, or an online
+     * player holding the given node.
      *
-     * @param account The account executing the tool.
-     * @param action  Short description of the attempted action for the error message.
+     * <p>The order follows the tool workflow in {@code TOOL_CREATOR.md}: check
+     * whether the player is an operator, then whether they hold the node, and
+     * deny otherwise. The nodes default to {@code op}, so granting one is how a
+     * server opens the action to a player who is not an operator.</p>
+     *
+     * @param account    The account executing the tool.
+     * @param permission The node that grants the action to a non-operator.
+     * @param action     Short description of the attempted action for the error message.
      * @return An error message when access is denied, otherwise empty.
      */
-    static Optional<String> requireOp(AIAccount account, String action) {
+    static Optional<String> requireOp(AIAccount account, String permission, String action) {
         if (isServer(account)) {
             return Optional.empty();
         }
@@ -58,29 +65,32 @@ final class ToolPermissions {
         if (sender == null) {
             return Optional.of("Error: Access Denied. The sender could not be verified in game, so it is not allowed to " + action + ".");
         }
-        if (!sender.isOp()) {
-            return Optional.of("Error: Access Denied. Only server operators (OP) can " + action + ".");
+        if (!sender.isOp() && !sender.hasPermission(permission)) {
+            return Optional.of("Error: Access Denied. Only server operators (OP) or players with the '"
+                    + permission + "' permission can " + action + ".");
         }
         return Optional.empty();
     }
 
     /**
-     * Requires OP status (or the server) when the tool targets an account other
-     * than the caller's own account.
+     * Requires OP status, the given node, or the server when the tool targets an
+     * account other than the caller's own account.
      *
      * @param account    The account executing the tool.
      * @param targetType The account type the tool operates on.
      * @param targetUuid The account UUID the tool operates on.
+     * @param permission The node that grants the action to a non-operator.
      * @param action     Short description of the attempted action for the error message.
      * @return An error message when access is denied, otherwise empty.
      */
-    static Optional<String> requireTargetAccess(AIAccount account, String targetType, String targetUuid, String action) {
+    static Optional<String> requireTargetAccess(AIAccount account, String targetType, String targetUuid,
+                                                String permission, String action) {
         boolean self = targetType != null && targetUuid != null
                 && targetType.equalsIgnoreCase(account.accountType())
                 && targetUuid.equalsIgnoreCase(account.accountUuid());
         if (self) {
             return Optional.empty();
         }
-        return requireOp(account, action);
+        return requireOp(account, permission, action);
     }
 }
