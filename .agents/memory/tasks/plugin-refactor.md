@@ -5,7 +5,7 @@ description: Record of the plugin-wide refactor — every command and AI tool pa
 
 # Task — Plugin refactor and command permissions
 
-*Opened on project version 6.7.0.*
+*Opened on project version 6.7.0; closed on 6.8.0.*
 
 ## Goal
 
@@ -44,9 +44,9 @@ four `plugin.yml` files.
 
 | # | Title | Branch | PR |
 |---|---|---|---|
-| 1 | Require permissions for admin tool actions | `refactor/command-permissions` | |
-| 2 | Split oversized classes | `refactor/single-responsibility` | |
-| 3 | Release 6.8.0 | `release/6.8.0` | |
+| 1 | Require permissions for admin tool actions | `refactor/command-permissions` | #61 |
+| 2 | Split oversized classes | `refactor/single-responsibility` | #62 |
+| 3 | Release 6.8.0 | `release/6.8.0` | #63 |
 
 ## Progress
 
@@ -90,3 +90,10 @@ each split delegates to new internal classes.
   plugins compile against; every body is now a one-line delegation.
 * A stale `@param platformId` that broke `:common:javadoc` was removed.
 * `ArchitectureBoundaryTest` names the new `common.utils` internals.
+
+### Task 3 — release/6.8.0
+
+* `project-version` 6.7.0 → 6.8.0, `wiki/logs/6/8/0/CHANGELOG.md`, and its row
+  in `wiki/README.md`.
+* Done: the chain merges in order by rebase; Publish and Release follow the
+  release merge.
