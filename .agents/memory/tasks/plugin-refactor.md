@@ -70,3 +70,23 @@ Audit of every command and tool path:
 * The tool checks were OP-only with no node; they now accept OP or the node.
 * `wiki/commands.md`, `wiki/tools.md`, and the `TOOL_CREATOR.md` template
   describe the admin nodes.
+
+### Task 2 — refactor/single-responsibility
+
+Every public class name, package, and public method signature is unchanged;
+each split delegates to new internal classes.
+
+| Before | After |
+|---|---|
+| `MCAgentsProvider` | `utils.PromptDispatcher` (credential and every prompt path), `utils.ModelCatalog`, `utils.AccountPromptStore`, `utils.GlobalAgent` (`ask_global`) |
+| `MCAgentsAPIClient` | `client.ChatRequests`, `client.OpenRouterTransport`, `client.ChatResponses` |
+| `AIWorkflowEngine` | `utils.AgentWorkflow` (one agent's loop) |
+| `MCAgentsAPI` | `central.CentralHttp`, `central.CentralRows` |
+| `MCAgentsMongoDB` | `mongodb.MongoDocuments`, `mongodb.MongoFilters` |
+| `AbstractMCAgentsPlugin` | `bukkit.ProviderSetup`, `bukkit.config.DatabaseOptions` |
+
+* `MCAgentsProvider` stays long (about 1300 lines) because its public
+  overloads, nested records and interfaces, and their Javadoc are the API other
+  plugins compile against; every body is now a one-line delegation.
+* A stale `@param platformId` that broke `:common:javadoc` was removed.
+* `ArchitectureBoundaryTest` names the new `common.utils` internals.
