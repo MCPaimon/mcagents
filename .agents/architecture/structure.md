@@ -41,7 +41,8 @@ configurable, because OpenRouter serves many of them behind one endpoint.
 - `MCAgentsProvider` is the single source of truth and the module's whole
   public surface. It is a facade and holds no logic of its own: the
   token cipher, the platform resolver, the account manager, the API key
-  resolver, the AI workflow engine, the tool, category, and prompt registries,
+  resolver, the prompt dispatcher, the AI workflow engine, the model catalog,
+  the account prompt store, the central agent gateway, the tool, category, and prompt registries,
   and the tool-list and conversation helpers all live in `common.utils`, which the boundary test keeps
   out of reach of bukkit and the platform modules just like `common.database`
   and `common.client`. Add a new responsibility there and delegate to it; do not

@@ -9,9 +9,10 @@ which selects the backend named by `database.type` — a concrete backend is
 never constructed by a caller.
 
 Internally the provider delegates its work to `common.utils`: the token cipher,
-the platform resolver, the account manager, the API key resolver, the workflow
-engine, the tool, category, and prompt registries, and the tool-list and
-conversation helpers. The package-private `DatabaseFactory` is the only place
+the platform resolver, the account manager, the API key resolver, the prompt
+dispatcher (a caller's credential, then the workflow), the workflow engine, the
+model catalog, the account prompt store, the central agent gateway, the tool,
+category, and prompt registries, and the tool-list and conversation helpers. The package-private `DatabaseFactory` is the only place
 that names a concrete backend.
 
 ## What MCAgents is, and is not
