@@ -14,6 +14,12 @@ import org.bukkit.command.CommandSender;
  * <p>Both subcommands default to {@code true}: setting a key and choosing a
  * model only ever affect the caller's own account, and a request costs the
  * caller's own key, so there is nothing to protect the server from.</p>
+ *
+ * <p>The {@code admin} nodes default to {@code op}. They guard what the
+ * built-in AI tools can do beyond the caller's own account: registering a model
+ * for the whole server, and reading or changing another account's key. An
+ * operator passes without them, so granting a node is how a server opens one
+ * of those actions to a player who is not an operator.</p>
  */
 public final class Permissions {
 
@@ -37,6 +43,24 @@ public final class Permissions {
      * Grants {@code /agents model set}, choosing the model the caller talks to.
      */
     public static final String COMMAND_MODEL = COMMAND + ".model";
+
+    /**
+     * Parent of every administrative node. Granting it grants each child below.
+     */
+    public static final String ADMIN = PREFIX + "admin";
+
+    /**
+     * Grants the {@code create_model} tool, registering a model every account on
+     * the server can then select.
+     */
+    public static final String ADMIN_MODEL = ADMIN + ".model";
+
+    /**
+     * Grants the token tools ({@code get_token}, {@code set_token},
+     * {@code change_token}, {@code delete_token}) on an account other than the
+     * caller's own.
+     */
+    public static final String ADMIN_TOKEN = ADMIN + ".token";
 
     /**
      * Prevents instantiation: this class is a holder of permission node constants.

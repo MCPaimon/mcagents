@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
 import io.github.mcpaimon.mcagents.api.model.AIAccount;
+import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.tools.AITool;
 import io.github.mcpaimon.mcagents.bukkit.event.CreateModelEvent;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
@@ -14,7 +15,7 @@ import java.util.function.Supplier;
 
 /**
  * Tool to create and register a new OpenRouter model.
- * Logic: Requires OP status (if executed by player) to execute. Prevents creating duplicate models.
+ * Logic: Requires OP status or {@code mcpaimon.mcagents.admin.model} (if executed by a player) to execute. Prevents creating duplicate models.
  */
 public class CreateModel implements AITool {
 
@@ -48,7 +49,7 @@ public class CreateModel implements AITool {
     /** {@inheritDoc} */
     @Override
     public String getDescription() {
-        return "Registers an OpenRouter model name into the local server database. This tool DOES NOT train or create actual AI models externally; it only saves the string identifier (e.g., 'deepseek/deepseek-v4-flash') locally for the Minecraft plugin to use. Requires OP status. Provide 'modelId'.";
+        return "Registers an OpenRouter model name into the local server database. This tool DOES NOT train or create actual AI models externally; it only saves the string identifier (e.g., 'deepseek/deepseek-v4-flash') locally for the Minecraft plugin to use. Requires OP status or the mcpaimon.mcagents.admin.model permission. Provide 'modelId'.";
     }
 
     /** {@inheritDoc} */
@@ -72,8 +73,8 @@ public class CreateModel implements AITool {
     /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
-        // Permission Check: the server or online OP players only (fails closed)
-        Optional<String> denied = ToolPermissions.requireOp(account, "register new models");
+        // Permission Check: the server, online OP players, or holders of the admin model node (fails closed)
+        Optional<String> denied = ToolPermissions.requireOp(account, Permissions.ADMIN_MODEL, "register new models");
         if (denied.isPresent()) {
             return CompletableFuture.completedFuture(denied.get());
         }

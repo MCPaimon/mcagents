@@ -14,3 +14,6 @@ This is the routing hub for AI agent instructions. Always read this file first t
 - `.agents/platforms/foliamc/concurrency.md`: foliamc specific concurrency and thread-safety rules.
 - `.agents/rule/core.md`: Core directives.
 - `.agents/rule/style.md`: General code style guidelines.
+
+## Memory
+- `.agents/memory/tasks/plugin-refactor.md`: Task record of the 6.8.0 command-permission audit and single-responsibility refactor.

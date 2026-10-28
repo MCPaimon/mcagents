@@ -15,6 +15,28 @@ commands:
     permission-message: You do not have permission to use the MCAgents command.
 
 permissions:
+  mcpaimon.mcagents.*:
+    description: Every MCAgents permission, the player commands and the admin tool actions alike.
+    default: op
+    children:
+      mcpaimon.mcagents.command: true
+      mcpaimon.mcagents.command.token: true
+      mcpaimon.mcagents.command.model: true
+      mcpaimon.mcagents.admin: true
+      mcpaimon.mcagents.admin.model: true
+      mcpaimon.mcagents.admin.token: true
+  mcpaimon.mcagents.admin:
+    description: Every administrative MCAgents action an AI tool can take for a player who is not an operator.
+    default: op
+    children:
+      mcpaimon.mcagents.admin.model: true
+      mcpaimon.mcagents.admin.token: true
+  mcpaimon.mcagents.admin.model:
+    description: Register a new OpenRouter model for the whole server through the create_model tool.
+    default: op
+  mcpaimon.mcagents.admin.token:
+    description: View, set, change, or delete another account's OpenRouter API key through the token tools.
+    default: op
   mcpaimon.mcagents.command:
     description: Use the /agents command. Both subcommands need this node as well as their own.
     default: true

@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
 import io.github.mcpaimon.mcagents.api.model.AIAccount;
+import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.tools.AITool;
 import io.github.mcpaimon.mcagents.bukkit.event.GetTokenEvent;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
@@ -65,8 +66,9 @@ public class GetTokenTool implements AITool {
         String targetType = rawTargetType != null ? (String) rawTargetType : account.accountType();
         String targetUuid = rawTargetUuid != null ? (String) rawTargetUuid : account.accountUuid();
 
-        // Permission Check: only the server or OP players may touch other accounts (fails closed)
-        Optional<String> denied = ToolPermissions.requireTargetAccess(account, targetType, targetUuid, "view tokens for other accounts");
+        // Permission Check: only the server, OP players, or holders of the admin token node may touch other accounts (fails closed)
+        Optional<String> denied = ToolPermissions.requireTargetAccess(account, targetType, targetUuid,
+                Permissions.ADMIN_TOKEN, "view tokens for other accounts");
         if (denied.isPresent()) {
             return CompletableFuture.completedFuture(denied.get());
         }

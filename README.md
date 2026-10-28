@@ -50,7 +50,7 @@ Everything else lives in the [`wiki/`](wiki/) folder:
 | [Installation](wiki/installation.md) | The module map, which jar to install, and building from source. |
 | [Configuration](wiki/configuration.md) | `config.yml` in full — models, the server API key, key encryption, and every database backend. |
 | [API key resolution](wiki/keys.md) | Which key a request spends, and how to add a caller type of your own. |
-| [Commands](wiki/commands.md) | Both `/agents` subcommands and the permission node that guards each. |
+| [Commands](wiki/commands.md) | Both `/agents` subcommands, the permission node that guards each, and the admin nodes for the AI tools. |
 | [Tools](wiki/tools.md) | The built-in AI tools, the staged tool workflow, and prompt caching. |
 | [Prompts](wiki/prompts.md) | The data files in `plugins/MCAgents/`, server prompts, account prompts, and tool suggestions. |
 | [Architecture](wiki/architecture.md) | `MCAgentsProvider`, the module boundary, and the test that enforces it. |

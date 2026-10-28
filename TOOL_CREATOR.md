@@ -65,6 +65,7 @@ Use the following universal Java template when generating a new tool. Replace pl
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
 import io.github.mcpaimon.mcagents.api.model.AIAccount;
+import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import io.github.mcpaimon.mcagents.tools.AITool;
 import org.bukkit.Bukkit;
@@ -120,14 +121,11 @@ public class UniversalCustomTool implements AITool {
         // "check if player is op if not then check if player have permission if not then denied it"
         // ========================================================================
         
-        // Permission Check: the server or online OP players only (fails closed)
-        Optional<String> denied = ToolPermissions.requireOp(account, "register new models");
+        // Permission Check: the server, online OP players, or holders of the node (fails closed).
+        // Declare the node in all four plugin.yml files with default: op, and name it in Permissions.
+        Optional<String> denied = ToolPermissions.requireOp(account, Permissions.ADMIN_MODEL, "register new models");
         if (denied.isPresent()) {
-            // TODO: Implement specific permission node check here for non-OP players if applicable.
-            // If the player is NOT OP and DOES NOT have the specific permission, then return denied.
-            // Example: if (!PlayerHasPermission(account, "specific.node")) {
             return CompletableFuture.completedFuture(denied.get());
-            // }
         }
 
         // ========================================================================

@@ -28,7 +28,7 @@ rather than carrying the detail itself.
 | wiki/installation.md | Module map, which jar to install, build, and publishing. |
 | wiki/configuration.md | `config.yml`: the `agents` block (server default model and key), extra OpenRouter models, key encryption, database backends, and the central API server. |
 | wiki/keys.md | How the API key of a request is resolved from its caller type, and how to extend that with a new type. |
-| wiki/commands.md | Both `/agents` subcommands, their permission nodes, and the `/ai` migration table. |
+| wiki/commands.md | Both `/agents` subcommands, their permission nodes, the admin nodes guarding the AI tools, and the `/ai` migration table. |
 | wiki/tools.md | Built-in AI tools, custom external tools, the staged tool workflow, and prompt caching. |
 | wiki/prompts.md | `categories.json` and `prompts.json`, account prompts, and tool suggestions on save. |
 | wiki/architecture.md | `MCAgentsProvider`, the enforced module boundary, layering, and the built-in core features. |
@@ -65,4 +65,4 @@ rather than carrying the detail itself.
 
 ## .agents/
 
-Agent instruction directory. See `.agents/README.md` for its full index (architecture, credentials, git, gradle, rule, and per platform concurrency rules).
+Agent instruction directory. See `.agents/README.md` for its full index (architecture, credentials, git, gradle, rule, per platform concurrency rules, and task memory).
