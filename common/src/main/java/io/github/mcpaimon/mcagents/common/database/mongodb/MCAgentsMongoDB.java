@@ -21,7 +21,6 @@ import io.github.mcpaimon.mcagents.api.model.AIPrompt;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -35,6 +34,9 @@ import java.util.concurrent.CompletableFuture;
  * unique index, so documents keep the same field names as the SQL columns.
  * Because the {@link IAIDatabase} contract exposes numeric platform and log
  * ids, a small {@code counters} collection provides auto-increment sequences.</p>
+ *
+ * <p>{@link MongoDocuments} maps the stored documents onto the models and
+ * {@link MongoFilters} holds the owner filters every collection shares.</p>
  */
 public class MCAgentsMongoDB implements IAIDatabase {
 
@@ -104,100 +106,13 @@ public class MCAgentsMongoDB implements IAIDatabase {
         return counter.getLong("seq");
     }
 
-    /**
-     * Reads a BSON date field as an {@link Instant}, falling back to now when absent.
-     */
-    /**
-     * Reads a timestamp field, falling back to now when the document predates
-     * that field.
-     *
-     * @param doc The document to read from.
-     * @param key The field name.
-     * @return The stored instant, or the current instant when the field is absent.
-     */
-    private static Instant instant(Document doc, String key) {
-        Date value = doc.getDate(key);
-        return value == null ? Instant.now() : value.toInstant();
-    }
-
-    /**
-     * Maps a stored platform document onto the model.
-     *
-     * @param d The document as MongoDB returned it.
-     * @return The {@link AIPlatform}.
-     */
-    private static AIPlatform toPlatform(Document d) {
-        return new AIPlatform(d.getInteger("id"), d.getString("display_name"), d.getString("url"),
-                instant(d, "created_at"), instant(d, "updated_at"));
-    }
-
-    /**
-     * Maps a stored model document onto the model.
-     *
-     * @param d The document as MongoDB returned it.
-     * @return The {@link AIModel}.
-     */
-    private static AIModel toModel(Document d) {
-        return new AIModel(d.getInteger("platform_id"), d.getString("model_id"),
-                instant(d, "created_at"), instant(d, "updated_at"));
-    }
-
-    /**
-     * Maps a stored account document onto the model.
-     *
-     * @param d The document as MongoDB returned it.
-     * @return The {@link AIAccount}.
-     */
-    private static AIAccount toAccount(Document d) {
-        return new AIAccount(d.getString("account_type"), d.getString("account_uuid"),
-                d.getInteger("platform_id"), d.getString("token"),
-                instant(d, "created_at"), instant(d, "updated_at"));
-    }
-
-    /**
-     * Maps a stored active session document onto the model.
-     *
-     * @param d The document as MongoDB returned it.
-     * @return The {@link AIActiveSession}.
-     */
-    private static AIActiveSession toSession(Document d) {
-        return new AIActiveSession(d.getString("account_type"), d.getString("account_uuid"),
-                d.getInteger("platform_id"), d.getString("model_id"),
-                instant(d, "created_at"), instant(d, "updated_at"));
-    }
-
-    /**
-     * Maps a stored log entry document onto the model.
-     *
-     * @param d The document as MongoDB returned it.
-     * @return The {@link AILog}.
-     */
-    private static AILog toLog(Document d) {
-        return new AILog(d.getLong("id"), d.getString("account_type"), d.getString("account_uuid"),
-                d.getInteger("platform_id"), d.getString("model_id"), d.getString("chat_history"),
-                d.getInteger("token_total_usage"), instant(d, "created_at"));
-    }
-
-    /**
-     * Maps a stored prompt document onto the model.
-     *
-     * @param d The document as MongoDB returned it.
-     * @return The {@link AIPrompt}.
-     */
-    private static AIPrompt toPrompt(Document d) {
-        String tools = d.getString("tools");
-        return new AIPrompt(d.getString("account_type"), d.getString("account_uuid"),
-                d.getString("prompt_id"), d.getString("prompt"), tools == null ? "" : tools,
-                instant(d, "created_at"), instant(d, "updated_at"));
-    }
-
     /** {@inheritDoc} */
     @Override
     public CompletableFuture<AIPlatform> createPlatform(String displayName, String url) {
         return CompletableFuture.supplyAsync(() -> {
             Document existing = collection("ai_platforms").find(Filters.eq("display_name", displayName)).first();
             if (existing != null) {
-                return toPlatform(existing);
+                return MongoDocuments.toPlatform(existing);
             }
             Date now = new Date();
             int id = (int) nextSequence("ai_platforms");
@@ -215,7 +130,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
     public CompletableFuture<Optional<AIPlatform>> getPlatform(int id) {
         return CompletableFuture.supplyAsync(() -> {
             Document doc = collection("ai_platforms").find(Filters.eq("id", id)).first();
-            return doc == null ? Optional.empty() : Optional.of(toPlatform(doc));
+            return doc == null ? Optional.empty() : Optional.of(MongoDocuments.toPlatform(doc));
         });
     }
 
@@ -225,7 +140,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
         return CompletableFuture.supplyAsync(() -> {
             List<AIPlatform> platforms = new ArrayList<>();
             for (Document doc : collection("ai_platforms").find().sort(Indexes.ascending("id"))) {
-                platforms.add(toPlatform(doc));
+                platforms.add(MongoDocuments.toPlatform(doc));
             }
             return platforms;
         });
@@ -236,7 +151,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
     public CompletableFuture<AIModel> createModel(int platformId, String modelId) {
         return CompletableFuture.supplyAsync(() -> {
             Date now = new Date();
-            Bson filter = Filters.and(Filters.eq("platform_id", platformId), Filters.eq("model_id", modelId));
+            Bson filter = MongoFilters.model(platformId, modelId);
             collection("ai_models").updateOne(filter,
                     Updates.combine(
                             Updates.setOnInsert("created_at", now),
@@ -252,7 +167,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
         return CompletableFuture.supplyAsync(() -> {
             List<AIModel> models = new ArrayList<>();
             for (Document doc : collection("ai_models").find(Filters.eq("platform_id", platformId))) {
-                models.add(toModel(doc));
+                models.add(MongoDocuments.toModel(doc));
             }
             return models;
         });
@@ -263,9 +178,9 @@ public class MCAgentsMongoDB implements IAIDatabase {
     public CompletableFuture<Optional<AIModel>> getModel(int platformId, String modelId) {
         return CompletableFuture.supplyAsync(() -> {
             Document doc = collection("ai_models")
-                    .find(Filters.and(Filters.eq("platform_id", platformId), Filters.eq("model_id", modelId)))
+                    .find(MongoFilters.model(platformId, modelId))
                     .first();
-            return doc == null ? Optional.empty() : Optional.of(toModel(doc));
+            return doc == null ? Optional.empty() : Optional.of(MongoDocuments.toModel(doc));
         });
     }
 
@@ -274,10 +189,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
     public CompletableFuture<AIAccount> createOrUpdateAccount(String accountType, String accountUuid, int platformId, String token) {
         return CompletableFuture.supplyAsync(() -> {
             Date now = new Date();
-            Bson filter = Filters.and(
-                    Filters.eq("account_type", accountType),
-                    Filters.eq("account_uuid", accountUuid),
-                    Filters.eq("platform_id", platformId));
+            Bson filter = MongoFilters.account(accountType, accountUuid, platformId);
             collection("ai_accounts").updateOne(filter,
                     Updates.combine(
                             Updates.set("token", token),
@@ -292,20 +204,15 @@ public class MCAgentsMongoDB implements IAIDatabase {
     @Override
     public CompletableFuture<Optional<AIAccount>> getAccount(String accountType, String accountUuid, int platformId) {
         return CompletableFuture.supplyAsync(() -> {
-            Document doc = collection("ai_accounts").find(Filters.and(
-                    Filters.eq("account_type", accountType),
-                    Filters.eq("account_uuid", accountUuid),
-                    Filters.eq("platform_id", platformId))).first();
-            return doc == null ? Optional.empty() : Optional.of(toAccount(doc));
+            Document doc = collection("ai_accounts").find(MongoFilters.account(accountType, accountUuid, platformId)).first();
+            return doc == null ? Optional.empty() : Optional.of(MongoDocuments.toAccount(doc));
         });
     }
 
     /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> deleteAccount(String accountType, String accountUuid) {
-        return CompletableFuture.runAsync(() -> collection("ai_accounts").deleteMany(Filters.and(
-                Filters.eq("account_type", accountType),
-                Filters.eq("account_uuid", accountUuid))));
+        return CompletableFuture.runAsync(() -> collection("ai_accounts").deleteMany(MongoFilters.owner(accountType, accountUuid)));
     }
 
     /** {@inheritDoc} */
@@ -313,9 +220,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
     public CompletableFuture<Void> setActiveSession(String accountType, String accountUuid, int platformId, String modelId) {
         return CompletableFuture.runAsync(() -> {
             Date now = new Date();
-            Bson filter = Filters.and(
-                    Filters.eq("account_type", accountType),
-                    Filters.eq("account_uuid", accountUuid));
+            Bson filter = MongoFilters.owner(accountType, accountUuid);
             collection("ai_account_active_session").updateOne(filter,
                     Updates.combine(
                             Updates.set("platform_id", platformId),
@@ -330,10 +235,8 @@ public class MCAgentsMongoDB implements IAIDatabase {
     @Override
     public CompletableFuture<Optional<AIActiveSession>> getActiveSession(String accountType, String accountUuid) {
         return CompletableFuture.supplyAsync(() -> {
-            Document doc = collection("ai_account_active_session").find(Filters.and(
-                    Filters.eq("account_type", accountType),
-                    Filters.eq("account_uuid", accountUuid))).first();
-            return doc == null ? Optional.empty() : Optional.of(toSession(doc));
+            Document doc = collection("ai_account_active_session").find(MongoFilters.owner(accountType, accountUuid)).first();
+            return doc == null ? Optional.empty() : Optional.of(MongoDocuments.toSession(doc));
         });
     }
 
@@ -361,12 +264,10 @@ public class MCAgentsMongoDB implements IAIDatabase {
         return CompletableFuture.supplyAsync(() -> {
             List<AILog> logs = new ArrayList<>();
             for (Document doc : collection("ai_log")
-                    .find(Filters.and(
-                            Filters.eq("account_type", accountType),
-                            Filters.eq("account_uuid", accountUuid)))
+                    .find(MongoFilters.owner(accountType, accountUuid))
                     .sort(Indexes.descending("created_at"))
                     .limit(limit)) {
-                logs.add(toLog(doc));
+                logs.add(MongoDocuments.toLog(doc));
             }
             return logs;
         });
@@ -377,10 +278,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
     public CompletableFuture<AIPrompt> createPrompt(String accountType, String accountUuid, String promptId, String prompt, String tools) {
         return CompletableFuture.supplyAsync(() -> {
             Date now = new Date();
-            Bson filter = Filters.and(
-                    Filters.eq("account_type", accountType),
-                    Filters.eq("account_uuid", accountUuid),
-                    Filters.eq("prompt_id", promptId));
+            Bson filter = MongoFilters.prompt(accountType, accountUuid, promptId);
             // Insert-if-absent: an existing prompt id is returned unchanged.
             collection("ai_prompts").updateOne(filter,
                     Updates.combine(
@@ -397,11 +295,8 @@ public class MCAgentsMongoDB implements IAIDatabase {
     @Override
     public CompletableFuture<Optional<AIPrompt>> getPrompt(String accountType, String accountUuid, String promptId) {
         return CompletableFuture.supplyAsync(() -> {
-            Document doc = collection("ai_prompts").find(Filters.and(
-                    Filters.eq("account_type", accountType),
-                    Filters.eq("account_uuid", accountUuid),
-                    Filters.eq("prompt_id", promptId))).first();
-            return doc == null ? Optional.empty() : Optional.of(toPrompt(doc));
+            Document doc = collection("ai_prompts").find(MongoFilters.prompt(accountType, accountUuid, promptId)).first();
+            return doc == null ? Optional.empty() : Optional.of(MongoDocuments.toPrompt(doc));
         });
     }
 
@@ -411,11 +306,9 @@ public class MCAgentsMongoDB implements IAIDatabase {
         return CompletableFuture.supplyAsync(() -> {
             List<AIPrompt> prompts = new ArrayList<>();
             for (Document doc : collection("ai_prompts")
-                    .find(Filters.and(
-                            Filters.eq("account_type", accountType),
-                            Filters.eq("account_uuid", accountUuid)))
+                    .find(MongoFilters.owner(accountType, accountUuid))
                     .sort(Indexes.ascending("prompt_id"))) {
-                prompts.add(toPrompt(doc));
+                prompts.add(MongoDocuments.toPrompt(doc));
             }
             return prompts;
         });
@@ -425,10 +318,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
     @Override
     public CompletableFuture<Optional<AIPrompt>> updatePromptTools(String accountType, String accountUuid, String promptId, String tools) {
         return CompletableFuture.supplyAsync(() -> {
-            Bson filter = Filters.and(
-                    Filters.eq("account_type", accountType),
-                    Filters.eq("account_uuid", accountUuid),
-                    Filters.eq("prompt_id", promptId));
+            Bson filter = MongoFilters.prompt(accountType, accountUuid, promptId);
             long matched = collection("ai_prompts").updateOne(filter,
                     Updates.combine(
                             Updates.set("tools", tools == null ? "" : tools),
@@ -443,9 +333,6 @@ public class MCAgentsMongoDB implements IAIDatabase {
     /** {@inheritDoc} */
     @Override
     public CompletableFuture<Void> deletePrompt(String accountType, String accountUuid, String promptId) {
-        return CompletableFuture.runAsync(() -> collection("ai_prompts").deleteOne(Filters.and(
-                Filters.eq("account_type", accountType),
-                Filters.eq("account_uuid", accountUuid),
-                Filters.eq("prompt_id", promptId))));
+        return CompletableFuture.runAsync(() -> collection("ai_prompts").deleteOne(MongoFilters.prompt(accountType, accountUuid, promptId)));
     }
 }
