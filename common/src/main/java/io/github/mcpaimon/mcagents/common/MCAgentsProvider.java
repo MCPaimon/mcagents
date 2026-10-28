@@ -3,14 +3,17 @@ package io.github.mcpaimon.mcagents.common;
 import io.github.mcpaimon.mcagents.api.database.IAIDatabase;
 import io.github.mcpaimon.mcagents.api.model.*;
 import io.github.mcpaimon.mcagents.api.provider.IAIAccountProvider;
-import io.github.mcpaimon.mcagents.common.central.CentralBrainClient;
 import io.github.mcpaimon.mcagents.common.client.MCAgentsAPIClient;
 import io.github.mcpaimon.mcagents.common.utils.AIWorkflowEngine;
 import io.github.mcpaimon.mcagents.common.utils.AccountManager;
+import io.github.mcpaimon.mcagents.common.utils.AccountPromptStore;
 import io.github.mcpaimon.mcagents.common.utils.ApiKeyResolver;
 import io.github.mcpaimon.mcagents.common.utils.CategoryRegistry;
 import io.github.mcpaimon.mcagents.common.utils.ConversationComposer;
+import io.github.mcpaimon.mcagents.common.utils.GlobalAgent;
+import io.github.mcpaimon.mcagents.common.utils.ModelCatalog;
 import io.github.mcpaimon.mcagents.common.utils.PlatformResolver;
+import io.github.mcpaimon.mcagents.common.utils.PromptDispatcher;
 import io.github.mcpaimon.mcagents.common.utils.PromptRegistry;
 import io.github.mcpaimon.mcagents.common.utils.TokenCipher;
 import io.github.mcpaimon.mcagents.common.utils.ToolListParser;
@@ -52,8 +55,11 @@ import java.util.logging.Logger;
  * <p>The work behind that surface is delegated, not held here: {@link
  * TokenCipher} encrypts, {@link PlatformResolver} finds the one platform every
  * row hangs off, {@link AccountManager} owns accounts, sessions, logs, and
- * credential resolution, {@link AIWorkflowEngine} runs the prompt and tool
- * funnel, {@link ToolRegistry}, {@link CategoryRegistry}, and {@link
+ * credential resolution, {@link PromptDispatcher} turns a caller into a
+ * credential and hands every prompt to {@link AIWorkflowEngine}, which runs the
+ * prompt and tool funnel, {@link ModelCatalog} and {@link AccountPromptStore}
+ * keep the models and account prompts, {@link GlobalAgent} reaches the central
+ * server's agent, {@link ToolRegistry}, {@link CategoryRegistry}, and {@link
  * PromptRegistry} hold what has been registered, and {@link ToolListParser} and
  * {@link ConversationComposer} shape the text those paths pass around. They
  * live in {@code common.utils}, which no module outside {@code common} may
@@ -98,11 +104,6 @@ public class MCAgentsProvider {
     public static final int INFINITE_WORKFLOW_ITERATIONS = Integer.MAX_VALUE;
 
     /**
-     * The answer returned when a prompt is sent without a usable token.
-     */
-    private static final String MISSING_TOKEN_ERROR = "Error: No API token found. Please register your token first.";
-
-    /**
      * The resolver that finds, and remembers, the one platform every account,
      * session, model, and log hangs off.
      */
@@ -137,6 +138,22 @@ public class MCAgentsProvider {
     private final AIWorkflowEngine workflow;
 
     /**
+     * Resolves the credential of every prompt path and hands the prompt to the
+     * workflow, answering a caller without a key instead of calling out.
+     */
+    private final PromptDispatcher prompts;
+
+    /**
+     * The OpenRouter models the server offers.
+     */
+    private final ModelCatalog models;
+
+    /**
+     * The prompts each account saved for itself.
+     */
+    private final AccountPromptStore accountPrompts;
+
+    /**
      * The registry of AI tools, and the one place a tool is run from.
      */
     private final ToolRegistry toolRegistry;
@@ -159,10 +176,10 @@ public class MCAgentsProvider {
     private final Logger logger;
 
     /**
-     * The client for the central server's own agent, or {@code null} unless
+     * The central server's own agent, which holds no client unless
      * {@code database.type} is {@code central}.
      */
-    private CentralBrainClient centralBrain;
+    private GlobalAgent globalAgent;
 
     /**
      * Constructs a provider around a backend and a workflow client.
@@ -194,6 +211,10 @@ public class MCAgentsProvider {
         this.categoryRegistry = new CategoryRegistry(this.logger);
         this.promptRegistry = new PromptRegistry(this.logger);
         this.workflow = new AIWorkflowEngine(workflowClient, this.toolRegistry, this.categoryRegistry, maxWorkflowIterations);
+        this.prompts = new PromptDispatcher(this.platforms, this.accounts, this.apiKeys, this.workflow);
+        this.models = new ModelCatalog(database, this.platforms);
+        this.accountPrompts = new AccountPromptStore(database);
+        this.globalAgent = new GlobalAgent(null, this.accounts, this.platforms);
     }
 
     /**
@@ -223,7 +244,7 @@ public class MCAgentsProvider {
      */
     public static MCAgentsProvider create(String type, Map<String, Object> options, String tokenSecret, int maxWorkflowIterations, Logger logger) {
         MCAgentsProvider provider = new MCAgentsProvider(DatabaseFactory.create(type, options), new MCAgentsAPIClient(), tokenSecret, maxWorkflowIterations, logger);
-        provider.centralBrain = DatabaseFactory.brain(type, options);
+        provider.globalAgent = new GlobalAgent(DatabaseFactory.brain(type, options), provider.accounts, provider.platforms);
         return provider;
     }
 
@@ -236,7 +257,7 @@ public class MCAgentsProvider {
      * @return True when {@link #askGlobal(String, AIAccount)} reaches the central agent.
      */
     public boolean isGlobalAgentAvailable() {
-        return this.centralBrain != null;
+        return this.globalAgent.isAvailable();
     }
 
     /**
@@ -255,23 +276,7 @@ public class MCAgentsProvider {
      * @return The central agent's answer with its sources, or a line starting with {@code Error:}.
      */
     public CompletableFuture<String> askGlobal(String question, AIAccount account) {
-        CentralBrainClient brain = this.centralBrain;
-        if (brain == null) {
-            return CompletableFuture.completedFuture("Error: ask_global needs database.type: central.");
-        }
-        if (question == null || question.isBlank()) {
-            return CompletableFuture.completedFuture("Error: Provide a 'question'.");
-        }
-        if (account == null || account.token() == null || account.token().isBlank()) {
-            return CompletableFuture.completedFuture(MISSING_TOKEN_ERROR);
-        }
-        return getActiveSession(account.accountType(), account.accountUuid())
-                .exceptionally(e -> Optional.empty())
-                .thenCompose(session -> brain.ask(
-                        question.trim(),
-                        account.token(),
-                        session.map(AIActiveSession::modelId).orElseGet(this::getDefaultModel),
-                        this.platforms.isCustomUrl() ? this.platforms.getUrl() : null));
+        return this.globalAgent.ask(question, account);
     }
 
     /**
@@ -443,7 +448,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the newly created AIModel object.
      */
     public CompletableFuture<AIModel> registerModel(String modelId) {
-        return this.platforms.openRouter().thenCompose(platform -> this.database.createModel(platform.id(), modelId));
+        return this.models.register(modelId);
     }
 
     /**
@@ -623,7 +628,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the stored AIPrompt.
      */
     public CompletableFuture<AIPrompt> createAccountPrompt(String accountType, String accountUuid, String promptId, String prompt, String tools) {
-        return this.database.createPrompt(accountType, accountUuid, promptId, prompt, tools);
+        return this.accountPrompts.create(accountType, accountUuid, promptId, prompt, tools);
     }
 
     /**
@@ -635,7 +640,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing an Optional AIPrompt.
      */
     public CompletableFuture<Optional<AIPrompt>> getAccountPrompt(String accountType, String accountUuid, String promptId) {
-        return this.database.getPrompt(accountType, accountUuid, promptId);
+        return this.accountPrompts.get(accountType, accountUuid, promptId);
     }
 
     /**
@@ -646,7 +651,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the account's prompts.
      */
     public CompletableFuture<List<AIPrompt>> getAccountPrompts(String accountType, String accountUuid) {
-        return this.database.getPromptsByAccount(accountType, accountUuid);
+        return this.accountPrompts.all(accountType, accountUuid);
     }
 
     /**
@@ -671,7 +676,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the updated prompt, or empty when the id does not exist.
      */
     public CompletableFuture<Optional<AIPrompt>> updateAccountPromptTools(String accountType, String accountUuid, String promptId, String tools) {
-        return this.database.updatePromptTools(accountType, accountUuid, promptId, tools);
+        return this.accountPrompts.updateTools(accountType, accountUuid, promptId, tools);
     }
 
     /**
@@ -683,7 +688,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture representing the completion of the operation.
      */
     public CompletableFuture<Void> deleteAccountPrompt(String accountType, String accountUuid, String promptId) {
-        return this.database.deletePrompt(accountType, accountUuid, promptId);
+        return this.accountPrompts.delete(accountType, accountUuid, promptId);
     }
 
     /**
@@ -756,14 +761,7 @@ public class MCAgentsProvider {
      * @return A future completing with the credential, or empty when no model can be resolved.
      */
     public CompletableFuture<Optional<AICredential>> resolveCredential(String accountType, String accountUuid) {
-        String type = AccountManager.normalize(accountType);
-        return this.accounts.resolveModel(type, accountUuid).thenCompose(modelId -> {
-            if (modelId == null || modelId.isBlank()) {
-                return CompletableFuture.completedFuture(Optional.<AICredential>empty());
-            }
-            return resolveApiKey(type, accountUuid)
-                    .thenApply(token -> Optional.of(new AICredential(type, accountUuid, modelId, token)));
-        });
+        return this.prompts.resolveCredential(accountType, accountUuid);
     }
 
     /**
@@ -804,9 +802,8 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, String modelId, String prompt, Consumer<String> progress) {
-        String type = AccountManager.normalize(accountType);
-        return resolveApiKey(type, accountUuid).thenCompose(token ->
-            sendPrompt(new AICredential(type, accountUuid, modelId, token), prompt, null, progress));
+        return this.prompts.credential(accountType, accountUuid, modelId).thenCompose(credential ->
+            sendPrompt(credential, prompt, null, progress));
     }
 
     /**
@@ -821,9 +818,8 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPrompt(String accountType, String accountUuid, String modelId, String prompt, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
-        String type = AccountManager.normalize(accountType);
-        return resolveApiKey(type, accountUuid).thenCompose(token ->
-            sendPrompt(new AICredential(type, accountUuid, modelId, token), prompt, preSummaryInterceptor));
+        return this.prompts.credential(accountType, accountUuid, modelId).thenCompose(credential ->
+            sendPrompt(credential, prompt, preSummaryInterceptor));
     }
 
     /**
@@ -856,11 +852,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPrompt(AICredential credential, String prompt, BiFunction<AIAccount, String, String> preSummaryInterceptor, Consumer<String> progress) {
-        if (credential == null || credential.token() == null || credential.token().isBlank()) {
-            return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
-        }
-        return this.platforms.openRouter().thenCompose(platform ->
-            this.workflow.run(platform, credential.modelId(), AccountManager.toAccount(credential, platform.id()), prompt, preSummaryInterceptor, progress));
+        return this.prompts.send(credential, prompt, preSummaryInterceptor, progress);
     }
 
     /**
@@ -871,16 +863,14 @@ public class MCAgentsProvider {
      *
      * @param accountType The type of account (for example {@code player} or {@code console}).
      * @param accountUuid The UUID of the account.
-     * @param platformId  The ID of the AI platform.
      * @param modelId     The ID of the AI model.
      * @param history     The prior conversation turns, oldest first; may be empty for a new chat.
      * @param message     The new user message continuing the conversation.
      * @return A CompletableFuture containing the AI's reply.
      */
     public CompletableFuture<AIResponse> continueChat(String accountType, String accountUuid, String modelId, List<ChatMessage> history, String message) {
-        String type = AccountManager.normalize(accountType);
-        return resolveApiKey(type, accountUuid).thenCompose(token ->
-            continueChat(new AICredential(type, accountUuid, modelId, token), history, message));
+        return this.prompts.credential(accountType, accountUuid, modelId).thenCompose(credential ->
+            continueChat(credential, history, message));
     }
 
     /**
@@ -893,12 +883,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the AI's reply.
      */
     public CompletableFuture<AIResponse> continueChat(AICredential credential, List<ChatMessage> history, String message) {
-        if (credential == null || credential.token() == null || credential.token().isBlank()) {
-            return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
-        }
-        List<ChatMessage> priorTurns = (history == null) ? Collections.emptyList() : List.copyOf(history);
-        return this.platforms.openRouter().thenCompose(platform ->
-            this.workflow.continueChat(platform, credential.modelId(), AccountManager.toAccount(credential, platform.id()), priorTurns, message));
+        return this.prompts.continueChat(credential, history, message);
     }
 
     /**
@@ -985,19 +970,7 @@ public class MCAgentsProvider {
      * @return A future resolving to the names of the fitting tools, in candidate order.
      */
     public CompletableFuture<List<String>> suggestTools(AIAccount account, String prompt, List<AITool> candidates) {
-        List<AITool> offered = (candidates == null) ? Collections.emptyList() : List.copyOf(candidates);
-        if (account == null || offered.isEmpty() || account.token() == null || account.token().isBlank()) {
-            return CompletableFuture.completedFuture(Collections.emptyList());
-        }
-
-        return this.accounts.resolveModel(account.accountType(), account.accountUuid()).thenCompose(modelId -> {
-            if (modelId == null || modelId.isBlank()) {
-                return CompletableFuture.completedFuture(Collections.<String>emptyList());
-            }
-
-            return this.platforms.openRouter().thenCompose(platform ->
-                    this.workflow.suggestTools(platform, modelId, account, prompt, offered));
-        }).exceptionally(e -> Collections.emptyList());
+        return this.prompts.suggestTools(account, prompt, candidates);
     }
 
     /**
@@ -1043,9 +1016,8 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, String modelId, String prompt, List<AITool> tools, Consumer<String> progress) {
-        String type = AccountManager.normalize(accountType);
-        return resolveApiKey(type, accountUuid).thenCompose(token ->
-            sendPromptWithTools(new AICredential(type, accountUuid, modelId, token), prompt, tools, null, progress));
+        return this.prompts.credential(accountType, accountUuid, modelId).thenCompose(credential ->
+            sendPromptWithTools(credential, prompt, tools, null, progress));
     }
 
     /**
@@ -1065,9 +1037,8 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPromptWithTools(String accountType, String accountUuid, String modelId, String prompt, List<AITool> tools, BiFunction<AIAccount, String, String> preSummaryInterceptor) {
-        String type = AccountManager.normalize(accountType);
-        return resolveApiKey(type, accountUuid).thenCompose(token ->
-            sendPromptWithTools(new AICredential(type, accountUuid, modelId, token), prompt, tools, preSummaryInterceptor));
+        return this.prompts.credential(accountType, accountUuid, modelId).thenCompose(credential ->
+            sendPromptWithTools(credential, prompt, tools, preSummaryInterceptor));
     }
 
     /**
@@ -1096,12 +1067,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing the final AIResponse.
      */
     public CompletableFuture<AIResponse> sendPromptWithTools(AICredential credential, String prompt, List<AITool> tools, BiFunction<AIAccount, String, String> preSummaryInterceptor, Consumer<String> progress) {
-        if (credential == null || credential.token() == null || credential.token().isBlank()) {
-            return CompletableFuture.completedFuture(new AIResponse(MISSING_TOKEN_ERROR, 0, 0, 0));
-        }
-        List<AITool> providedTools = (tools == null) ? Collections.emptyList() : new ArrayList<>(tools);
-        return this.platforms.openRouter().thenCompose(platform ->
-            this.workflow.runWithTools(platform, credential.modelId(), AccountManager.toAccount(credential, platform.id()), prompt, providedTools, preSummaryInterceptor, progress));
+        return this.prompts.sendWithTools(credential, prompt, tools, preSummaryInterceptor, progress);
     }
 
     /**
@@ -1110,7 +1076,7 @@ public class MCAgentsProvider {
      * @return A CompletableFuture containing a list of models.
      */
     public CompletableFuture<List<AIModel>> getModels() {
-        return this.platforms.openRouter().thenCompose(platform -> this.database.getModelsByPlatform(platform.id()));
+        return this.models.all();
     }
 
     /**
