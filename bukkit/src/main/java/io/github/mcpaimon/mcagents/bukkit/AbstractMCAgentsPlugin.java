@@ -1,23 +1,16 @@
 package io.github.mcpaimon.mcagents.bukkit;
 
-import io.github.mcpaimon.mcagents.api.model.AIModel;
 import io.github.mcpaimon.mcagents.bukkit.config.AgentsConfig;
 import io.github.mcpaimon.mcagents.bukkit.config.ModalityFiles;
 import io.github.mcpaimon.mcagents.bukkit.config.WorkflowConfig;
 import io.github.mcpaimon.mcagents.bukkit.platform.PlatformSupport;
 import io.github.mcpaimon.mcagents.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
-import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.File;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.Executor;
-import java.util.logging.Level;
 import java.util.logging.Logger;
 
 /**
@@ -317,13 +310,13 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
         }
 
         this.platformSupport = createPlatformSupport();
-        this.provider = createProvider();
+        this.provider = ProviderSetup.create(this);
         this.provider.setOpenRouterUrl(getConfig().getString("openrouter.url"));
         this.provider.setWorkerTimeout(WorkflowConfig.read(getConfig()).workerTimeoutSeconds());
         this.agentsConfig = AgentsConfig.read(getConfig());
         this.alternatives = ModalityFiles.load(getDataFolder().toPath(), logger);
-        applyServerApiKey();
-        registerConfiguredModels();
+        ProviderSetup.applyServerApiKey(this.provider, this.agentsConfig, logger);
+        ProviderSetup.registerConfiguredModels(this.provider, this.agentsConfig, this.alternatives, logger);
 
         // Built-in core features: the /agents command, categories, tools, and prompts.
         this.storageBackend = MCAgentsCore.register(this, this.provider);
@@ -341,148 +334,4 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
         }
         getLogger().info("MCAgents Plugin has been disabled!");
     }
-
-    /**
-     * Builds the provider around the backend named by {@code database.type}.
-     *
-     * <p>The connection settings are read straight from that type's own
-     * configuration section, so a new backend needs no change here. The SQLite
-     * file is the one setting resolved on this side: it is a name relative to
-     * the plugin's data folder, which only the platform layer knows.</p>
-     *
-     * @return The provider, ready for use.
-     */
-    private MCAgentsProvider createProvider() {
-        String type = getConfig().getString("database.type", "sqlite");
-        Map<String, Object> options = readDatabaseOptions(type);
-        getLogger().info("Using " + type + " storage...");
-
-        return MCAgentsProvider.create(
-                type,
-                options,
-                getConfig().getString("token.secret", "secretkey"),
-                WorkflowConfig.read(getConfig()).maxIterations(),
-                getLogger());
-    }
-
-    /**
-     * Reads the connection settings of one database type from
-     * {@code database.<type>}.
-     *
-     * <p>The central server is the exception: its settings live in the
-     * top-level {@code central_server} block every plugin on the network
-     * shares. A config.yml from before that block still works, because
-     * {@code database.api} (and {@code database.central}) are read underneath
-     * it.</p>
-     *
-     * @param type The configured database type.
-     * @return The settings of that section, empty when the section is absent.
-     */
-    private Map<String, Object> readDatabaseOptions(String type) {
-        Map<String, Object> options = new HashMap<>();
-        String normalized = type == null ? "" : type.trim().toLowerCase(Locale.ROOT);
-        if (normalized.equals("central") || normalized.equals("api")) {
-            putSection(options, "database.api");
-            putSection(options, "database.central");
-            putSection(options, "central_server");
-        } else {
-            putSection(options, "database." + type);
-        }
-
-        // SQLite stores a file name; resolve it against the data folder, which
-        // is knowledge only this layer has.
-        Object file = options.get("file");
-        String fileName = (file == null) ? "mcagents.db" : file.toString();
-        options.put("file", new File(getDataFolder(), fileName).getAbsolutePath());
-
-        return options;
-    }
-
-    /**
-     * Copies one configuration section's values into the options, overriding
-     * any key an earlier section set.
-     *
-     * @param options The options being built.
-     * @param path    The section path; an absent section adds nothing.
-     */
-    private void putSection(Map<String, Object> options, String path) {
-        ConfigurationSection section = getConfig().getConfigurationSection(path);
-        if (section != null) {
-            options.putAll(section.getValues(false));
-        }
-    }
-
-    /**
-     * Installs the API key everything running as the server spends.
-     *
-     * <p>Read from {@code agents.token} rather than stored, so the file stays
-     * the single source of truth: an operator who edits it and restarts is
-     * using the new key, and no server key is ever written to the database.</p>
-     *
-     * <p>A blank key — or the shipped placeholder — is not an error at startup:
-     * a server whose players all bring their own keys never needs one, so it is
-     * reported as a warning and only the requests that actually run as the
-     * server fail.</p>
-     */
-    private void applyServerApiKey() {
-        AgentsConfig config = this.agentsConfig;
-        this.provider.setServerApiKey(config.token());
-
-        if (config.legacyKey()) {
-            getLogger().warning("'" + AgentsConfig.LEGACY_TOKEN_PATH + "' is deprecated; move the key to 'agents.token' in config.yml.");
-        }
-        if (this.provider.getServerApiKey().isBlank()) {
-            getLogger().warning("No 'agents.token' is set in config.yml. "
-                    + "Anything running as the server (console, admin actions) cannot reach the AI until one is.");
-        }
-    }
-
-    /**
-     * Registers the model of every modality under {@code agents} and every
-     * alternative model in {@code modalities/}, skipping the ones already
-     * stored, and makes {@code agents.text} the server default.
-     *
-     * <p>OpenRouter itself needs no entry: it is the only platform MCAgents
-     * talks to and the provider registers it on first use. All that is left to
-     * configure is which of its models the server offers.</p>
-     */
-    private void registerConfiguredModels() {
-        Logger logger = getLogger();
-        AgentsConfig config = this.agentsConfig;
-
-        try {
-            List<String> existing = this.provider.getModels().join().stream().map(AIModel::modelId).toList();
-
-            List<String> models = new ArrayList<>(config.models());
-            for (List<String> alternatives : this.alternatives.values()) {
-                for (String alternative : alternatives) {
-                    if (!models.contains(alternative)) {
-                        models.add(alternative);
-                    }
-                }
-            }
-
-            for (String model : models) {
-                if (existing.stream().anyMatch(model::equalsIgnoreCase)) {
-                    logger.info("Found existing OpenRouter model: " + model);
-                    continue;
-                }
-                this.provider.registerModel(model).join();
-                logger.info("Auto-registered OpenRouter model: " + model);
-            }
-
-            // agents.text answers for an account that has not selected one of
-            // its own.
-            this.provider.setDefaultModel(config.model());
-
-            // Agents of the other modalities run on agents.{modality}; text
-            // agents run on the caller's own model.
-            for (AgentsConfig.Modality modality : AgentsConfig.Modality.values()) {
-                this.provider.setModalityModel(modality.key(), config.model(modality));
-            }
-        } catch (Exception e) {
-            logger.log(Level.SEVERE, "Error during auto-creating OpenRouter models", e);
-        }
-    }
-
 }
