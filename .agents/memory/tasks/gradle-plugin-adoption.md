@@ -1,0 +1,46 @@
+---
+name: gradle-plugin-adoption
+description: Task record for moving mcagents's root build.gradle onto the shared io.github.mcengine.build-logic convention plugin, released as 6.8.1.
+---
+
+# Gradle plugin adoption
+
+**Status:** in progress
+
+## Goal
+
+Replace the build logic this repository's root `build.gradle` copies from the other
+plugins with `id 'io.github.mcengine.build-logic' version '0.1.0'` from
+MCEngine/gradle-plugin, without changing what the build produces.
+
+## Objective
+
+* `settings.gradle` resolves the plugin from
+  `https://maven.pkg.github.com/MCEngine/gradle-plugin`.
+* The root `build.gradle` is the `plugins { }` block plus an `mcengineBuild { }` block
+  for what differs from the plugin's defaults.
+* No module names a Shadow version; the plugin supplies Shadow 9.4.1.
+* Published coordinates stay `io.github.mcpaimon:mcagents-{api,common,bukkit,tools}`.
+* `./gradlew build` passes; Publish and Release green on 6.8.1.
+
+## Decisions
+
+The owner was away and asked for the recommended option at every fork.
+
+* Release as **6.8.1**.
+* Instruction files under `.agents/rules/` that describe the old root build are left for
+  the owner as discovery findings.
+
+## Tasks
+
+| # | Title | Branch | PR |
+|---|---|---|---|
+| 1 | Plan and task record | `plan/gradle-plugin-adoption` | |
+| 2 | Apply the convention plugin | `build/gradle-plugin` | |
+| 3 | Release 6.8.1 | `release/6.8.1` | |
+
+## Progress
+
+### Task 1 — plan/gradle-plugin-adoption
+
+Wrote this record.

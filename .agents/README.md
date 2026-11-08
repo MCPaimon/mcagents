@@ -17,3 +17,4 @@ This is the routing hub for AI agent instructions. Always read this file first t
 
 ## Memory
 - `.agents/memory/tasks/plugin-refactor.md`: Task record of the 6.8.0 command-permission audit and single-responsibility refactor.
+- `.agents/memory/tasks/gradle-plugin-adoption.md`: Record of moving the root build onto the shared `io.github.mcengine.build-logic` convention plugin; closes with release 6.8.1.
