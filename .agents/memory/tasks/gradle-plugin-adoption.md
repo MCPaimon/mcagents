@@ -5,7 +5,7 @@ description: Task record for moving mcagents's root build.gradle onto the shared
 
 # Gradle plugin adoption
 
-**Status:** in progress
+**Status:** done
 
 ## Goal
 
@@ -35,9 +35,9 @@ The owner was away and asked for the recommended option at every fork.
 
 | # | Title | Branch | PR |
 |---|---|---|---|
-| 1 | Plan and task record | `plan/gradle-plugin-adoption` | |
-| 2 | Apply the convention plugin | `build/gradle-plugin` | |
-| 3 | Release 6.8.1 | `release/6.8.1` | |
+| 1 | Plan and task record | `plan/gradle-plugin-adoption` | #64 |
+| 2 | Apply the convention plugin | `build/gradle-plugin` | #65 |
+| 3 | Release 6.8.1 | `release/6.8.1` | #66 |
 
 ## Progress
 
@@ -51,3 +51,8 @@ Wrote this record.
 `build.gradle` is now the plugin plus `mcengineBuild { }`; module builds dropped the
 Shadow version. Modules read `rootProject.name` instead of the removed `rootProject.ext.artifactPrefix` (same value); `tools` stays published. Verified locally with `./gradlew build` against the plugin
 published to Maven Local.
+
+### Task 3 — release/6.8.1
+
+`project-version` → 6.8.1, `wiki/logs/6/8/1/CHANGELOG.md`, the log index row
+where the repository keeps one, and the PR column. Record closed.
