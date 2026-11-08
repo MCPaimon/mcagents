@@ -42,7 +42,7 @@ base {
 
 // Shared registry, credentials, coordinates and common POM data come from the
 // root build.gradle; this block only declares what is unique to this module.
-def moduleArtifactId = "${rootProject.ext.artifactPrefix}-bukkit"
+def moduleArtifactId = "${rootProject.name}-bukkit"
 
 publishing {
     publications {
