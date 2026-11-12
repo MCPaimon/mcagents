@@ -11,8 +11,11 @@ import io.github.mcpaimon.mcagents.tools.agent.FinishTaskTool;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -96,9 +99,12 @@ final class AgentWorkflow {
     CompletableFuture<AIResponse> run(AIPlatform platform, String modelId, AIAccount account, String prompt,
                                       List<AITool> providedTools, BiFunction<AIAccount, String, String> interceptor) {
         Run run = new Run(platform, modelId, account, prompt, interceptor);
-        return (providedTools == null)
-                ? fullLoop(run, "", 0, Tally.ZERO)
-                : providedLoop(run, providedTools, lookup(providedTools), "", 0, Tally.ZERO);
+        if (providedTools == null) {
+            return fullLoop(run, "", 0, Tally.ZERO);
+        }
+        // A restricted run still only offers what this account may use.
+        List<AITool> usable = this.tools.usable(providedTools, account);
+        return providedLoop(run, usable, lookup(usable), "", 0, Tally.ZERO);
     }
 
     /**
@@ -149,13 +155,20 @@ final class AgentWorkflow {
 
         final String decisionPrompt = decisionPrompt(run.prompt(), accumulated);
 
+        // Only the tools this account may use are ever offered, so no tokens go on the rest.
+        List<AITool> usableTools = this.tools.available(run.account());
+        Map<String, String> usableCategories = categoriesOf(usableTools);
+        if (usableCategories.isEmpty()) {
+            return summarize(run, orNoTools(accumulated), spent);
+        }
+
         // Step 1: AI selects, in a single call, every category relevant to the prompt.
-        return this.client.decideCategories(run.platform(), run.modelId(), run.account(), decisionPrompt, this.categories.all()).thenCompose(categoryResult -> {
+        return this.client.decideCategories(run.platform(), run.modelId(), run.account(), decisionPrompt, usableCategories).thenCompose(categoryResult -> {
             List<AITool> categoryTools = new ArrayList<>();
             List<String> selectedCategories = categoryResult.data();
 
             if (selectedCategories != null && !selectedCategories.isEmpty()) {
-                for (AITool tool : this.tools.all()) {
+                for (AITool tool : usableTools) {
                     boolean hasMatchingCategory = tool.getCategories().stream().anyMatch(selectedCategories::contains);
                     if (hasMatchingCategory) {
                         categoryTools.add(tool);
@@ -258,6 +271,30 @@ final class AgentWorkflow {
                     ? summarize(run, orNoTools(newResults), afterDecision)
                     : next.apply(new Iteration(newResults, afterDecision)));
         });
+    }
+
+    /**
+     * Keeps the registered categories that hold at least one of the tools, so
+     * the category call never lists a category the account has nothing in.
+     *
+     * @param usableTools The tools the account may use.
+     * @return The matching categories and their descriptions.
+     */
+    private Map<String, String> categoriesOf(List<AITool> usableTools) {
+        Set<String> used = new HashSet<>();
+        for (AITool tool : usableTools) {
+            List<String> toolCategories = tool.getCategories();
+            if (toolCategories != null) {
+                used.addAll(toolCategories);
+            }
+        }
+        Map<String, String> categories = new LinkedHashMap<>();
+        for (Map.Entry<String, String> category : this.categories.all().entrySet()) {
+            if (used.contains(category.getKey())) {
+                categories.put(category.getKey(), category.getValue());
+            }
+        }
+        return categories;
     }
 
     /**

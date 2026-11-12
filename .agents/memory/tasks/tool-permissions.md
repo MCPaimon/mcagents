@@ -52,3 +52,24 @@ allowed to call — an operator, or a holder of the node.
 ### Task 1 — plan/tool-permissions
 
 Record opened. Nothing built yet.
+
+### Task 2 — feat/tool-permissions
+
+* `tools`: `AITool#getPermission()` (default `mcpaimon.mcagents.tool.<name>`) and the
+  `ToolAccess` policy with `permissionOf`, which falls back to the derived node when an
+  older reflective proxy throws.
+* `common`: `ToolRegistry` holds the policy (`available`, `usable`, `canUse`) and refuses
+  a disallowed tool in `execute`; `AgentWorkflow` lists only categories holding a usable
+  tool, offers only usable tools, skips the category call when none is usable, and
+  filters a restricted run's provided tools. `MCAgentsProvider` gained `setToolAccess`,
+  `setToolRegistrationListener`, `getAvailableTools`, `canUseTool`; `suggestTools`
+  filters its candidates. No existing signature changed.
+* `bukkit`: `BukkitToolAccess` (server always; online player OP or node; anyone else
+  only `default: true` nodes) and `ToolPermissionRegistrar` (undeclared nodes become
+  `default: true`), installed first in `MCAgentsCore`. `create_model` uses
+  `mcpaimon.mcagents.admin.model`; script tools read `[PERMISSION]:`.
+* All four `plugin.yml` declare `mcpaimon.mcagents.tool.*` and the seven built-in tool
+  nodes (`default: true`).
+* Tests: `ToolAccessFilteringTest` (9 cases); `AgentManagerTest` now expects no
+  category pass when no tool is usable.
+* Docs: `wiki/tools.md` (Tool permissions), `wiki/extensions.md`, `TOOL_CREATOR.md`.

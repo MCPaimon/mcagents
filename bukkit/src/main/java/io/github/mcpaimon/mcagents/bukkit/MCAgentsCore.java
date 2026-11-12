@@ -5,6 +5,7 @@ import io.github.mcpaimon.mcagents.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.mcagents.bukkit.tabcompleter.MCAgentsTabCompleter;
 import io.github.mcpaimon.mcagents.bukkit.tools.AddPromptToolsTool;
 import io.github.mcpaimon.mcagents.bukkit.tools.AskGlobalTool;
+import io.github.mcpaimon.mcagents.bukkit.tools.BukkitToolAccess;
 import io.github.mcpaimon.mcagents.bukkit.tools.ChangeTokenTool;
 import io.github.mcpaimon.mcagents.bukkit.tools.CreateModel;
 import io.github.mcpaimon.mcagents.bukkit.tools.CreatePromptTool;
@@ -12,6 +13,7 @@ import io.github.mcpaimon.mcagents.bukkit.tools.CustomToolLoader;
 import io.github.mcpaimon.mcagents.bukkit.tools.DeleteTokenTool;
 import io.github.mcpaimon.mcagents.bukkit.tools.GetTokenTool;
 import io.github.mcpaimon.mcagents.bukkit.tools.SetTokenTool;
+import io.github.mcpaimon.mcagents.bukkit.tools.ToolPermissionRegistrar;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -21,7 +23,7 @@ import java.io.File;
 /**
  * Shared bootstrap for the built-in core features of the MCAgents plugin.
  *
- * <p>Registers the {@code /agents} command, the dynamic tool categories, the
+ * <p>Installs the per-tool permission gate, registers the {@code /agents} command, the dynamic tool categories, the
  * built-in account and system management tools, the custom script tools, and the
  * reusable prompt registry. Every platform entry point (PaperMC, SpigotMC,
  * FoliaMC) calls {@link #register(JavaPlugin, MCAgentsProvider)} once after the
@@ -54,6 +56,12 @@ public final class MCAgentsCore {
         File mcagentsDir = plugin.getDataFolder();
         FileStorageBackend storageBackend = new FileStorageBackend(mcagentsDir, plugin.getLogger());
         provider.setStorageBackend(storageBackend);
+
+        // 0. Gate every tool by its node: a player is only offered, and may only
+        // run, the tools they are OP for or hold the node of. Undeclared nodes are
+        // registered as default true so older add-ons keep their tools.
+        provider.setToolAccess(new BukkitToolAccess());
+        provider.setToolRegistrationListener(new ToolPermissionRegistrar(plugin.getServer().getPluginManager(), plugin.getLogger()));
 
         // 1. Wire the /agents command declared in plugin.yml
         MCAgentsCommand agentsCommandExecutor = new MCAgentsCommand(plugin, provider);

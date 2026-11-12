@@ -46,6 +46,7 @@ dependencies {
   - `getDescription()`: what the tool does, written for the AI model.
   - `getParametersJsonSchema()`: a valid JSON schema string for the arguments.
   - `getCategories()`: category IDs from `categories.json`.
+  - `getPermission()`: the node a player needs before the tool is offered to the AI or run for them (operators always pass, the server is never restricted). Defaults to `mcpaimon.mcagents.tool.<name>`; override it to reuse a node your plugin already declares, and declare the node in every `plugin.yml` with `default: true` for player tools or `default: op` for admin tools.
   - `execute(Map<String, Object> arguments, AIAccount account)`: the tool logic; returns a `CompletableFuture<String>`. The `AIAccount` type comes from the `api` module, which `mcagents-tools` exposes transitively.
 - `ToolPermissions` is package private to `io.github.mcpaimon.mcagents.bukkit.tools`; tools outside that package must implement the same fail closed OP and permission checks themselves.
 

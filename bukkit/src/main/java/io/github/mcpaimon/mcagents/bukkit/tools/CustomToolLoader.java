@@ -138,6 +138,7 @@ public class CustomToolLoader {
             String description = extractTag(content, "[DESCRIPTION]");
             String categoriesStr = extractTag(content, "[CATEGORIES]");
             String schema = extractSchema(content);
+            String permission = extractTag(content, "[PERMISSION]");
 
             if (name == null || description == null || schema == null) {
                 logger.warning("Failed to parse required metadata ([NAME], [DESCRIPTION], [SCHEMA]) from " + mdFile.getName());
@@ -170,7 +171,7 @@ public class CustomToolLoader {
                     scriptFile.setExecutable(true);
                 }
 
-                ScriptAITool tool = new ScriptAITool(name, description, schema, categories, scriptFile);
+                ScriptAITool tool = new ScriptAITool(name, description, schema, categories, scriptFile, permission);
                 provider.registerTool(tool);
                 logger.info("Successfully loaded custom tool: " + name + " -> [" + scriptFile.getName() + "]");
             } else {

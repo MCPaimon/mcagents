@@ -24,6 +24,7 @@ permissions:
       mcpaimon.mcagents.admin: true
       mcpaimon.mcagents.admin.model: true
       mcpaimon.mcagents.admin.token: true
+      mcpaimon.mcagents.tool.*: true
   mcpaimon.mcagents.admin:
     description: Every administrative MCAgents action an AI tool can take for a player who is not an operator.
     default: op
@@ -44,6 +45,38 @@ permissions:
     default: true
   mcpaimon.mcagents.command.model:
     description: Choose the OpenRouter model that answers you with /agents model set.
+    default: true
+  mcpaimon.mcagents.tool.*:
+    description: Every built-in MCAgents AI tool. A player is only offered the tools they are OP for or hold the node of; create_model uses mcpaimon.mcagents.admin.model.
+    default: true
+    children:
+      mcpaimon.mcagents.tool.change_token: true
+      mcpaimon.mcagents.tool.set_token: true
+      mcpaimon.mcagents.tool.get_token: true
+      mcpaimon.mcagents.tool.delete_token: true
+      mcpaimon.mcagents.tool.create_prompt: true
+      mcpaimon.mcagents.tool.add_prompt_tools: true
+      mcpaimon.mcagents.tool.ask_global: true
+  mcpaimon.mcagents.tool.change_token:
+    description: Let the AI change your own stored OpenRouter API key (another account also needs mcpaimon.mcagents.admin.token).
+    default: true
+  mcpaimon.mcagents.tool.set_token:
+    description: Let the AI store your own OpenRouter API key (another account also needs mcpaimon.mcagents.admin.token).
+    default: true
+  mcpaimon.mcagents.tool.get_token:
+    description: Let the AI read your own stored OpenRouter API key (another account also needs mcpaimon.mcagents.admin.token).
+    default: true
+  mcpaimon.mcagents.tool.delete_token:
+    description: Let the AI delete your own stored OpenRouter API key (another account also needs mcpaimon.mcagents.admin.token).
+    default: true
+  mcpaimon.mcagents.tool.create_prompt:
+    description: Let the AI save a personal prompt for you.
+    default: true
+  mcpaimon.mcagents.tool.add_prompt_tools:
+    description: Let the AI add tools to one of your saved prompts.
+    default: true
+  mcpaimon.mcagents.tool.ask_global:
+    description: Let the AI ask the central server's agent (database.type central only).
     default: true
 
 libraries:

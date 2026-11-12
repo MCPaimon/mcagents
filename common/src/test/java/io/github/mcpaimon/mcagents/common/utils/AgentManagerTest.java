@@ -107,8 +107,9 @@ class AgentManagerTest {
         assertEquals(2, client.managerCalls);
         assertTrue(progress.contains("Assigned executor-1 (executor, text): find the time"));
         assertTrue(progress.contains("analyzer-1 finished its task."));
-        // Two manager turns, two agents (category pass and summary each), and the answer.
-        assertEquals(2 + 2 * 3 + 2, response.totalTokens());
+        // Two manager turns, two agents (a summary each: with no usable tool there is
+        // no category pass to pay for), and the answer.
+        assertEquals(2 + 2 * 2 + 2, response.totalTokens());
     }
 
     @Test

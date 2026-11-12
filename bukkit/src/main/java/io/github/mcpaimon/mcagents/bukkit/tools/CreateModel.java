@@ -70,6 +70,17 @@ public class CreateModel implements AITool {
         return List.of("system_management", "admin");
     }
 
+    /**
+     * Gates the tool on the admin model node, so only operators and holders of
+     * that node are ever offered it.
+     *
+     * @return {@link Permissions#ADMIN_MODEL}.
+     */
+    @Override
+    public String getPermission() {
+        return Permissions.ADMIN_MODEL;
+    }
+
     /** {@inheritDoc} */
     @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {

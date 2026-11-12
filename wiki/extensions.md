@@ -19,7 +19,16 @@ adds tools to this plugin, and the plugin's own backend stores everything.
 |---|---|
 | `provider.registerCategory(id, description)` | A tool category the workflow can select. |
 | `provider.registerPrompt(id, prompt, tools)` | A reusable server prompt. |
-| The `AITool` contract in the `tools` module | One AI tool, with its name, description, and JSON schema. |
+| The `AITool` contract in the `tools` module | One AI tool, with its name, description, JSON schema, and permission node. |
+
+A tool is offered to a player only when the player is OP or holds the node its
+`getPermission()` returns (default `mcpaimon.mcagents.tool.<tool_name>`). Declare
+that node in your `plugin.yml` with the default you want — `true` for a tool
+every player may use, `op` for an admin tool. An add-on that builds its tools as
+a reflective proxy of `AITool` should answer `getPermission`; a proxy that throws
+on it gets the derived node. See [Tool permissions](tools.md#tool-permissions).
+Providers can list what a caller may use with
+`provider.getAvailableTools(accountType, accountUuid)`.
 
 Read [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the tool contract and its
 universal template.

@@ -13,6 +13,9 @@
  *
  * <p>{@link io.github.mcpaimon.mcagents.bukkit.tools.ToolPermissions} holds the shared
  * permission checks, so every operator-only tool verifies access the same
- * way.</p>
+ * way. {@link io.github.mcpaimon.mcagents.bukkit.tools.BukkitToolAccess} decides
+ * which tools a caller is offered and may run (OP or the tool's node), and
+ * {@link io.github.mcpaimon.mcagents.bukkit.tools.ToolPermissionRegistrar}
+ * declares the nodes no plugin declared itself.</p>
  */
 package io.github.mcpaimon.mcagents.bukkit.tools;
