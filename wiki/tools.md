@@ -18,6 +18,33 @@ another account requires OP or `mcpaimon.mcagents.admin.token`. See
 See [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the rules and template for
 creating new tools.
 
+## Tool permissions
+
+Every tool has a permission node, and a player is only ever offered the tools
+they may use: an operator gets every tool, anyone else gets the tools whose
+node they hold. The others are left out of the request entirely — no category,
+no name, no schema — so the player spends no tokens on tools they cannot call.
+The node is checked again when a tool runs, so a tool the AI asks for anyway is
+refused with `Error: Access Denied`.
+
+| Caller | May use a tool when |
+|---|---|
+| The server (console, plugin actions) | Always. |
+| An online player | They are OP, or hold the tool's node. |
+| Anyone else (an offline player, another caller type) | The node is registered with `default: true`. |
+
+- A tool names its node with `AITool#getPermission()`. If it does not, the node
+  is `mcpaimon.mcagents.tool.<tool_name>`.
+- The built-in tools use `mcpaimon.mcagents.tool.<name>` (`default: true`,
+  children of `mcpaimon.mcagents.tool.*`), except `create_model`, which uses
+  `mcpaimon.mcagents.admin.model` (`default: op`).
+- A plugin chooses who gets its tools by declaring their nodes in its
+  `plugin.yml`. A node nobody declared is registered by MCAgents with
+  `default: true`, so a tool from an older add-on stays available to players
+  until a server denies its node.
+- A script tool takes an optional `[PERMISSION]:` line in its Markdown
+  definition; without one it uses `mcpaimon.mcagents.tool.<name>`.
+
 ## Two brains: `ask_global`
 
 With `database.type: central`, MCAgents runs two brains. Its own manager and
@@ -44,6 +71,10 @@ not registered, so no agent ever sees it.
 Beyond the built-in set, the plugin dynamically loads and executes external
 scripts (`.py`, `.sh`, `.bat`) mapped through Markdown definitions, so a server
 can add its own tools without writing Java.
+
+A definition carries `[NAME]:`, `[DESCRIPTION]:`, `[CATEGORIES]:` and
+`[SCHEMA]:`, and may carry `[PERMISSION]:` to gate the tool on a node of the
+server's choosing.
 
 ## Managers and agents
 
@@ -85,6 +116,10 @@ spawning an agent.
 To keep token usage low, a prompt is resolved through a staged funnel instead
 of sending every tool definition on every call:
 
+0. **Permissions** — only the tools the caller may use are considered, and only
+   the categories that hold one of them are listed (see
+   [Tool permissions](#tool-permissions)). A caller with no usable tool skips
+   the tool calls altogether.
 1. **Categories** — the AI selects every relevant category in a single call.
 2. **Tool shortlist** — the AI is shown only the *names and descriptions* of the
    tools in those categories (never their JSON schemas) and picks the relevant ones.

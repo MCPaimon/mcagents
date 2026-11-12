@@ -19,6 +19,7 @@ import io.github.mcpaimon.mcagents.common.utils.TokenCipher;
 import io.github.mcpaimon.mcagents.common.utils.ToolListParser;
 import io.github.mcpaimon.mcagents.common.utils.ToolRegistry;
 import io.github.mcpaimon.mcagents.tools.AITool;
+import io.github.mcpaimon.mcagents.tools.ToolAccess;
 
 import java.util.*;
 import java.util.concurrent.*;
@@ -715,6 +716,57 @@ public class MCAgentsProvider {
      * @return The registered tool, or {@code null} if no tool with that name is registered.
      */
     public AITool getRegisteredTool(String toolName) { return this.toolRegistry.get(toolName); }
+
+    /**
+     * Installs the policy that decides which tools an account may be offered
+     * and may run. The platform layer calls this once at startup.
+     *
+     * @param access The policy; {@code null} lets every account use every tool.
+     */
+    public void setToolAccess(ToolAccess access) {
+        this.toolRegistry.setAccess(access);
+    }
+
+    /**
+     * Sets the listener told about every registered tool, including the ones
+     * already registered, so the platform can declare each tool's node.
+     *
+     * @param listener The listener; {@code null} removes it.
+     */
+    public void setToolRegistrationListener(Consumer<AITool> listener) {
+        this.toolRegistry.setRegistrationListener(listener);
+    }
+
+    /**
+     * Lists the registered tools an account may use: the ones a request made
+     * for that account is allowed to offer the AI.
+     *
+     * @param accountType The caller type, for example {@value #CALLER_TYPE_PLAYER}.
+     * @param accountUuid The caller's identifier within that type.
+     * @return A snapshot of the usable tools.
+     */
+    public List<AITool> getAvailableTools(String accountType, String accountUuid) {
+        return this.toolRegistry.available(accessAccount(accountType, accountUuid));
+    }
+
+    /**
+     * Reports whether an account may use a tool.
+     *
+     * @param accountType The caller type, for example {@value #CALLER_TYPE_PLAYER}.
+     * @param accountUuid The caller's identifier within that type.
+     * @param tool        The tool.
+     * @return True when the tool may be offered to and run for the account.
+     */
+    public boolean canUseTool(String accountType, String accountUuid, AITool tool) {
+        return tool != null && this.toolRegistry.canUse(accessAccount(accountType, accountUuid), tool);
+    }
+
+    /**
+     * Builds the account an access check reads: only the caller matters, not its key.
+     */
+    private static AIAccount accessAccount(String accountType, String accountUuid) {
+        return new AIAccount(accountType, accountUuid, 0, null, null, null);
+    }
     
     /**
      * Executes a specific AI tool by its name with the provided arguments.
@@ -970,7 +1022,7 @@ public class MCAgentsProvider {
      * @return A future resolving to the names of the fitting tools, in candidate order.
      */
     public CompletableFuture<List<String>> suggestTools(AIAccount account, String prompt, List<AITool> candidates) {
-        return this.prompts.suggestTools(account, prompt, candidates);
+        return this.prompts.suggestTools(account, prompt, this.toolRegistry.usable(candidates, account));
     }
 
     /**

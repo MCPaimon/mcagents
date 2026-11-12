@@ -39,6 +39,22 @@ public interface AITool {
     List<String> getCategories();
 
     /**
+     * Gets the permission node a player needs before this tool is offered to
+     * the AI or run for them. Operators may always use it, and the server
+     * caller is never restricted.
+     *
+     * <p>Override it to reuse a node the plugin already declares, such as an
+     * admin node that defaults to {@code op}. Declare the node in the plugin's
+     * {@code plugin.yml} to choose its default; a node no plugin declares is
+     * registered by MCAgents with {@code default: true}.</p>
+     *
+     * @return The node; {@code mcpaimon.mcagents.tool.<name>} unless overridden.
+     */
+    default String getPermission() {
+        return ToolAccess.defaultPermission(getName());
+    }
+
+    /**
      * Executes the tool with the provided arguments from the AI.
      * @param arguments The arguments parsed from the AI's function call.
      * @param account   The AI account initiating the request.

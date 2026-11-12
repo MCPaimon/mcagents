@@ -3,6 +3,7 @@ package io.github.mcpaimon.mcagents.bukkit.tools;
 import com.google.gson.Gson;
 import io.github.mcpaimon.mcagents.api.model.AIAccount;
 import io.github.mcpaimon.mcagents.tools.AITool;
+import io.github.mcpaimon.mcagents.tools.ToolAccess;
 
 import java.io.File;
 import java.nio.charset.StandardCharsets;
@@ -40,6 +41,10 @@ public class ScriptAITool implements AITool {
      * The script executed when the tool runs.
      */
     private final File scriptFile;
+    /**
+     * The node that grants this tool, or null for the derived default.
+     */
+    private final String permission;
 
     /**
      * Constructs a tool backed by an external script.
@@ -51,11 +56,34 @@ public class ScriptAITool implements AITool {
      * @param scriptFile  The script to execute.
      */
     public ScriptAITool(String name, String description, String schema, List<String> categories, File scriptFile) {
+        this(name, description, schema, categories, scriptFile, null);
+    }
+
+    /**
+     * Constructs a tool backed by an external script and gated by a node.
+     *
+     * @param name        The tool name the AI calls it by.
+     * @param description The description the AI decides from.
+     * @param schema      The JSON schema of the script's arguments.
+     * @param categories  The categories the tool is offered under.
+     * @param scriptFile  The script to execute.
+     * @param permission  The node that grants the tool; blank or null uses
+     *                    {@code mcpaimon.mcagents.tool.<name>}.
+     */
+    public ScriptAITool(String name, String description, String schema, List<String> categories, File scriptFile,
+                        String permission) {
         this.name = name;
         this.description = description;
         this.schema = schema;
         this.categories = categories;
         this.scriptFile = scriptFile;
+        this.permission = (permission == null || permission.isBlank()) ? null : permission.trim();
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public String getPermission() {
+        return permission != null ? permission : ToolAccess.defaultPermission(name);
     }
 
     /** {@inheritDoc} */
