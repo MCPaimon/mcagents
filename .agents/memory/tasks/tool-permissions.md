@@ -5,9 +5,9 @@ description: Task record for giving every AI tool a permission node and sending 
 
 # Tool permissions
 
-**Status:** in progress
+**Status:** done
 
-*Opened on project version 6.8.1.*
+*Opened on project version 6.8.1; closed on 6.9.0.*
 
 ## Goal
 
@@ -43,9 +43,9 @@ allowed to call — an operator, or a holder of the node.
 
 | # | Title | Branch | PR |
 |---|---|---|---|
-| 1 | Record the plan | `plan/tool-permissions` | |
-| 2 | Gate tools by permission | `feat/tool-permissions` | |
-| 3 | Release 6.9.0 | `release/6.9.0` | |
+| 1 | Record the plan | `plan/tool-permissions` | #67 |
+| 2 | Gate tools by permission | `feat/tool-permissions` | #68 |
+| 3 | Release 6.9.0 | `release/6.9.0` | #69 |
 
 ## Progress
 
@@ -73,3 +73,7 @@ Record opened. Nothing built yet.
 * Tests: `ToolAccessFilteringTest` (9 cases); `AgentManagerTest` now expects no
   category pass when no tool is usable.
 * Docs: `wiki/tools.md` (Tool permissions), `wiki/extensions.md`, `TOOL_CREATOR.md`.
+
+### Task 3 — release/6.9.0
+
+`project-version` 6.9.0, `wiki/logs/6/9/0/CHANGELOG.md`, record closed.
