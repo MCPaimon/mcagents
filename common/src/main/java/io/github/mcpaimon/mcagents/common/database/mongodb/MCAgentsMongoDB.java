@@ -21,6 +21,7 @@ import io.github.mcpaimon.mcagents.api.model.AIPrompt;
 import org.bson.Document;
 import org.bson.conversions.Bson;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -37,8 +38,21 @@ import java.util.concurrent.CompletableFuture;
  *
  * <p>{@link MongoDocuments} maps the stored documents onto the models and
  * {@link MongoFilters} holds the owner filters every collection shares.</p>
+ *
+ * <p>Accounts live in the shared {@value #ACCOUNTS} collection, the MongoDB
+ * counterpart of the shared SQL {@code accounts} table: one document per
+ * account with {@code _id} {@code {type}_{uuid}}, {@code account_type},
+ * {@code account_uuid}, and ISO-8601 {@code created_at} and
+ * {@code updated_at}, the same shape the other account-keyed plugins write.
+ * MongoDB has no foreign keys, so every account-keyed write inserts the
+ * account document first when it is missing.</p>
  */
 public class MCAgentsMongoDB implements IAIDatabase {
+
+    /**
+     * The shared collection every account document lives in.
+     */
+    static final String ACCOUNTS = "accounts";
 
     /**
      * The MongoDB client owning the connection pool.
@@ -89,6 +103,24 @@ public class MCAgentsMongoDB implements IAIDatabase {
      */
     private MongoCollection<Document> collection(String name) {
         return database.getCollection(name);
+    }
+
+    /**
+     * Inserts the shared account document unless it exists, so every
+     * account-keyed document written after it has its account.
+     *
+     * @param accountType The account type.
+     * @param accountUuid The account identifier.
+     */
+    private void ensureAccount(String accountType, String accountUuid) {
+        String now = Instant.now().toString();
+        collection(ACCOUNTS).updateOne(Filters.eq("_id", accountType + "_" + accountUuid),
+                Updates.combine(
+                        Updates.setOnInsert("account_type", accountType),
+                        Updates.setOnInsert("account_uuid", accountUuid),
+                        Updates.setOnInsert("created_at", now),
+                        Updates.setOnInsert("updated_at", now)),
+                new UpdateOptions().upsert(true));
     }
 
     /**
@@ -188,6 +220,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
     @Override
     public CompletableFuture<AIAccount> createOrUpdateAccount(String accountType, String accountUuid, int platformId, String token) {
         return CompletableFuture.supplyAsync(() -> {
+            ensureAccount(accountType, accountUuid);
             Date now = new Date();
             Bson filter = MongoFilters.account(accountType, accountUuid, platformId);
             collection("ai_accounts").updateOne(filter,
@@ -219,6 +252,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
     @Override
     public CompletableFuture<Void> setActiveSession(String accountType, String accountUuid, int platformId, String modelId) {
         return CompletableFuture.runAsync(() -> {
+            ensureAccount(accountType, accountUuid);
             Date now = new Date();
             Bson filter = MongoFilters.owner(accountType, accountUuid);
             collection("ai_account_active_session").updateOne(filter,
@@ -244,6 +278,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
     @Override
     public CompletableFuture<AILog> insertLog(String accountType, String accountUuid, int platformId, String modelId, String chatHistory, int tokenTotalUsage) {
         return CompletableFuture.supplyAsync(() -> {
+            ensureAccount(accountType, accountUuid);
             Date now = new Date();
             long id = nextSequence("ai_log");
             collection("ai_log").insertOne(new Document("id", id)
@@ -277,6 +312,7 @@ public class MCAgentsMongoDB implements IAIDatabase {
     @Override
     public CompletableFuture<AIPrompt> createPrompt(String accountType, String accountUuid, String promptId, String prompt, String tools) {
         return CompletableFuture.supplyAsync(() -> {
+            ensureAccount(accountType, accountUuid);
             Date now = new Date();
             Bson filter = MongoFilters.prompt(accountType, accountUuid, promptId);
             // Insert-if-absent: an existing prompt id is returned unchanged.

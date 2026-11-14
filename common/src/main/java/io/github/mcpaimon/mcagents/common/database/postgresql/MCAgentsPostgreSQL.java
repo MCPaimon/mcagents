@@ -9,6 +9,7 @@ import io.github.mcpaimon.mcagents.api.model.AILog;
 import io.github.mcpaimon.mcagents.api.model.AIModel;
 import io.github.mcpaimon.mcagents.api.model.AIPlatform;
 import io.github.mcpaimon.mcagents.api.model.AIPrompt;
+import io.github.mcpaimon.mcagents.common.database.SharedAccounts;
 
 import java.sql.*;
 import java.util.ArrayList;
@@ -37,7 +38,9 @@ public class MCAgentsPostgreSQL implements IAIDatabase {
      */
     public MCAgentsPostgreSQL(String host, int port, String database, String username, String password) {
         HikariConfig config = new HikariConfig();
-        config.setJdbcUrl("jdbc:postgresql://" + host + ":" + port + "/" + database);
+        // stringtype=unspecified lets the text account identifiers of the API bind to
+        // the UUID account_uuid columns of the shared accounts schema.
+        config.setJdbcUrl("jdbc:postgresql://" + host + ":" + port + "/" + database + "?stringtype=unspecified");
         config.setUsername(username);
         config.setPassword(password);
         config.addDataSourceProperty("cachePrepStmts", "true");
@@ -52,12 +55,13 @@ public class MCAgentsPostgreSQL implements IAIDatabase {
     public CompletableFuture<Void> initialize() {
         return CompletableFuture.runAsync(() -> {
             try (Connection conn = dataSource.getConnection(); Statement stmt = conn.createStatement()) {
+                stmt.execute(SharedAccounts.POSTGRESQL.createTableSql());
                 stmt.execute("CREATE TABLE IF NOT EXISTS ai_platforms (id SERIAL PRIMARY KEY, display_name TEXT NOT NULL UNIQUE, url TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)");
                 stmt.execute("CREATE TABLE IF NOT EXISTS ai_models (platform_id INT NOT NULL, model_id TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (platform_id, model_id), FOREIGN KEY (platform_id) REFERENCES ai_platforms(id) ON DELETE CASCADE)");
-                stmt.execute("CREATE TABLE IF NOT EXISTS ai_accounts (account_type VARCHAR(100) NOT NULL, account_uuid VARCHAR(36) NOT NULL, platform_id INT NOT NULL, token TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (account_type, account_uuid, platform_id), FOREIGN KEY (platform_id) REFERENCES ai_platforms(id) ON DELETE CASCADE)");
-                stmt.execute("CREATE TABLE IF NOT EXISTS ai_log (id BIGSERIAL PRIMARY KEY, account_type VARCHAR(100) NOT NULL, account_uuid VARCHAR(36) NOT NULL, platform_id INT NOT NULL, model_id TEXT NOT NULL, chat_history TEXT NOT NULL, token_total_usage INT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (account_type, account_uuid, platform_id) REFERENCES ai_accounts(account_type, account_uuid, platform_id) ON DELETE RESTRICT, FOREIGN KEY (platform_id, model_id) REFERENCES ai_models(platform_id, model_id) ON DELETE RESTRICT)");
-                stmt.execute("CREATE TABLE IF NOT EXISTS ai_account_active_session (account_type VARCHAR(100) NOT NULL, account_uuid VARCHAR(36) NOT NULL, platform_id INT NOT NULL, model_id TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (account_type, account_uuid), FOREIGN KEY (platform_id, model_id) REFERENCES ai_models(platform_id, model_id) ON DELETE CASCADE)");
-                stmt.execute("CREATE TABLE IF NOT EXISTS ai_prompts (account_type VARCHAR(100) NOT NULL, account_uuid VARCHAR(36) NOT NULL, prompt_id TEXT NOT NULL, prompt TEXT NOT NULL, tools TEXT NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (account_type, account_uuid, prompt_id))");
+                stmt.execute("CREATE TABLE IF NOT EXISTS ai_accounts (account_type VARCHAR(50) NOT NULL, account_uuid UUID NOT NULL, platform_id INT NOT NULL, token TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (account_type, account_uuid, platform_id), FOREIGN KEY (account_type, account_uuid) REFERENCES accounts (account_type, account_uuid) ON DELETE CASCADE, FOREIGN KEY (platform_id) REFERENCES ai_platforms(id) ON DELETE CASCADE)");
+                stmt.execute("CREATE TABLE IF NOT EXISTS ai_log (id BIGSERIAL PRIMARY KEY, account_type VARCHAR(50) NOT NULL, account_uuid UUID NOT NULL, platform_id INT NOT NULL, model_id TEXT NOT NULL, chat_history TEXT NOT NULL, token_total_usage INT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, FOREIGN KEY (account_type, account_uuid) REFERENCES accounts (account_type, account_uuid) ON DELETE RESTRICT, FOREIGN KEY (account_type, account_uuid, platform_id) REFERENCES ai_accounts(account_type, account_uuid, platform_id) ON DELETE RESTRICT, FOREIGN KEY (platform_id, model_id) REFERENCES ai_models(platform_id, model_id) ON DELETE RESTRICT)");
+                stmt.execute("CREATE TABLE IF NOT EXISTS ai_account_active_session (account_type VARCHAR(50) NOT NULL, account_uuid UUID NOT NULL, platform_id INT NOT NULL, model_id TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (account_type, account_uuid), FOREIGN KEY (account_type, account_uuid) REFERENCES accounts (account_type, account_uuid) ON DELETE CASCADE, FOREIGN KEY (platform_id, model_id) REFERENCES ai_models(platform_id, model_id) ON DELETE CASCADE)");
+                stmt.execute("CREATE TABLE IF NOT EXISTS ai_prompts (account_type VARCHAR(50) NOT NULL, account_uuid UUID NOT NULL, prompt_id TEXT NOT NULL, prompt TEXT NOT NULL, tools TEXT NOT NULL DEFAULT '', created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (account_type, account_uuid, prompt_id), FOREIGN KEY (account_type, account_uuid) REFERENCES accounts (account_type, account_uuid) ON DELETE CASCADE)");
             } catch (SQLException e) { 
                 throw new RuntimeException("Failed to initialize PostgreSQL schema", e); 
             }
@@ -188,6 +192,7 @@ public class MCAgentsPostgreSQL implements IAIDatabase {
         return CompletableFuture.supplyAsync(() -> {
             String sql = "INSERT INTO ai_accounts (account_type, account_uuid, platform_id, token) VALUES (?, ?, ?, ?) ON CONFLICT (account_type, account_uuid, platform_id) DO UPDATE SET token = EXCLUDED.token, updated_at = CURRENT_TIMESTAMP";
             try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                SharedAccounts.POSTGRESQL.ensure(conn, accountType, accountUuid);
                 ps.setString(1, accountType); 
                 ps.setString(2, accountUuid); 
                 ps.setInt(3, platformId); 
@@ -253,6 +258,7 @@ public class MCAgentsPostgreSQL implements IAIDatabase {
         return CompletableFuture.runAsync(() -> {
             String sql = "INSERT INTO ai_account_active_session (account_type, account_uuid, platform_id, model_id) VALUES (?, ?, ?, ?) ON CONFLICT (account_type, account_uuid) DO UPDATE SET platform_id = EXCLUDED.platform_id, model_id = EXCLUDED.model_id, updated_at = CURRENT_TIMESTAMP";
             try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                SharedAccounts.POSTGRESQL.ensure(conn, accountType, accountUuid);
                 ps.setString(1, accountType); 
                 ps.setString(2, accountUuid); 
                 ps.setInt(3, platformId); 
@@ -290,6 +296,7 @@ public class MCAgentsPostgreSQL implements IAIDatabase {
         return CompletableFuture.supplyAsync(() -> {
             String sql = "INSERT INTO ai_log (account_type, account_uuid, platform_id, model_id, chat_history, token_total_usage) VALUES (?, ?, ?, ?, ?, ?) RETURNING id, created_at";
             try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                SharedAccounts.POSTGRESQL.ensure(conn, accountType, accountUuid);
                 ps.setString(1, accountType); 
                 ps.setString(2, accountUuid); 
                 ps.setInt(3, platformId); 
@@ -336,6 +343,7 @@ public class MCAgentsPostgreSQL implements IAIDatabase {
         return CompletableFuture.supplyAsync(() -> {
             String sql = "INSERT INTO ai_prompts (account_type, account_uuid, prompt_id, prompt, tools) VALUES (?, ?, ?, ?, ?) ON CONFLICT (account_type, account_uuid, prompt_id) DO NOTHING";
             try (Connection conn = dataSource.getConnection(); PreparedStatement ps = conn.prepareStatement(sql)) {
+                SharedAccounts.POSTGRESQL.ensure(conn, accountType, accountUuid);
                 ps.setString(1, accountType);
                 ps.setString(2, accountUuid);
                 ps.setString(3, promptId);
