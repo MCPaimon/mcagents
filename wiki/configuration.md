@@ -182,6 +182,37 @@ logs in the backend selected by `database.type`:
 | `mongodb` | MongoDB server (`database.mongodb.uri`, `database.mongodb.database`). |
 | `central` | The central server (see below). `api` is its old name and still works. |
 
+### Tables
+
+Every SQL backend keys its account rows to the shared `accounts` table, which MCMultiverse,
+MCRealm and the other account-keyed plugins create with the same statement. Whichever plugin
+starts first creates it with `CREATE TABLE IF NOT EXISTS`, and the others find it there.
+MCAgents reads the statement byte for byte from `common/src/main/resources/schema/accounts/`,
+and `SharedAccountsTest` pins the SHA-256 of each dialect's file. MCAgents never creates
+`account_property`, which belongs to MCMultiverse and MCRealm.
+
+| Table | Key | Foreign keys |
+|---|---|---|
+| `accounts` | `(account_type, account_uuid)` | Shared table. |
+| `ai_platforms` | `id`, unique `display_name` | None. |
+| `ai_models` | `(platform_id, model_id)` | `ai_platforms`. |
+| `ai_accounts` | `(account_type, account_uuid, platform_id)` | `accounts` (`ON DELETE CASCADE`), `ai_platforms`. |
+| `ai_log` | `id` | `accounts` (`ON DELETE RESTRICT`), `ai_accounts`, `ai_models`. |
+| `ai_account_active_session` | `(account_type, account_uuid)` | `accounts` (`ON DELETE CASCADE`), `ai_models`. |
+| `ai_prompts` | `(account_type, account_uuid, prompt_id)` | `accounts` (`ON DELETE CASCADE`). |
+
+The account columns have the shared table's types everywhere: `TEXT` on SQLite,
+`VARCHAR(50)` and `VARCHAR(36)` on MySQL, and `VARCHAR(50)` and `UUID` on PostgreSQL, whose
+connection sets `stringtype=unspecified` so the text identifiers bind to `UUID`. Before every
+key, session, log or prompt write the backend inserts the account's `accounts` row unless it
+exists.
+
+MongoDB has no foreign keys: each table is a collection of the same name, and before every
+account-keyed write the backend inserts the account's document into the `accounts` collection
+when it is missing (`_id` `{type}_{uuid}`, with `account_type`, `account_uuid`, and ISO-8601
+`created_at` and `updated_at`), the same shape the other account-keyed plugins write. The
+`central` backend leaves its schema to the server.
+
 ## Central server
 
 MCAgents is the core plugin of the MCPaimon ecosystem and can store its data on
