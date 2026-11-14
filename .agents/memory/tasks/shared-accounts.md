@@ -55,3 +55,16 @@ they are installed.
 ### Task 1 — plan/shared-accounts
 
 Record opened. Nothing built yet.
+
+### Task 2 — feat/shared-accounts
+
+* `common.database.SharedAccounts` reads the canonical statement of each dialect from
+  `common/src/main/resources/schema/accounts/` and inserts an account unless it exists.
+* SQLite, MySQL and PostgreSQL create `accounts` first; `ai_accounts`, `ai_log`,
+  `ai_account_active_session` and `ai_prompts` reference it with the shared column types;
+  the four account-keyed writes call `ensure` on the same connection. PostgreSQL connects
+  with `stringtype=unspecified`.
+* MongoDB inserts the account document into `accounts` before the same four writes.
+* Tests: `SharedAccountsTest` (SHA-256 pins) and `SQLiteSharedAccountsTest` (tables,
+  foreign keys, writes, second start). HikariCP and sqlite-jdbc joined the test classpath.
+* Docs: the Tables section of `wiki/configuration.md`.
