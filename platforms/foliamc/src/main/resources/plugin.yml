@@ -6,6 +6,8 @@ author: MCPaimon
 description: A plugin for FoliaMC
 folia-supported: true
 
+softdepend: [MCMultiverse, MCRealm]
+
 commands:
   agents:
     description: Core command for MCAgents
