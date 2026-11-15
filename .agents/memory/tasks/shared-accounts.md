@@ -68,3 +68,8 @@ Record opened. Nothing built yet.
 * Tests: `SharedAccountsTest` (SHA-256 pins) and `SQLiteSharedAccountsTest` (tables,
   foreign keys, writes, second start). HikariCP and sqlite-jdbc joined the test classpath.
 * Docs: the Tables section of `wiki/configuration.md`.
+
+### Task 3 — chore/softdepend-universe
+
+All four `plugin.yml` declare `softdepend: [MCMultiverse, MCRealm]`; none had a
+`softdepend` before.
