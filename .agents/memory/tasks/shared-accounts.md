@@ -5,9 +5,9 @@ description: Task record for keying every MCAgents account row to the shared acc
 
 # Shared accounts
 
-**Status:** in progress
+**Status:** done
 
-*Opened on project version 6.9.0.*
+*Opened on project version 6.9.0; closed on 6.10.0.*
 
 ## Goal
 
@@ -45,10 +45,10 @@ they are installed.
 
 | # | Title | Branch | PR |
 |---|---|---|---|
-| 1 | Record the plan | `plan/shared-accounts` | |
-| 2 | Adopt the shared accounts table | `feat/shared-accounts` | |
-| 3 | Soft depend on MCMultiverse and MCRealm | `chore/softdepend-universe` | |
-| 4 | Release 6.10.0 | `release/6.10.0` | |
+| 1 | Record the plan | `plan/shared-accounts` | #70 |
+| 2 | Adopt the shared accounts table | `feat/shared-accounts` | #71 |
+| 3 | Soft depend on MCMultiverse and MCRealm | `chore/softdepend-universe` | #72 |
+| 4 | Release 6.10.0 | `release/6.10.0` | #73 |
 
 ## Progress
 
@@ -73,3 +73,8 @@ Record opened. Nothing built yet.
 
 All four `plugin.yml` declare `softdepend: [MCMultiverse, MCRealm]`; none had a
 `softdepend` before.
+
+### Task 4 — release/6.10.0
+
+`project-version` 6.10.0, `wiki/logs/6/10/0/CHANGELOG.md`, the missing 6.8.1 and 6.9.0 rows
+and the 6.10.0 row in the wiki release log table, record closed.
