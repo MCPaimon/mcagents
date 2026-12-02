@@ -58,7 +58,7 @@ Everything else lives in the [`wiki/`](wiki/) folder:
 
 ## Contributing
 
-Read [`INDEX.md`](INDEX.md) for the repository structure, then [`AGENTS.md`](AGENTS.md),
+Read [the repository map](.agents/wiki/context/repository-map.md) for the repository structure, then [`AGENTS.md`](AGENTS.md),
 [`SKILLS.md`](SKILLS.md), and the [`.agents/`](.agents) folder for the
 contributor and agent instructions. [`TOOL_CREATOR.md`](TOOL_CREATOR.md) holds
 the rules and template for a new tool.
