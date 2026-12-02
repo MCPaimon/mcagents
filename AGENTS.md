@@ -1,17 +1,43 @@
-# Global Instructions for AI Agents
+---
+name: Agent Entry File
+description: Summary of the mcagents repository and the map to its detailed agent files
+---
 
-All agents (Windsurf, Claude Code, Codex, and others) MUST read and adhere to the latest instructions from the local repository before and during execution.
+# MCAgents
 
-**Note**: This file acts as the primary instruction set. Any specific rules found within the `.agents/` folder at the root of this repository override general knowledge.
+`mcagents` builds **MCAgents**, the MCPaimon core AI provider. It gives other plugins
+AI connectivity through OpenRouter, a tool registry and prompt caching. Talking to
+players belongs to those plugins. One universal jar runs on SpigotMC, PaperMC and
+FoliaMC.
 
-Please refer to `.agents/README.md` for the central index and routing hub of all specialized instructions.
+## Modules
 
-## Repository Skill (MANDATORY)
+- `api`, `tools`, `common`: pure Java contracts, tools and the storage and AI workflow
+  behind `MCAgentsProvider`.
+- `bukkit`: the shared Bukkit core every platform builds on.
+- `platforms/spigotmc`, `platforms/papermc`, `platforms/foliamc`: thin entry points.
+- `platforms/engine`: the universal entry point and the shipped jar.
 
-This repository ships platform-specific operating skills in [`SKILLS.md`](SKILLS.md). Before writing or modifying code in any module, you MUST read and apply the skill that matches the module you are working in (bukkit core, SpigotMC, PaperMC, or FoliaMC). Its rules govern how code in this repository is built.
+## Key boundaries
 
-## Git Workflow & Commits (MANDATORY)
+- `bukkit` and the platform modules reach storage and the AI only through
+  `MCAgentsProvider`. A test enforces this.
+- `/agents` has only `token` and `model`. No command here sends a prompt.
 
-- **Before creating any branch**, you MUST read and follow [`.agents/git/workflow.md`](.agents/git/workflow.md). Branch names MUST use the strict `{type}/{primary-noun}` (or `{type}/{primary-noun}-{secondary-noun}`) format. NEVER use a random or auto-generated branch name, and NEVER work directly on `master`.
-- **Before creating any commit**, you MUST read and follow [`.agents/git/commits.md`](.agents/git/commits.md). Every commit message MUST follow the Conventional Commits specification.
-- **Commit scope**: Do NOT bundle all work into a single commit. Commit each change or group of related changes separately, scoped per the rules above, and verify the diff before committing.
+Branching, commits, pull requests and the plan workflow follow the owner's shared
+conventions and are not restated in this repository.
+
+## Where to read next
+
+| Topic | File |
+|---|---|
+| Index of every agent file | [.agents/index/root-index.md](.agents/index/root-index.md) |
+| Layout, commands, tests | [.agents/wiki/context/repository-map.md](.agents/wiki/context/repository-map.md) |
+| Modules and boundaries | [.agents/architecture/structure.md](.agents/architecture/structure.md) |
+| What the provider owns | [.agents/architecture/provider-scope.md](.agents/architecture/provider-scope.md) |
+| Platform threading | [.agents/index/knowledge-index.md](.agents/index/knowledge-index.md) |
+| Build identity and version | [.agents/gradle/properties.md](.agents/gradle/properties.md) |
+| GitHub Packages credentials | [.agents/credentials/github.md](.agents/credentials/github.md) |
+| Code style | [.agents/rule/style.md](.agents/rule/style.md) |
+| Past task records | [.agents/index/memory-index.md](.agents/index/memory-index.md) |
+| Platform skills and tool template | [SKILLS.md](SKILLS.md), [TOOL_CREATOR.md](TOOL_CREATOR.md) |
