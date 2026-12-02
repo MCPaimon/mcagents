@@ -1,6 +1,6 @@
 ---
-name: gradle-plugin-adoption
-description: Task record for moving mcagents's root build.gradle onto the shared io.github.mcengine.build-logic convention plugin, released as 6.8.1.
+name: Gradle Plugin Adoption
+description: Task record for moving the mcagents root build.gradle onto the shared io.github.mcengine.build-logic convention plugin, released as 6.8.1
 ---
 
 # Gradle plugin adoption

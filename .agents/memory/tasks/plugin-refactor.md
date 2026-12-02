@@ -1,9 +1,11 @@
 ---
-name: memory-task-plugin-refactor
-description: Record of the plugin-wide refactor — every command and AI tool path audited for a permission node, the oversized classes split into single-responsibility files, then released as 6.8.0.
+name: Plugin Refactor
+description: Task record of the command permission audit and the single-responsibility refactor of MCAgents, released as 6.8.0
 ---
 
 # Task — Plugin refactor and command permissions
+
+**Status:** done
 
 *Opened on project version 6.7.0; closed on 6.8.0.*
 

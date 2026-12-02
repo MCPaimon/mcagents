@@ -1,6 +1,6 @@
 ---
-name: shared-accounts
-description: Task record for keying every MCAgents account row to the shared accounts table and soft depending on MCMultiverse and MCRealm; closes with release 6.10.0.
+name: Shared Accounts
+description: Task record for keying every MCAgents account row to the shared accounts table and soft depending on MCMultiverse and MCRealm, released as 6.10.0
 ---
 
 # Shared accounts
