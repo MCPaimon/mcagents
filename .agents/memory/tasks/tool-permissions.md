@@ -1,6 +1,6 @@
 ---
-name: tool-permissions
-description: Task record for giving every AI tool a permission node and sending a player's request only the tools that player may use, released as 6.9.0.
+name: Tool Permissions
+description: Task record for giving every AI tool a permission node and sending a player only the tools that player may use, released as 6.9.0
 ---
 
 # Tool permissions
