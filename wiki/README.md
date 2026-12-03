@@ -42,4 +42,4 @@ These stay at the repository root because the agent instruction set routes to
 them directly:
 
 - [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) — rules and template for a new `AITool`.
-- [`AGENTS.md`](../AGENTS.md), [`SKILLS.md`](../SKILLS.md), and [`.agents/`](../.agents) — contributor and agent instructions.
+- [`AGENTS.md`](../AGENTS.md) and [`.agents/`](../.agents) — contributor and agent instructions, including the module skills.
