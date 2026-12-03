@@ -19,10 +19,10 @@ boundaries are described in [Module Structure and Boundaries](../../architecture
 | `settings.gradle` | Module includes, and the GitHub Packages repository for the MCEngine convention plugin. |
 | `build.gradle` | Applies `io.github.mcengine.build-logic` and sets only what differs from its defaults. |
 | `gradle.properties` | Project identity and `project-version`. See [Gradle Properties](../../gradle/properties.md). |
-| `SKILLS.md` | Platform operating skills for the `bukkit`, `spigotmc`, `papermc` and `foliamc` modules. |
 | `TOOL_CREATOR.md` | Rules and template for writing a new `AITool`. |
 | `README.md` | Project overview that routes to `wiki/`. |
 | `wiki/` | Human documentation, one page per topic. |
+| `.agents/skills/` | Skills for writing code in `bukkit` and each platform module. See the [Skills Index](../../index/skills-index.md). |
 | `.github/workflows/` | `publish.yml` and `release.yml`. |
 
 ## Wiki pages

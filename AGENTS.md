@@ -40,4 +40,5 @@ conventions and are not restated in this repository.
 | GitHub Packages credentials | [.agents/credentials/github.md](.agents/credentials/github.md) |
 | Code style | [.agents/rule/style.md](.agents/rule/style.md) |
 | Past task records | [.agents/index/memory-index.md](.agents/index/memory-index.md) |
-| Platform skills and tool template | [SKILLS.md](SKILLS.md), [TOOL_CREATOR.md](TOOL_CREATOR.md) |
+| Module skills | [.agents/index/skills-index.md](.agents/index/skills-index.md) |
+| Tool template | [TOOL_CREATOR.md](TOOL_CREATOR.md) |
