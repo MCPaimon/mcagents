@@ -1,9 +1,15 @@
 ---
-name: Tool Permissions
-description: Task record for giving every AI tool a permission node and sending a player only the tools that player may use, released as 6.9.0
+name: 2026-11-12 Tool Permissions
+description: Task record for giving every AI tool a permission node and sending a player only the tools that player may use, released as 6.9.0.
+tags:
+  - agents/history
+  - area/permissions
+date: 2026-11-12
+related:
+  - "[[0004-default-true-for-undeclared-tool-nodes]]"
 ---
 
-# Tool permissions
+# 2026-11-12 Tool Permissions
 
 **Status:** done
 

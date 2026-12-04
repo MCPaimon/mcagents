@@ -1,9 +1,16 @@
 ---
-name: Plugin Refactor
-description: Task record of the command permission audit and the single-responsibility refactor of MCAgents, released as 6.8.0
+name: 2026-10-28 Plugin Refactor
+description: Task record of the command permission audit and the single-responsibility refactor of MCAgents, released as 6.8.0.
+tags:
+  - agents/history
+  - area/permissions
+date: 2026-10-28
+related:
+  - "[[0003-gate-admin-actions-by-op-or-node]]"
+  - "[[module-structure]]"
 ---
 
-# Task — Plugin refactor and command permissions
+# 2026-10-28 Plugin Refactor
 
 **Status:** done
 

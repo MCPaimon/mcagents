@@ -1,9 +1,15 @@
 ---
-name: Shared Accounts
-description: Task record for keying every MCAgents account row to the shared accounts table and soft depending on MCMultiverse and MCRealm, released as 6.10.0
+name: 2026-11-14 Shared Accounts
+description: Task record for keying every MCAgents account row to the shared accounts table and soft depending on MCMultiverse and MCRealm, released as 6.10.0.
+tags:
+  - agents/history
+  - area/database
+date: 2026-11-14
+related:
+  - "[[0005-key-accounts-to-shared-accounts-table]]"
 ---
 
-# Shared accounts
+# 2026-11-14 Shared Accounts
 
 **Status:** done
 
