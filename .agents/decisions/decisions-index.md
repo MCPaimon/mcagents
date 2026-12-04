@@ -1,0 +1,16 @@
+---
+name: Decisions Index
+description: Index of the significant technical decisions recorded for the mcagents repository, in numeric order with their status.
+tags:
+  - agents/decision
+updated: 2026-12-04
+---
+
+# Decisions Index
+
+- [[0001-openrouter-only-ai-platform|0001 OpenRouter as the Only AI Platform]]: accepted
+- [[0002-adopt-mcengine-convention-plugin|0002 Adopt the MCEngine Convention Plugin]]: accepted
+- [[0003-gate-admin-actions-by-op-or-node|0003 Gate Admin Tool Actions by OP or Permission Node]]: accepted
+- [[0004-default-true-for-undeclared-tool-nodes|0004 Per-Tool Permission Nodes with Default True for Undeclared Nodes]]: accepted
+- [[0005-key-accounts-to-shared-accounts-table|0005 Key Account Rows to the Shared Accounts Table]]: accepted
+- [[0006-provider-facade-boundary|0006 MCAgentsProvider as the Only Storage and AI Boundary]]: accepted
