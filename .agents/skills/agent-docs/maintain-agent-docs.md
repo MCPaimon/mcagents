@@ -68,7 +68,7 @@ Keeps `AGENTS.md` and `.agents/**` accurate after every change to this repositor
    find .agents -name '*.md' -exec basename {} \; | sort | uniq -d
    for f in AGENTS.md $(find .agents -name '*.md' -not -path '.agents/plans/*'); do head -n1 "$f" | grep -qx -- '---' || echo "$f"; done
    ```
-   Then confirm every `[[target]]` matches an existing file name and every link in `AGENTS.md` resolves.
+   Then confirm every wikilink target matches an existing file name and every link in `AGENTS.md` resolves.
 
 ## Verification
 
