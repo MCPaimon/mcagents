@@ -1,0 +1,17 @@
+---
+name: History Index
+description: Reverse-chronological index of all change records for the mcagents repository.
+tags:
+  - agents/history
+updated: 2026-12-04
+---
+
+# History Index
+
+## 2026
+
+- 2026-12-04: [[2026-12-04-update-agent-docs|Rebuild the agent docs to the agent docs rules]]
+- 2026-11-14: [[2026-11-14-shared-accounts|Shared Accounts (6.10.0)]]
+- 2026-11-12: [[2026-11-12-tool-permissions|Tool Permissions (6.9.0)]]
+- 2026-11-08: [[2026-11-08-gradle-plugin-adoption|Gradle Plugin Adoption (6.8.1)]]
+- 2026-10-28: [[2026-10-28-plugin-refactor|Plugin Refactor (6.8.0)]]
