@@ -1,14 +1,10 @@
 ---
-name: Prepare a Release
+name: prepare-release
 description: How to prepare an mcagents release on a release/{version} branch so the Publish and Release workflows ship it. Use it only when the owner has approved a version.
-tags:
-  - agents/skill
-  - area/release
-related:
-  - "[[gradle-properties]]"
-  - "[[release-workflows]]"
-  - "[[wiki-pages]]"
-updated: 2026-12-04
+metadata:
+  tags: agents/skill area/release
+  related: "gradle-properties release-workflows wiki-pages"
+  updated: "2026-12-14"
 ---
 
 # Prepare a Release
