@@ -3,13 +3,14 @@ name: History Index
 description: Reverse-chronological index of all change records for the mcagents repository.
 tags:
   - agents/history
-updated: 2026-12-04
+updated: 2026-12-14
 ---
 
 # History Index
 
 ## 2026
 
+- 2026-12-14: [[2026-12-14-convert-skills-to-skill-md|Convert Skills To SKILL.md]]
 - 2026-12-04: [[2026-12-04-update-agent-docs|Rebuild the agent docs to the agent docs rules]]
 - 2026-11-14: [[2026-11-14-shared-accounts|Shared Accounts (6.10.0)]]
 - 2026-11-12: [[2026-11-12-tool-permissions|Tool Permissions (6.9.0)]]

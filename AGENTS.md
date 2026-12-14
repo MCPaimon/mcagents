@@ -69,13 +69,13 @@ updated: 2026-12-04
 
 ## Skills
 
-- [Build and Test](.agents/skills/build/build-and-test.md): build modules, run tests, export the jar
-- [Prepare a Release](.agents/skills/release/prepare-release.md): cut a `release/{version}` branch
-- [Bukkit Shared Core Skill](.agents/skills/bukkit/shared-core.md): write code in `bukkit`
-- [SpigotMC Module Skill](.agents/skills/platforms/spigotmc-module.md): change `platforms/spigotmc`
-- [PaperMC Module Skill](.agents/skills/platforms/papermc-module.md): change `platforms/papermc`
-- [FoliaMC Module Skill](.agents/skills/platforms/foliamc-module.md): change `platforms/foliamc`
-- [Maintain Agent Docs](.agents/skills/agent-docs/maintain-agent-docs.md): keep these docs current
+- [Build and Test](.agents/skills/build-and-test/SKILL.md): build modules, run tests, export the jar
+- [Prepare a Release](.agents/skills/prepare-release/SKILL.md): cut a `release/{version}` branch
+- [Bukkit Shared Core Skill](.agents/skills/shared-core/SKILL.md): write code in `bukkit`
+- [SpigotMC Module Skill](.agents/skills/spigotmc-module/SKILL.md): change `platforms/spigotmc`
+- [PaperMC Module Skill](.agents/skills/papermc-module/SKILL.md): change `platforms/papermc`
+- [FoliaMC Module Skill](.agents/skills/foliamc-module/SKILL.md): change `platforms/foliamc`
+- [Maintain Agent Docs](.agents/skills/maintain-agent-docs/SKILL.md): keep these docs current
 
 ## State and History
 
@@ -88,4 +88,4 @@ updated: 2026-12-04
 ## Working Rules
 
 - Before starting a task, read Project Status and Open Work.
-- After changing the repository, update the affected `.agents/` files and add a history entry, as described in [Maintain Agent Docs](.agents/skills/agent-docs/maintain-agent-docs.md).
+- After changing the repository, update the affected `.agents/` files and add a history entry, as described in [Maintain Agent Docs](.agents/skills/maintain-agent-docs/SKILL.md).

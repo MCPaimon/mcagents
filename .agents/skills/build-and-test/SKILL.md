@@ -1,13 +1,10 @@
 ---
-name: Build and Test
+name: build-and-test
 description: How to build every mcagents module, run the JUnit tests and export the universal plugin jar. Use it to verify any code change.
-tags:
-  - agents/skill
-  - area/build
-related:
-  - "[[test-suites]]"
-  - "[[github-packages-credentials]]"
-updated: 2026-12-04
+metadata:
+  tags: agents/skill area/build
+  related: "test-suites github-packages-credentials"
+  updated: "2026-12-14"
 ---
 
 # Build and Test

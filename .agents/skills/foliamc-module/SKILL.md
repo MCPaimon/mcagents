@@ -1,13 +1,10 @@
 ---
-name: FoliaMC Module Skill
+name: foliamc-module
 description: How to change the mcagents platforms/foliamc module safely on Folia's region threaded server. Use it when you edit platforms/foliamc/ or any code that must run on Folia.
-tags:
-  - agents/skill
-  - area/platforms/foliamc
-related:
-  - "[[foliamc-concurrency]]"
-  - "[[shared-core]]"
-updated: 2026-12-04
+metadata:
+  tags: agents/skill area/platforms/foliamc
+  related: "foliamc-concurrency shared-core"
+  updated: "2026-12-14"
 ---
 
 # FoliaMC Module Skill
@@ -21,7 +18,7 @@ Produces a change to `platforms/foliamc/` that keeps the module thin and Folia s
 
 ## Steps
 
-1. Keep the module to `MCAgentsPlugin` and `FoliaPlatformSupport`. Move shared logic to `bukkit` ([[shared-core]]).
+1. Keep the module to `MCAgentsPlugin` and `FoliaPlatformSupport`. Move shared logic to `bukkit` ([Bukkit Shared Core Skill](../shared-core/SKILL.md)).
 2. Pick the scheduler by what the work touches. Never call `Bukkit.getScheduler()`:
    - an entity: `entity.getScheduler().run(plugin, task, retired)`, always with a `retired` callback;
    - a block or location: `Bukkit.getRegionScheduler()`;
@@ -37,8 +34,8 @@ Produces a change to `platforms/foliamc/` that keeps the module thin and Folia s
 
 ## Verification
 
-- Run the full build from [[build-and-test]].
+- Run the full build from [Build and Test](../build-and-test/SKILL.md).
 
 ## Related
 
-- [[papermc-module]], [[spigotmc-module]]: the sibling platform modules.
+- [PaperMC Module Skill](../papermc-module/SKILL.md), [SpigotMC Module Skill](../spigotmc-module/SKILL.md): the sibling platform modules.

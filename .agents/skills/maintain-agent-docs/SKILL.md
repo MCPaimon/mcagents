@@ -1,14 +1,10 @@
 ---
-name: Maintain Agent Docs
+name: maintain-agent-docs
 description: How the mcagents agent docs (AGENTS.md and .agents/) are organized and how to keep them current. Use it at the start and end of every task that changes this repository.
-tags:
-  - agents/skill
-  - area/agent-docs
-related:
-  - "[[project-status]]"
-  - "[[history-index]]"
-  - "[[decisions-index]]"
-updated: 2026-12-04
+metadata:
+  tags: agents/skill area/agent-docs
+  related: "project-status history-index decisions-index"
+  updated: "2026-12-14"
 ---
 
 # Maintain Agent Docs
@@ -36,7 +32,7 @@ Keeps `AGENTS.md` and `.agents/**` accurate after every change to this repositor
 | `.agents/platforms/` | Per-platform concurrency facts. |
 | `.agents/testing/` | Test classes and what they cover. |
 | `.agents/wiki/` | Map of the human `wiki/` pages. |
-| `.agents/skills/{folder}/` | Procedures: `agent-docs`, `build`, `bukkit`, `platforms`, `release`. |
+| `.agents/skills/{skill-name}/SKILL.md` | Procedures, one folder per skill. |
 | `.agents/state/` | `project-status.md`, `open-work.md`, `known-issues.md` (present tense only). |
 | `.agents/history/{YYYY}/{MM}/` | One `{YYYY-MM-DD}-{slug}.md` per completed change set, plus `history-index.md`. Append-only. |
 | `.agents/decisions/` | `{NNNN}-{slug}.md` records plus `decisions-index.md`. |

@@ -5,7 +5,7 @@ tags:
   - agents/domain
   - area/platforms/papermc
 related:
-  - "[[papermc-module]]"
+  - "[PaperMC Module Skill](../skills/papermc-module/SKILL.md)"
 source-paths:
   - platforms/papermc/
 updated: 2026-12-04

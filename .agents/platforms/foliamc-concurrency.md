@@ -5,7 +5,7 @@ tags:
   - agents/domain
   - area/platforms/foliamc
 related:
-  - "[[foliamc-module]]"
+  - "[FoliaMC Module Skill](../skills/foliamc-module/SKILL.md)"
 source-paths:
   - platforms/foliamc/
 updated: 2026-12-04

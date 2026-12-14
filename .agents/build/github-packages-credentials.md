@@ -5,7 +5,7 @@ tags:
   - agents/domain
   - area/build
 related:
-  - "[[build-and-test]]"
+  - "[Build and Test](../skills/build-and-test/SKILL.md)"
 source-paths:
   - settings.gradle
 updated: 2026-12-04

@@ -1,13 +1,10 @@
 ---
-name: PaperMC Module Skill
+name: papermc-module
 description: How to change the mcagents platforms/papermc module, its entry point, executor and plugin.yml. Use it when you edit platforms/papermc/.
-tags:
-  - agents/skill
-  - area/platforms/papermc
-related:
-  - "[[papermc-concurrency]]"
-  - "[[shared-core]]"
-updated: 2026-12-04
+metadata:
+  tags: agents/skill area/platforms/papermc
+  related: "papermc-concurrency shared-core"
+  updated: "2026-12-14"
 ---
 
 # PaperMC Module Skill
@@ -20,7 +17,7 @@ Produces a change to `platforms/papermc/` that keeps the module thin and in step
 
 ## Steps
 
-1. Keep the module to `MCAgentsPlugin` and `PaperPlatformSupport`. Move shared logic to `bukkit` ([[shared-core]]).
+1. Keep the module to `MCAgentsPlugin` and `PaperPlatformSupport`. Move shared logic to `bukkit` ([Bukkit Shared Core Skill](../shared-core/SKILL.md)).
 2. Keep world, entity and inventory work on the main thread. Never load chunks synchronously in a loop; use `World#getChunkAtAsync`.
 3. When editing `platforms/papermc/src/main/resources/plugin.yml`, make the same change in the spigotmc, foliamc and engine `plugin.yml` files.
 
@@ -34,8 +31,8 @@ Produces a change to `platforms/papermc/` that keeps the module thin and in step
 
 ## Verification
 
-- Run the full build from [[build-and-test]].
+- Run the full build from [Build and Test](../build-and-test/SKILL.md).
 
 ## Related
 
-- [[spigotmc-module]], [[foliamc-module]]: the sibling platform modules.
+- [SpigotMC Module Skill](../spigotmc-module/SKILL.md), [FoliaMC Module Skill](../foliamc-module/SKILL.md): the sibling platform modules.

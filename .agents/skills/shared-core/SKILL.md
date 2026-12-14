@@ -1,13 +1,10 @@
 ---
-name: Bukkit Shared Core Skill
+name: shared-core
 description: How to write code in the mcagents bukkit module so it runs unchanged on SpigotMC, PaperMC and Folia. Use it whenever you edit anything under bukkit/.
-tags:
-  - agents/skill
-  - area/bukkit
-related:
-  - "[[module-structure]]"
-  - "[[build-and-test]]"
-updated: 2026-12-04
+metadata:
+  tags: agents/skill area/bukkit
+  related: "module-structure build-and-test"
+  updated: "2026-12-14"
 ---
 
 # Bukkit Shared Core Skill
@@ -38,8 +35,8 @@ Produces a change in `bukkit/` that compiles against the Spigot API only and wor
 
 ## Verification
 
-- Run the tests and the full build from [[build-and-test]]. `ArchitectureBoundaryTest` fails if `bukkit` names a `common` internal.
+- Run the tests and the full build from [Build and Test](../build-and-test/SKILL.md). `ArchitectureBoundaryTest` fails if `bukkit` names a `common` internal.
 
 ## Related
 
-- [[spigotmc-module]], [[papermc-module]], [[foliamc-module]]: the platform modules built on this core.
+- [SpigotMC Module Skill](../spigotmc-module/SKILL.md), [PaperMC Module Skill](../papermc-module/SKILL.md), [FoliaMC Module Skill](../foliamc-module/SKILL.md): the platform modules built on this core.
