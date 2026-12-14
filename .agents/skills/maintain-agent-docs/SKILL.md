@@ -32,7 +32,7 @@ Keeps `AGENTS.md` and `.agents/**` accurate after every change to this repositor
 | `.agents/platforms/` | Per-platform concurrency facts. |
 | `.agents/testing/` | Test classes and what they cover. |
 | `.agents/wiki/` | Map of the human `wiki/` pages. |
-| `.agents/skills/{folder}/` | Procedures: `agent-docs`, `build`, `bukkit`, `platforms`, `release`. |
+| `.agents/skills/{skill-name}/SKILL.md` | Procedures, one folder per skill. |
 | `.agents/state/` | `project-status.md`, `open-work.md`, `known-issues.md` (present tense only). |
 | `.agents/history/{YYYY}/{MM}/` | One `{YYYY-MM-DD}-{slug}.md` per completed change set, plus `history-index.md`. Append-only. |
 | `.agents/decisions/` | `{NNNN}-{slug}.md` records plus `decisions-index.md`. |
