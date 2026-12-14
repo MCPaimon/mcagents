@@ -59,4 +59,4 @@ updated: 2026-12-04
 ## Related
 
 - [[provider-scope|Provider Scope]]: what the provider may and may not do.
-- [[shared-core|Bukkit Shared Core Skill]]: how to edit `bukkit/`.
+- [Bukkit Shared Core Skill](../skills/shared-core/SKILL.md): how to edit `bukkit/`.

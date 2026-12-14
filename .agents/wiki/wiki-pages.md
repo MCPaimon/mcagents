@@ -5,7 +5,7 @@ tags:
   - agents/domain
   - area/wiki
 related:
-  - "[[prepare-release]]"
+  - "[Prepare a Release](../skills/prepare-release/SKILL.md)"
 source-paths:
   - wiki/
   - README.md

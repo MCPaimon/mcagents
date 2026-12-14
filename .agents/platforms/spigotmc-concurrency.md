@@ -5,7 +5,7 @@ tags:
   - agents/domain
   - area/platforms/spigotmc
 related:
-  - "[[spigotmc-module]]"
+  - "[SpigotMC Module Skill](../skills/spigotmc-module/SKILL.md)"
 source-paths:
   - platforms/spigotmc/
 updated: 2026-12-04

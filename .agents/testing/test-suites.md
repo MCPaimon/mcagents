@@ -6,7 +6,7 @@ tags:
   - area/testing
 related:
   - "[[module-structure]]"
-  - "[[build-and-test]]"
+  - "[Build and Test](../skills/build-and-test/SKILL.md)"
 source-paths:
   - common/src/test/java/
   - bukkit/src/test/java/
@@ -16,7 +16,7 @@ updated: 2026-12-04
 
 # Test Suites
 
-JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands in [[build-and-test]].
+JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands in [Build and Test](../skills/build-and-test/SKILL.md).
 
 ## Structure
 
