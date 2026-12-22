@@ -39,7 +39,7 @@ permissions:
     description: Register a new OpenRouter model for the whole server through the create_model tool.
     default: op
   mcpaimon.mcagents.admin.token:
-    description: View, set, change, or delete another account's OpenRouter API key through the token tools.
+    description: Check, set, change, or delete another account's OpenRouter API key through the token tools.
     default: op
   mcpaimon.mcagents.command:
     description: Use the /agents command. Both subcommands need this node as well as their own.
@@ -68,7 +68,7 @@ permissions:
     description: Let the AI store your own OpenRouter API key (another account also needs mcpaimon.mcagents.admin.token).
     default: true
   mcpaimon.mcagents.tool.get_token:
-    description: Let the AI read your own stored OpenRouter API key (another account also needs mcpaimon.mcagents.admin.token).
+    description: Let the AI check whether you have an OpenRouter API key stored (another account also needs mcpaimon.mcagents.admin.token).
     default: true
   mcpaimon.mcagents.tool.delete_token:
     description: Let the AI delete your own stored OpenRouter API key (another account also needs mcpaimon.mcagents.admin.token).

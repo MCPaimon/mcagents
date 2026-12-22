@@ -75,7 +75,7 @@ abstract class TokenTool implements AgentTool {
 
     abstract CompletableFuture<String> run(ToolCaller caller, ToolCaller target, Map<String, Object> arguments);
 
-    static boolean isSame(ToolCaller caller, ToolCaller target) {
+    private static boolean isSame(ToolCaller caller, ToolCaller target) {
         return target.accountType() != null && target.accountUuid() != null
                 && target.accountType().equalsIgnoreCase(caller.accountType())
                 && target.accountUuid().equalsIgnoreCase(caller.accountUuid());
