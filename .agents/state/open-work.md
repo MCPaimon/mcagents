@@ -10,7 +10,7 @@ updated: 2026-12-22
 
 ## In Progress
 
-- Release 7.0.0: one platform module, shared code from MCLibs, the `AgentService` implementation and safer API keys. Plan and progress: [[2026-12-22-optimize-plugin]].
+- None.
 
 ## Planned
 
