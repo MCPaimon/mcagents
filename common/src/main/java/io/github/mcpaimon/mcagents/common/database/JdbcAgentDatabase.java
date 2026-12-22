@@ -42,11 +42,17 @@ public final class JdbcAgentDatabase implements AgentDatabase {
      * @return The database.
      */
     public static JdbcAgentDatabase sqlite(File file) {
+        return new JdbcAgentDatabase(SqlDialect.SQLITE, sqliteConfig(file));
+    }
+
+    static HikariConfig sqliteConfig(File file) {
         HikariConfig config = new HikariConfig();
         config.setJdbcUrl("jdbc:sqlite:" + file.getAbsolutePath());
         config.setDriverClassName("org.sqlite.JDBC");
         config.setMaximumPoolSize(1);
-        return new JdbcAgentDatabase(SqlDialect.SQLITE, config);
+        // SQLite leaves foreign keys off unless each connection turns them on.
+        config.addDataSourceProperty("foreign_keys", "true");
+        return config;
     }
 
     /**
@@ -142,9 +148,11 @@ public final class JdbcAgentDatabase implements AgentDatabase {
 
     @Override
     public CompletableFuture<Void> addLog(Account account, int platformId, String model, String transcript, int totalTokens) {
-        return write(account, "INSERT INTO ai_log (account_type, account_uuid, platform_id, model_id, chat_history, "
+        // A log row references ai_accounts, where the server and an account without a key have no row yet.
+        return write(account, this.dialect.insertIfAbsent("ai_accounts", "account_type", "account_uuid", "platform_id", "token"),
+                account.type(), this.dialect.uuid(account), platformId, "").thenCompose(added -> write(account, "INSERT INTO ai_log (account_type, account_uuid, platform_id, model_id, chat_history, "
                         + "token_total_usage) VALUES (?, ?, ?, ?, ?, ?)",
-                account.type(), this.dialect.uuid(account), platformId, model, transcript, totalTokens);
+                account.type(), this.dialect.uuid(account), platformId, model, transcript, totalTokens));
     }
 
     @Override
@@ -174,10 +182,6 @@ public final class JdbcAgentDatabase implements AgentDatabase {
 
     private void createTables() {
         try (Connection connection = this.pool.getConnection(); Statement statement = connection.createStatement()) {
-            // SQLite leaves foreign keys off unless a connection turns them on.
-            if (this.dialect == SqlDialect.SQLITE) {
-                statement.execute("PRAGMA foreign_keys = ON;");
-            }
             this.dialect.accounts().createTable(connection);
             for (String sql : this.dialect.createTables()) {
                 statement.execute(sql);

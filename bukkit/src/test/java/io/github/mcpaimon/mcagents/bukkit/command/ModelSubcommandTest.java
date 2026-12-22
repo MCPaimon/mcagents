@@ -1,0 +1,60 @@
+package io.github.mcpaimon.mcagents.bukkit.command;
+
+import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
+import io.github.mcpaimon.mcagents.common.ProviderSettings;
+import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
+import org.bukkit.command.CommandSender;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.lang.reflect.Proxy;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.logging.Logger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ModelSubcommandTest {
+
+    @TempDir
+    Path folder;
+
+    @Test
+    @Timeout(20)
+    void aModelTypedInAnotherCaseIsStoredAsRegistered() throws InterruptedException {
+        Logger logger = Logger.getLogger("test");
+        MCAgentsProvider provider = MCAgentsProvider.create("sqlite", Map.of("file", this.folder.resolve("a.db").toString()),
+                "a secret", new ProviderSettings(null, "", Map.of(), 1, 1),
+                new ToolRegistry(logger, (caller, tool) -> true, tool -> { }),
+                new CategoryRegistry(logger, (id, description) -> { }), logger);
+        try {
+            provider.platform().addModel("a/one").join();
+            ModelSubcommand command = new ModelSubcommand(provider.accounts(), provider.platform());
+            while (command.models().isEmpty()) {
+                Thread.sleep(5);
+            }
+            BlockingQueue<String> messages = new LinkedBlockingQueue<>();
+            CommandSender sender = (CommandSender) Proxy.newProxyInstance(CommandSender.class.getClassLoader(),
+                    new Class<?>[]{CommandSender.class}, (self, method, arguments) -> {
+                        messages.add(String.valueOf(arguments[0]));
+                        return null;
+                    });
+            ToolCaller player = ToolCaller.player(UUID.randomUUID());
+
+            command.run(sender, player, new String[]{"model", "set", "A/One"});
+
+            String answer = messages.take();
+            assertTrue(answer.contains("successfully set to: a/one"), answer);
+            assertEquals("a/one", provider.accounts().model(player).join());
+        } finally {
+            provider.close().join();
+        }
+    }
+}

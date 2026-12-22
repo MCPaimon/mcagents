@@ -1,5 +1,7 @@
 package io.github.mcpaimon.mcagents.common.database;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
@@ -100,6 +102,31 @@ class DatabaseContractTest {
             assertTrue(row.next());
             assertEquals("User: hi", row.getString(1));
             assertEquals(7, row.getInt(2));
+        }
+    }
+
+    @Test
+    void aLogOfAnAccountWithoutAKeyIsSaved() {
+        this.database.addModel(this.platform, "a/one").join();
+        this.database.addLog(this.account, this.platform, "a/one", "User: hi", 7).join();
+        assertEquals("", this.database.key(this.account, this.platform).join().orElse(""));
+
+        this.database.saveKey(this.account, this.platform, "key").join();
+        this.database.addLog(this.account, this.platform, "a/one", "User: hi", 7).join();
+        assertEquals("key", this.database.key(this.account, this.platform).join().orElseThrow());
+    }
+
+    @Test
+    void everySqliteConnectionChecksForeignKeys() throws SQLException {
+        HikariConfig config = JdbcAgentDatabase.sqliteConfig(new File(this.folder, "other.db"));
+        config.setMaximumPoolSize(2);
+        try (HikariDataSource pool = new HikariDataSource(config);
+             Connection first = pool.getConnection(); Connection second = pool.getConnection()) {
+            for (Connection connection : List.of(first, second)) {
+                try (ResultSet row = connection.createStatement().executeQuery("PRAGMA foreign_keys")) {
+                    assertEquals(1, row.getInt(1));
+                }
+            }
         }
     }
 }

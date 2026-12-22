@@ -3,21 +3,18 @@ package io.github.mcpaimon.mcagents.bukkit.tools;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.bukkit.event.GetTokenEvent;
 import io.github.mcpaimon.mcagents.bukkit.event.TokenActionEvent;
-import io.github.mcpaimon.mcagents.common.account.AccountStore;
 import io.github.mcpaimon.mcagents.common.account.ApiKeyResolver;
 
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/** Looks up an account's API key. */
+/** Tells whether an account has an API key. What it returns goes to an AI service, so it never holds the key. */
 final class GetTokenTool extends TokenTool {
 
-    private final AccountStore accounts;
     private final ApiKeyResolver keys;
 
-    GetTokenTool(AccountStore accounts, ApiKeyResolver keys) {
+    GetTokenTool(ApiKeyResolver keys) {
         super("view");
-        this.accounts = accounts;
         this.keys = keys;
     }
 
@@ -28,7 +25,7 @@ final class GetTokenTool extends TokenTool {
 
     @Override
     public String getDescription() {
-        return "Retrieves the target account's OpenRouter API token. Can optionally specify 'targetAccountType' and 'targetAccountUuid'.";
+        return "Tells whether the target account has an OpenRouter API token set. It never returns the token itself. Can optionally specify 'targetAccountType' and 'targetAccountUuid'.";
     }
 
     @Override
@@ -49,9 +46,8 @@ final class GetTokenTool extends TokenTool {
 
     @Override
     CompletableFuture<String> run(ToolCaller caller, ToolCaller target, Map<String, Object> arguments) {
-        CompletableFuture<String> key = isSame(caller, target) ? this.keys.resolve(caller) : this.accounts.storedKey(target);
-        return key.thenApply(found -> found.isBlank()
+        return this.keys.resolve(target).thenApply(found -> found.isBlank()
                 ? "Notice: No OpenRouter token registered on account type [" + target.accountType() + "]."
-                : "The current OpenRouter token on account type [" + target.accountType() + "] is: `" + found + "`");
+                : "An OpenRouter token is set on account type [" + target.accountType() + "].");
     }
 }

@@ -39,6 +39,10 @@ The registry is read from disk when the plugin enables. Another plugin can have
 it reread without a restart by calling `prompts().reload()` on the
 `AgentService`.
 
+A file that is not valid JSON is reported and left as it is: the prompts already in
+memory stay, and nothing is saved to it until it is fixed. The same holds for
+`categories.json`.
+
 ## Adding entries
 
 Another plugin adds a category with `registerCategory(id, description)` on the

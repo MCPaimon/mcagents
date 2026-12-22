@@ -186,4 +186,16 @@ class ToolAccessFilteringTest {
         assertTrue(offered.contains("get_balance"));
         assertFalse(offered.contains("install_plugin"));
     }
+
+    @Test
+    void aRestrictedRunRefusesARegisteredToolItWasNotGiven() {
+        RecordingClient client = new RecordingClient(new ToolCall("install_plugin", Map.of()));
+        ToolRegistry registry = registry((caller, tool) -> true, BALANCE, INSTALL);
+        AgentWorkflow workflow = new AgentWorkflow(client, registry, categories(), 3);
+
+        ModelReply<String> response = workflow.run(task(List.of(BALANCE))).join();
+
+        assertTrue(response.data().contains("Error: Unknown Tool 'install_plugin'"), response.data());
+        assertFalse(response.data().contains("ran install_plugin"));
+    }
 }

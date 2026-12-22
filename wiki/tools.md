@@ -4,13 +4,14 @@
 
 - `set_token`: Sets an AI token for an account.
 - `change_token`: Changes an existing AI token.
-- `get_token`: Retrieves the token status for an account.
+- `get_token`: Tells whether an account has a token set. It never returns the token, because what a tool answers is sent to the AI service.
 - `delete_token`: Removes a token from an account.
 - `create_model`: Registers a new OpenRouter model (requires OP or `mcpaimon.mcagents.admin.model`).
 
 The four token tools act on the caller's own account freely; aiming one at
 another account requires OP or `mcpaimon.mcagents.admin.token`. See
 [Commands and permissions](commands.md#admin-nodes).
+
 - `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into `prompts.json`; players save personal prompts into the database. After saving, fitting tools may be suggested (see [Prompts](prompts.md)) but are never added automatically.
 - `add_prompt_tools`: Adds owner-confirmed tools to an existing prompt — `prompts.json` for the server, the account's database prompt for players. Tools are only added, never removed.
 - `ask_global`: Asks the central server's own agent a question (see [Two brains](#two-brains-ask_global)). Registered only when `database.type` is `central`.

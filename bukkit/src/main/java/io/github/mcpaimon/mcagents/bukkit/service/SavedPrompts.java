@@ -53,7 +53,8 @@ public final class SavedPrompts implements PromptLibrary {
 
     @Override
     public boolean reload() {
-        this.serverPrompts.load(this.file.load());
-        return true;
+        Optional<List<SavedPrompt>> read = this.file.load();
+        read.ifPresent(this.serverPrompts::load);
+        return read.isPresent();
     }
 }

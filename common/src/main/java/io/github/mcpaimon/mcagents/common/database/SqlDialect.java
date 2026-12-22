@@ -9,6 +9,7 @@ import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -34,7 +35,7 @@ enum SqlDialect {
 
     /** {@return the statements that create MCAgents' own tables} */
     List<String> createTables() {
-        String resource = "/schema/mcagents/" + name().toLowerCase() + ".sql";
+        String resource = "/schema/mcagents/" + name().toLowerCase(Locale.ROOT) + ".sql";
         try (InputStream in = SqlDialect.class.getResourceAsStream(resource)) {
             if (in == null) {
                 throw new IllegalStateException("Missing resource " + resource);

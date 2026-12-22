@@ -33,9 +33,10 @@ final class ModelSubcommand {
             listModels(sender);
             return;
         }
-        String model = args[2];
-        if (this.models.stream().noneMatch(model::equalsIgnoreCase)) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Model '" + model + "' is not registered.");
+        // The database only knows the model as it was registered, whatever case was typed.
+        String model = this.models.stream().filter(args[2]::equalsIgnoreCase).findFirst().orElse(null);
+        if (model == null) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Model '" + args[2] + "' is not registered.");
             listModels(sender);
             return;
         }

@@ -26,7 +26,7 @@ public final class BuiltInTools {
                 SaveTokenTool.change(provider.accounts()),
                 SaveTokenTool.set(provider.accounts()),
                 new DeleteTokenTool(provider.accounts()),
-                new GetTokenTool(provider.accounts(), provider.keys()),
+                new GetTokenTool(provider.keys()),
                 new CreateModelTool(provider.platform()),
                 new CreatePromptTool(registry, serverPrompts, provider.accountPrompts(), provider.runner()),
                 new AddPromptToolsTool(registry, serverPrompts, provider.accountPrompts()));

@@ -7,6 +7,7 @@ import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 import java.util.logging.Logger;
 
 /** The server's prompts in {@code prompts.json}. */
@@ -34,13 +35,13 @@ public final class PromptFile {
         this.file = new JsonMapFile(dataFolder.resolve("prompts.json"), logger);
     }
 
-    /** {@return the prompts; the file is written with examples when missing} */
-    public List<SavedPrompt> load() {
+    /** {@return the prompts, empty when the file cannot be read; it is written with examples when missing} */
+    public Optional<List<SavedPrompt>> load() {
         JsonObject examples = new JsonObject();
         EXAMPLES.forEach(prompt -> examples.add(prompt.id(), toJson(prompt)));
-        return this.file.load(examples).entrySet().stream()
+        return this.file.load(examples).map(entries -> entries.entrySet().stream()
                 .filter(entry -> entry.getValue().isJsonObject())
-                .map(entry -> read(entry.getKey(), entry.getValue().getAsJsonObject())).toList();
+                .map(entry -> read(entry.getKey(), entry.getValue().getAsJsonObject())).toList());
     }
 
     /**

@@ -23,12 +23,15 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 | Path | Tests |
 |---|---|
 | `common/src/test/java/io/github/mcpaimon/mcagents/common/` | `ArchitectureBoundaryTest`, `DatabaseContractTest`, `SQLiteSharedAccountsTest`, `OpenRouterPlatformTest` |
-| `common/.../account/` | `ApiKeyResolverTest` |
-| `common/.../central/` | `GlobalAgentTest` |
+| `common/.../account/` | `ApiKeyResolverTest`, `AccountStoreTest` |
+| `common/.../central/` | `CentralAgentDatabaseTest`, `GlobalAgentTest` |
 | `common/.../tool/` | `ToolRegistryTest` |
 | `common/.../workflow/` | `AgentManagerTest`, `ToolAccessFilteringTest`, with the fake model client `ScriptedAnswers` |
-| `bukkit/src/test/java/io/github/mcpaimon/mcagents/bukkit/config/` | `ProviderConfigTest`, `ModalityFilesTest` |
+| `bukkit/src/test/java/io/github/mcpaimon/mcagents/bukkit/config/` | `ProviderConfigTest`, `ModalityFilesTest`, `TokenSecretTest` |
+| `bukkit/.../command/` | `ModelSubcommandTest` |
 | `bukkit/.../service/` | `MCAgentsServiceTest` |
+| `bukkit/.../storage/` | `PromptFileTest` |
+| `bukkit/.../tools/` | `GetTokenToolTest` |
 | `bukkit/.../tools/script/` | `ScriptFolderTest` |
 | `tools/src/test/java/io/github/mcpaimon/mcagents/tools/agent/` | `SpawnAgentToolTest` |
 
@@ -38,7 +41,7 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 - `DatabaseContractTest` holds what every storage backend promises and runs on SQLite. MySQL, PostgreSQL and MongoDB need a server and have no test.
 - `MCAgentsServiceTest` runs the whole provider on a temporary SQLite file and a local HTTP server that answers like OpenRouter.
 - `ToolRegistryTest` covers tools that throw, return null or fail, and the permission check at execution.
-- `ApiKeyResolverTest` pins whose key a request spends.
+- `ApiKeyResolverTest` pins whose key a request spends, `AccountStoreTest` that a key never reaches the database in plain text, `TokenSecretTest` that a public secret is never used and `GetTokenToolTest` that no tool returns a key ([[api-key-safety]]).
 
 ## Rules and Invariants
 

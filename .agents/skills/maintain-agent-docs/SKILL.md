@@ -30,6 +30,7 @@ Keeps `AGENTS.md` and `.agents/**` accurate after every change to this repositor
 | `.agents/ci/` | The Publish and Release workflows. |
 | `.agents/conventions/` | Java code style. |
 | `.agents/platforms/` | Server threading facts. |
+| `.agents/security/` | How stored API keys are protected. |
 | `.agents/testing/` | Test classes and what they cover. |
 | `.agents/wiki/` | Map of the human `wiki/` pages. |
 | `.agents/skills/{skill-name}/SKILL.md` | Procedures, one folder per skill. |

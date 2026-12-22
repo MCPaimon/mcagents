@@ -117,13 +117,21 @@ full rule is [API key resolution](keys.md).
 
 ```yaml
 token:
-  secret: "secretkey"
+  secret: ""
 ```
 
-Every stored key is encrypted with this secret before it reaches the database
-and decrypted on the way out, so a backend never holds a key in plain text.
-Change it before the first start and keep it: rotating it makes every already
-stored key unreadable, and their owners have to set them again.
+Every stored key is encrypted with this secret before it reaches the database, so a
+backend never holds a key in plain text. A key that cannot be encrypted is not saved.
+
+- **Blank**, or the old default `secretkey`: MCAgents generates a random secret once
+  and keeps it in `plugins/MCAgents/secret.key`. Back that file up together with the
+  database, and keep it private. The log names the file, never the secret.
+- **Your own value**: used as written. Set a long random one when several servers share
+  one database or the central server, because all of them need the same secret.
+
+Changing the secret, or losing `secret.key`, makes every stored key unreadable. Such a
+key counts as not set, the log says so, and its owner runs
+`/agents token set <openrouter api key>` again.
 
 ## The workflow
 

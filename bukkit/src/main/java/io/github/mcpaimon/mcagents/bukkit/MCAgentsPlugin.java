@@ -6,6 +6,7 @@ import io.github.mcpaimon.mcagents.bukkit.command.AgentsCommand;
 import io.github.mcpaimon.mcagents.bukkit.config.DatabaseOptions;
 import io.github.mcpaimon.mcagents.bukkit.config.ModalityFiles;
 import io.github.mcpaimon.mcagents.bukkit.config.ProviderConfig;
+import io.github.mcpaimon.mcagents.bukkit.config.TokenSecret;
 import io.github.mcpaimon.mcagents.bukkit.service.MCAgentsService;
 import io.github.mcpaimon.mcagents.bukkit.service.SavedPrompts;
 import io.github.mcpaimon.mcagents.bukkit.storage.CategoryFile;
@@ -23,6 +24,7 @@ import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -55,6 +57,10 @@ public final class MCAgentsPlugin extends JavaPlugin {
             getLogger().severe("The database settings in config.yml are not valid: " + e.getMessage());
             getServer().getPluginManager().disablePlugin(this);
             return;
+        } catch (UncheckedIOException e) {
+            getLogger().severe("Stored API keys cannot be protected. " + e.getMessage());
+            getServer().getPluginManager().disablePlugin(this);
+            return;
         }
         registerModels();
         getCommand("agents").setExecutor(new AgentsCommand(this.provider.accounts(), this.provider.platform()));
@@ -80,7 +86,8 @@ public final class MCAgentsPlugin extends JavaPlugin {
         String type = getConfig().getString("database.type", "sqlite");
         getLogger().info("Using " + type + " storage...");
         return MCAgentsProvider.create(type, DatabaseOptions.read(getConfig(), type, getDataFolder()),
-                getConfig().getString("token.secret", "secretkey"), settings, tools, categories, getLogger());
+                TokenSecret.resolve(getConfig().getString("token.secret"), getDataFolder().toPath(), getLogger()),
+                settings, tools, categories, getLogger());
     }
 
     /** Stores the models the owner named, so accounts can choose them from the first moment. */
