@@ -27,3 +27,11 @@ Less code to maintain with the same behaviour. The build comes from the conventi
 | 4 | Release 7.0.0 | `release/7.0.0` | Version, changelog, `wiki/`, agent docs |
 
 ## Progress
+
+### Task 1: build/convention-plugin
+
+- `io.github.mcengine.build-logic` 0.3.0 comes from the Gradle Plugin Portal and supplies the dependencies, `plugin.yml` values and shaded jar that each module configured before.
+- `platforms/spigotmc`, `platforms/papermc` and `platforms/foliamc` are gone. Only the engine jar was ever shipped.
+- `PlatformSupport` is gone with them: its executor had no caller, because storage and AI calls never use a server scheduler.
+- `exportJar` and `ENGINE_PLUGIN_JAR_PATH` are gone; the GitHub release ships the jar. `mcagents-tools` is no longer published.
+- `./gradlew build` passes with 61 tests. `plugin.yml` in the jar is unchanged, and the jar lost only the classes named above.

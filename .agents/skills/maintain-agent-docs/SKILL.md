@@ -4,7 +4,7 @@ description: How the mcagents agent docs (AGENTS.md and .agents/) are organized 
 metadata:
   tags: agents/skill area/agent-docs
   related: "project-status history-index decisions-index"
-  updated: "2026-12-14"
+  updated: "2026-12-22"
 ---
 
 # Maintain Agent Docs
@@ -29,7 +29,7 @@ Keeps `AGENTS.md` and `.agents/**` accurate after every change to this repositor
 | `.agents/build/` | `gradle.properties` identity and GitHub Packages credentials. |
 | `.agents/ci/` | The Publish and Release workflows. |
 | `.agents/conventions/` | Java code style. |
-| `.agents/platforms/` | Per-platform concurrency facts. |
+| `.agents/platforms/` | Server threading facts. |
 | `.agents/testing/` | Test classes and what they cover. |
 | `.agents/wiki/` | Map of the human `wiki/` pages. |
 | `.agents/skills/{skill-name}/SKILL.md` | Procedures, one folder per skill. |

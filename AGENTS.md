@@ -3,7 +3,7 @@ name: Agent Entry File
 description: Entry point for AI agents working in mcagents. Summarizes the repository and links to detailed docs, skills, current state, and history.
 tags:
   - agents/entry
-updated: 2026-12-04
+updated: 2026-12-22
 ---
 
 # Agent Entry File
@@ -15,8 +15,8 @@ updated: 2026-12-04
 
 ## Tech Stack
 
-- Java 25 toolchain, Gradle 9.5.0 multi-project build, convention plugin `io.github.mcengine.build-logic` (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
-- Spigot API (compileOnly), HikariCP, SQLite, MySQL, PostgreSQL and MongoDB storage backends (`platforms/engine/build.gradle`, `common/`).
+- Java 25 toolchain, Gradle 9.5.0 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.3.0 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
+- Spigot API (compileOnly), HikariCP, SQLite, MySQL, PostgreSQL and MongoDB storage backends (`common/`).
 - JUnit tests per module, run with `./gradlew test`.
 - Single version carrier: `project-version` in `gradle.properties`.
 
@@ -27,16 +27,15 @@ updated: 2026-12-04
 | `api/` | Pure Java interfaces and immutable models. |
 | `tools/` | Pure Java tool contracts and the agent roster. |
 | `common/` | Pure Java storage and AI workflow behind `MCAgentsProvider`. |
-| `bukkit/` | Shared Bukkit core every platform builds on. |
-| `platforms/spigotmc/`, `platforms/papermc/`, `platforms/foliamc/` | Thin per-platform entry points. |
-| `platforms/engine/` | Universal entry point and the shipped `MCAgents` jar. |
+| `bukkit/` | Server code on the Spigot API: lifecycle, commands, built-in tools. |
+| `platforms/engine/` | Entry point, `plugin.yml`, `config.yml` and the shipped `MCAgents` jar. |
 | `wiki/` | Human documentation, not agent docs. |
 | `.github/workflows/` | `publish.yml` and `release.yml`. |
 | `TOOL_CREATOR.md` | Template for writing a tool, referenced from Java javadoc. Keep it at the root. |
 
 ## Key Boundaries
 
-- `bukkit` and the platform modules reach storage and the AI only through `MCAgentsProvider`; `ArchitectureBoundaryTest` enforces it. See [Module Structure](.agents/architecture/module-structure.md).
+- `bukkit` and `platforms/engine` reach storage and the AI only through `MCAgentsProvider`; `ArchitectureBoundaryTest` enforces it. See [Module Structure](.agents/architecture/module-structure.md).
 - `/agents` has only `token` and `model`. No command here sends a prompt. See [Provider Scope](.agents/architecture/provider-scope.md).
 - `api`, `tools` and `common` stay pure Java with no Bukkit types.
 
@@ -49,21 +48,19 @@ updated: 2026-12-04
 
 ### Architecture
 
-- [Module Structure and Boundaries](.agents/architecture/module-structure.md): the eight modules and their rules
+- [Module Structure and Boundaries](.agents/architecture/module-structure.md): the five modules and their rules
 - [Provider Scope](.agents/architecture/provider-scope.md): what the provider owns
 
 ### Build, CI and Conventions
 
 - [Gradle Properties](.agents/build/gradle-properties.md): identity keys and version carrier
-- [GitHub Packages Credentials](.agents/build/github-packages-credentials.md): environment variables for resolving packages
+- [GitHub Packages Credentials](.agents/build/github-packages-credentials.md): environment variables for publishing
 - [Release Workflows](.agents/ci/release-workflows.md): Publish and Release workflows
 - [Java Code Style](.agents/conventions/java-code-style.md): import and comment rules
 
 ### Platforms, Testing and Wiki
 
-- [SpigotMC Concurrency](.agents/platforms/spigotmc-concurrency.md): SpigotMC scheduling
-- [PaperMC Concurrency](.agents/platforms/papermc-concurrency.md): PaperMC scheduling
-- [FoliaMC Concurrency](.agents/platforms/foliamc-concurrency.md): Folia region threading
+- [Server Threading](.agents/platforms/server-threading.md): threads and Folia rules
 - [Test Suites](.agents/testing/test-suites.md): test classes and coverage
 - [Wiki Pages](.agents/wiki/wiki-pages.md): map of the human `wiki/` pages
 
@@ -72,9 +69,6 @@ updated: 2026-12-04
 - [Build and Test](.agents/skills/build-and-test/SKILL.md): build modules, run tests, export the jar
 - [Prepare a Release](.agents/skills/prepare-release/SKILL.md): cut a `release/{version}` branch
 - [Bukkit Shared Core Skill](.agents/skills/shared-core/SKILL.md): write code in `bukkit`
-- [SpigotMC Module Skill](.agents/skills/spigotmc-module/SKILL.md): change `platforms/spigotmc`
-- [PaperMC Module Skill](.agents/skills/papermc-module/SKILL.md): change `platforms/papermc`
-- [FoliaMC Module Skill](.agents/skills/foliamc-module/SKILL.md): change `platforms/foliamc`
 - [Maintain Agent Docs](.agents/skills/maintain-agent-docs/SKILL.md): keep these docs current
 
 ## State and History

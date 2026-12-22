@@ -39,12 +39,10 @@ as inputs of `:common:test`, so a new violation always re-runs the check.
 | Contracts | `api`, `tools` | Nothing but the JDK. |
 | Core | `common` | `api`, `tools`. Owns every backend and the workflow client. |
 | Platform core | `bukkit` | `api`, `tools`, `common` — through `MCAgentsProvider` only. |
-| Entry points | `platforms/*` | `bukkit`, via `AbstractMCAgentsPlugin` and a `PlatformSupport`. |
+| Entry point | `platforms/engine` | `bukkit`, via `AbstractMCAgentsPlugin`. |
 
-The three server entry points each extend `AbstractMCAgentsPlugin` and supply
-their own `PlatformSupport`; `platforms/engine` detects the running server at
-enable time and installs the matching one, which is why a single shaded
-`MCAgents.jar` supports SpigotMC, PaperMC, and FoliaMC.
+MCAgents schedules nothing on the server's own threads, so the same `MCAgents.jar` runs
+unchanged on SpigotMC, PaperMC and Folia.
 
 ## Core features built into the plugin
 

@@ -3,14 +3,12 @@ package io.github.mcpaimon.mcagents.bukkit;
 import io.github.mcpaimon.mcagents.bukkit.config.AgentsConfig;
 import io.github.mcpaimon.mcagents.bukkit.config.ModalityFiles;
 import io.github.mcpaimon.mcagents.bukkit.config.WorkflowConfig;
-import io.github.mcpaimon.mcagents.bukkit.platform.PlatformSupport;
 import io.github.mcpaimon.mcagents.bukkit.storage.FileStorageBackend;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.Executor;
 import java.util.logging.Logger;
 
 /**
@@ -30,16 +28,6 @@ import java.util.logging.Logger;
  * block says {@code global} read them through {@link #getAgentsToken()} and
  * the {@code getAgents{Modality}()} getters, such as {@link #getAgentsText()}.
  * The {@code modalities/} folder lists alternative models per modality.</p>
- *
- * <p>What genuinely differs between platforms is how work is scheduled off the
- * main thread. That is gathered behind {@link PlatformSupport}, so a subclass
- * supplies one object and inherits everything else, and this module stays on
- * the pure Bukkit API without naming a Paper or Folia type.</p>
- *
- * <p>Because the platform difference is one object rather than three
- * overridden methods, it can be chosen at runtime as easily as at compile time.
- * That is what lets the universal engine jar detect the running server and
- * install the matching support, reusing this bootstrap unchanged.</p>
  */
 public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
 
@@ -48,12 +36,6 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
      * {@link #onEnable()} has built it, and after a failed enable.
      */
     private MCAgentsProvider provider;
-
-    /**
-     * The platform's scheduling support, resolved once during enable; null when
-     * the plugin never enabled.
-     */
-    private PlatformSupport platformSupport;
 
     /**
      * The file backend the category and prompt registries were loaded from;
@@ -80,17 +62,6 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
      */
     protected AbstractMCAgentsPlugin() {
     }
-
-    /**
-     * Supplies the support object for the platform this plugin runs on.
-     *
-     * <p>Called once during {@link #onEnable()}. A per-platform plugin returns
-     * its own implementation; the universal engine jar detects the running
-     * server and returns the matching one.</p>
-     *
-     * @return The platform's support object.
-     */
-    protected abstract PlatformSupport createPlatformSupport();
 
     /**
      * Gets the provider that serves as the central API for AI workflows and
@@ -275,26 +246,6 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
     }
 
     /**
-     * Gets an executor that runs work off the main thread correctly on this
-     * server.
-     *
-     * <p>The plugin's own persistence and AI calls do not need it — those run on
-     * {@link java.util.concurrent.CompletableFuture} and its threads. Use this
-     * for work that has to be handed back to the server, so the same call is
-     * right on Folia, where the Bukkit scheduler does not exist, as on
-     * SpigotMC.</p>
-     *
-     * @return The platform's asynchronous executor.
-     * @throws IllegalStateException When the plugin has not enabled yet.
-     */
-    public Executor getAsyncExecutor() {
-        if (this.platformSupport == null) {
-            throw new IllegalStateException("The plugin has not enabled yet; no platform support is installed.");
-        }
-        return this.platformSupport.createAsyncExecutor(this);
-    }
-
-    /**
      * Boots the plugin: brings storage up through the provider, applies the
      * configured OpenRouter models, and registers the core features.
      */
@@ -309,7 +260,6 @@ public abstract class AbstractMCAgentsPlugin extends JavaPlugin {
             return;
         }
 
-        this.platformSupport = createPlatformSupport();
         this.provider = ProviderSetup.create(this);
         this.provider.setOpenRouterUrl(getConfig().getString("openrouter.url"));
         this.provider.setWorkerTimeout(WorkflowConfig.read(getConfig()).workerTimeoutSeconds());
