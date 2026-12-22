@@ -17,10 +17,16 @@ token:
   # database, and decrypted with on the way out, so a backend never holds a key
   # in plain text.
   #
-  # CHANGE THIS before the first start, and keep it: rotating it makes every
-  # already stored key unreadable, and their owners have to set them again with
-  # '/agents token set <openrouter api key>'.
-  secret: "secretkey"
+  # Leave it blank and MCAgents generates a random secret on the first start and
+  # keeps it in 'secret.key' next to this file. Back that file up and keep it
+  # private. The old default "secretkey" counts as blank.
+  #
+  # Set a long random secret of your own when several servers share one
+  # database or the central server: they all need the same one.
+  #
+  # Changing the secret makes every already stored key unreadable, and their
+  # owners have to set them again with '/agents token set <openrouter api key>'.
+  secret: ""
 
 # How many rounds a prompt's workflow may loop.
 #

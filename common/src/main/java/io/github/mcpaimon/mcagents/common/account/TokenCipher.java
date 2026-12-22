@@ -4,6 +4,7 @@ import javax.crypto.Cipher;
 import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
@@ -39,12 +40,6 @@ public final class TokenCipher {
     private static final int IV_LENGTH = 16;
 
     /**
-     * The key used when a server never configured {@code token.secret}. It
-     * keeps the plugin working, and its name says why it must not stay.
-     */
-    private static final String FALLBACK_SECRET = "default_fallback_secret_do_not_use_in_prod";
-
-    /**
      * The AES key derived from the configured secret.
      */
     private final SecretKeySpec secretKey;
@@ -55,18 +50,21 @@ public final class TokenCipher {
     private final SecureRandom secureRandom;
 
     /**
-     * The plugin logger, used to report an encryption failure without
-     * interrupting the operation that triggered it.
+     * The plugin logger, used to report a stored value that cannot be decrypted.
      */
     private final Logger logger;
 
     /**
      * Builds a cipher around the configured secret.
      *
-     * @param secret The secret string tokens are encrypted with; blank falls back to a fixed key.
-     * @param logger The plugin logger used to report an encryption failure.
+     * @param secret The secret string tokens are encrypted with.
+     * @param logger The plugin logger used to report a stored value that cannot be decrypted.
+     * @throws IllegalArgumentException When the secret is blank.
      */
     public TokenCipher(String secret, Logger logger) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalArgumentException("A secret is needed to encrypt API keys.");
+        }
         this.secretKey = generateEncryptionKey(secret);
         this.secureRandom = new SecureRandom();
         this.logger = logger;
@@ -80,9 +78,8 @@ public final class TokenCipher {
      */
     private static SecretKeySpec generateEncryptionKey(String secret) {
         try {
-            String effective = (secret == null || secret.isBlank()) ? FALLBACK_SECRET : secret;
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            byte[] key = sha.digest(effective.getBytes(StandardCharsets.UTF_8));
+            byte[] key = sha.digest(secret.getBytes(StandardCharsets.UTF_8));
             return new SecretKeySpec(key, "AES");
         } catch (Exception e) {
             throw new RuntimeException("Failed to generate encryption key", e);
@@ -93,11 +90,11 @@ public final class TokenCipher {
      * Encrypts a token with a fresh random IV, returning the IV and the
      * ciphertext together as one Base64 string.
      *
-     * <p>A failure is logged and the input returned unchanged, so a broken
-     * cipher never costs a player their token mid-operation.</p>
+     * <p>A failure is thrown, so a token is never stored in plain text.</p>
      *
      * @param strToEncrypt The plain text token to encrypt.
      * @return The Base64 encoded IV and ciphertext, or the input when it is null or blank.
+     * @throws IllegalStateException When the token cannot be encrypted.
      */
     public String encrypt(String strToEncrypt) {
         if (strToEncrypt == null || strToEncrypt.isBlank()) return strToEncrypt;
@@ -116,9 +113,8 @@ public final class TokenCipher {
             System.arraycopy(encrypted, 0, combined, iv.length, encrypted.length);
 
             return Base64.getEncoder().encodeToString(combined);
-        } catch (Exception e) {
-            this.logger.warning("Error while encrypting token: " + e.getMessage());
-            return strToEncrypt;
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("The API key could not be encrypted, so it was not saved.", e);
         }
     }
 
@@ -126,35 +122,24 @@ public final class TokenCipher {
      * Decrypts a value produced by {@link #encrypt(String)}, reading the IV from
      * its first {@value #IV_LENGTH} bytes.
      *
-     * <p>Anything that does not decrypt is returned unchanged, which is what
-     * lets a token stored before encryption existed still be read back.</p>
+     * <p>Anything that does not decrypt counts as no token: it was stored under
+     * another secret, so its owner has to set it again.</p>
      *
      * @param strToDecrypt The encrypted Base64 string.
-     * @return The plain text token, or the input when it cannot be decrypted.
+     * @return The plain text token, blank when it cannot be decrypted.
      */
     public String decrypt(String strToDecrypt) {
         if (strToDecrypt == null || strToDecrypt.isBlank()) return strToDecrypt;
         try {
             byte[] decoded = Base64.getDecoder().decode(strToDecrypt);
 
-            if (decoded.length < IV_LENGTH) {
-                return strToDecrypt; // Not long enough to contain an IV, likely a plaintext fallback
-            }
-
-            byte[] iv = new byte[IV_LENGTH];
-            System.arraycopy(decoded, 0, iv, 0, IV_LENGTH);
-            IvParameterSpec ivParameterSpec = new IvParameterSpec(iv);
-
-            byte[] encrypted = new byte[decoded.length - IV_LENGTH];
-            System.arraycopy(decoded, IV_LENGTH, encrypted, 0, encrypted.length);
-
             Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, ivParameterSpec);
-
-            return new String(cipher.doFinal(encrypted), StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            // Failsafe: return original string if decryption fails (e.g., legacy plain text token)
-            return strToDecrypt;
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, new IvParameterSpec(decoded, 0, IV_LENGTH));
+            return new String(cipher.doFinal(decoded, IV_LENGTH, decoded.length - IV_LENGTH), StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException | IllegalArgumentException e) {
+            this.logger.warning("A stored API key cannot be decrypted with the current token.secret. "
+                    + "Its owner has to set it again.");
+            return "";
         }
     }
 }

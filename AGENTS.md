@@ -60,9 +60,10 @@ updated: 2026-12-22
 - [Release Workflows](.agents/ci/release-workflows.md): Publish and Release workflows
 - [Java Code Style](.agents/conventions/java-code-style.md): import and comment rules
 
-### Platforms, Testing and Wiki
+### Platforms, Security, Testing and Wiki
 
 - [Server Threading](.agents/platforms/server-threading.md): threads and Folia rules
+- [API Key Safety](.agents/security/api-key-safety.md): encryption, the secret and what must never show a key
 - [Test Suites](.agents/testing/test-suites.md): test classes and coverage
 - [Wiki Pages](.agents/wiki/wiki-pages.md): map of the human `wiki/` pages
 
