@@ -55,6 +55,8 @@ that were stored under the old default secret have to be set again; read
 - `prompts.json` and `categories.json` are no longer overwritten when they contain a typo,
   and a failed reload keeps the prompts that were loaded.
 - MCAgents starts on a server whose system language is Turkish.
+- Stopping the server right after it started no longer closes the database while its tables
+  are being created.
 
 ## Security
 

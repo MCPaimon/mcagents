@@ -97,7 +97,8 @@ public final class JdbcAgentDatabase implements AgentDatabase {
 
     @Override
     public CompletableFuture<Void> close() {
-        return CompletableFuture.runAsync(this.pool::close);
+        // Closing under the setup that still runs would cut it off halfway.
+        return this.ready.handle((done, error) -> null).thenRunAsync(this.pool::close);
     }
 
     @Override

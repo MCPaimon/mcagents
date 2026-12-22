@@ -25,7 +25,7 @@ updated: 2026-12-22
 
 | Check | Command | Last Result | Verified |
 |-------|---------|-------------|----------|
-| Tests | `./gradlew test` | pass, 80 tests | 2026-12-22 |
+| Tests | `./gradlew test` | pass, 100 tests | 2026-12-22 |
 | Build | `./gradlew build` | pass | 2026-12-22 |
 
 ## Versions and Environment
@@ -40,4 +40,4 @@ updated: 2026-12-22
 
 ## Last Change
 
-- [[2026-12-22-optimize-plugin|2026-12-22 Optimize Plugin (7.0.0)]]
+- [[2026-12-22-wait-for-storage-setup|2026-12-22 Wait For Storage Setup (7.0.0)]]

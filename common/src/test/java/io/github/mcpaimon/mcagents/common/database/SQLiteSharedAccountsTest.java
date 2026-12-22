@@ -4,6 +4,7 @@ import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -44,6 +45,17 @@ class SQLiteSharedAccountsTest {
     @AfterEach
     void close() {
         this.database.close().join();
+    }
+
+    @RepeatedTest(20)
+    void closingRightAfterOpeningWaitsForTheTables() throws SQLException {
+        File file = this.folder.resolve("quick.db").toFile();
+        JdbcAgentDatabase.sqlite(file).close().join();
+        try (Connection conn = DriverManager.getConnection("jdbc:sqlite:" + file.getAbsolutePath());
+             Statement stmt = conn.createStatement();
+             ResultSet rs = stmt.executeQuery("SELECT name FROM sqlite_master WHERE name = 'ai_prompts'")) {
+            assertTrue(rs.next(), "closed before the tables were created");
+        }
     }
 
     @Test
