@@ -76,6 +76,10 @@ public final class CentralAgentDatabase implements AgentDatabase {
 
     @Override
     public CompletableFuture<Void> saveKey(Account account, int platformId, String key) {
+        if (key.isBlank()) {
+            // The server refuses a blank key, so removing one is a call of its own.
+            return this.http.write("DELETE", ROOT + "/accounts" + query(account), null);
+        }
         JsonObject body = body(account);
         body.addProperty("platform_id", platformId);
         body.addProperty("token", key);
