@@ -48,7 +48,8 @@ public final class MongoAgentDatabase implements AgentDatabase {
 
     @Override
     public CompletableFuture<Void> close() {
-        return CompletableFuture.runAsync(this.client::close);
+        // Closing under the setup that still runs would cut it off halfway.
+        return this.ready.handle((done, error) -> null).thenRunAsync(this.client::close);
     }
 
     @Override
