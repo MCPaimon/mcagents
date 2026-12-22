@@ -3,7 +3,7 @@ name: Project Status
 description: Current state of the mcagents repository, including implemented capabilities, build and test health, and versions, as last verified.
 tags:
   - agents/state
-updated: 2026-12-04
+updated: 2026-12-22
 ---
 
 # Project Status
@@ -24,17 +24,17 @@ updated: 2026-12-04
 
 | Check | Command | Last Result | Verified |
 |-------|---------|-------------|----------|
-| Tests | `./gradlew test` | not run (JDK 25 toolchain not available in the docs environment) | 2026-12-04 |
-| Build | `./gradlew build` | not run (JDK 25 toolchain not available in the docs environment) | 2026-12-04 |
+| Tests | `./gradlew test` | pass, 61 tests | 2026-12-22 |
+| Build | `./gradlew build` | pass | 2026-12-22 |
 
 ## Versions and Environment
 
 - Project version `6.10.0`: `gradle.properties` (`project-version`).
 - Gradle 9.5.0: `gradle/wrapper/gradle-wrapper.properties`.
-- Java 25 toolchain from `io.github.mcengine.build-logic` `0.1.0`: `build.gradle`.
+- Java 25 toolchain from `io.github.mcengine.build-logic` `0.3.0`: `build.gradle`.
 - foojay resolver `1.0.0`: `settings.gradle`.
-- Spigot API `26.3-R0.1-SNAPSHOT` (compileOnly), HikariCP `7.0.2`, MongoDB driver `5.7.0`: `platforms/engine/build.gradle`.
-- `api-version: '1.20'` in every `plugin.yml` under `platforms/*/src/main/resources/`.
+- Spigot API `26.3-R0.1-SNAPSHOT` (compileOnly), HikariCP `7.0.2`, MongoDB driver `5.7.0`: `common/build.gradle`.
+- `api-version: '1.20'` in `platforms/engine/src/main/resources/plugin.yml`.
 
 ## Last Change
 

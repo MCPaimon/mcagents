@@ -37,9 +37,6 @@ class ArchitectureBoundaryTest {
      */
     private static final String[] PLATFORM_SOURCE_ROOTS = {
         "../bukkit/src/main/java",
-        "../platforms/spigotmc/src/main/java",
-        "../platforms/papermc/src/main/java",
-        "../platforms/foliamc/src/main/java",
         "../platforms/engine/src/main/java"
     };
 

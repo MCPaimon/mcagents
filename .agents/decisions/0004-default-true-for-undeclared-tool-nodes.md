@@ -22,7 +22,7 @@ Players paid tokens for tool definitions they could not use, and add-on tools re
 ## Consequences
 
 - Hiding applies to tools a player is not allowed, not to tools a plugin forgot to declare.
-- All four `plugin.yml` files declare `mcpaimon.mcagents.tool.*` and the built-in tool nodes.
+- `plugin.yml` declares `mcpaimon.mcagents.tool.*` and the built-in tool nodes.
 
 ## Evidence
 

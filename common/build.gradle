@@ -1,68 +1,20 @@
-import org.gradle.api.tasks.PathSensitivity
-
-plugins {
-    id 'java'
-    id 'maven-publish'
-}
-
-repositories {
-    mavenCentral()
-}
-
+// Pure Java. The server provides Gson and SQLite and plugin.yml's libraries the
+// other drivers, so nothing is shaded.
 dependencies {
-    compileOnly project(':api')
+    api project(':api')
     compileOnly project(':tools')
-
+    compileOnly 'com.google.code.gson:gson:2.14.0'
     compileOnly 'com.zaxxer:HikariCP:7.0.2'
     compileOnly 'org.mongodb:mongodb-driver-sync:5.7.0'
 
-    compileOnly 'com.google.code.gson:gson:2.14.0'
-
-    testImplementation project(':api')
-    testImplementation project(':tools')
-    testImplementation 'com.google.code.gson:gson:2.14.0'
-    // The SQLite shared accounts test runs the real driver and pool the plugin.yml libraries ship.
-    testImplementation 'com.zaxxer:HikariCP:7.0.2'
     testRuntimeOnly 'org.xerial:sqlite-jdbc:3.53.0.0'
-    testImplementation 'org.junit.jupiter:junit-jupiter-api:6.1.0'
-    testRuntimeOnly 'org.junit.jupiter:junit-jupiter-engine:6.1.0'
-    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 test {
-    useJUnitPlatform()
-
-    // ArchitectureBoundaryTest reads the bukkit and platform sources to prove
-    // they only reach the AI and storage through MCAgentsProvider. Those files
-    // are not on this module's compile classpath, so they have to be declared
-    // as task inputs — otherwise Gradle considers the test up to date and a
-    // newly introduced violation would slip through un-run.
+    // ArchitectureBoundaryTest reads these sources, which are not on this module's
+    // classpath: without this a new violation would find the test up to date.
     inputs.files(
         fileTree("${rootDir}/bukkit/src/main/java") { include '**/*.java' },
         fileTree("${rootDir}/platforms") { include '*/src/main/java/**/*.java' }
     ).withPropertyName('platformSources').withPathSensitivity(PathSensitivity.RELATIVE)
-}
-
-base {
-    archivesName = 'mcagents-common'
-}
-
-// Shared registry, credentials, coordinates and common POM data come from the
-// root build.gradle; this block only declares what is unique to this module.
-def moduleArtifactId = "${rootProject.name}-common"
-
-publishing {
-    publications {
-        mavenJava(MavenPublication) {
-            from components.java
-
-            // Published as io.github.mcpaimon:mcagents-common
-            artifactId = moduleArtifactId
-
-            pom {
-                name = moduleArtifactId
-                description = 'MCPaimon Plugin Common'
-            }
-        }
-    }
 }

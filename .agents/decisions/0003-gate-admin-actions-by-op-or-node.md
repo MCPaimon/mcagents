@@ -21,7 +21,7 @@ Accept OP or the node, in the order `TOOL_CREATOR.md` prescribes. Nodes are `mcp
 
 ## Consequences
 
-- Every node checked in code must be declared in all four `plugin.yml` files (spigotmc, papermc, foliamc, engine).
+- Every node checked in code must be declared in `platforms/engine/src/main/resources/plugin.yml`.
 
 ## Evidence
 

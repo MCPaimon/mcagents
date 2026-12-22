@@ -20,6 +20,10 @@ The root `build.gradle` copied build logic (group, version, toolchain, publishin
 
 Apply `id 'io.github.mcengine.build-logic' version '0.1.0'`, resolved from `https://maven.pkg.github.com/MCEngine/gradle-plugin` in `settings.gradle`, and keep only an `mcengineBuild { }` block for what differs from its defaults. Released as 6.8.1.
 
+## Update 2026-12-22
+
+The build uses version 0.3.0 from the Gradle Plugin Portal with `pluginName` set, so the plugin also supplies the server APIs, the tests, the module wiring and the shaded jar. No GitHub login is needed to build, `platforms/engine` is the only platform module, and `mcagents-tools` is no longer published. This replaces the resolution and coordinates below.
+
 ## Consequences
 
 - Resolving the build needs `GITHUB_ACTOR` and `GITHUB_TOKEN` ([[github-packages-credentials]]).

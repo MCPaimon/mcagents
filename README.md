@@ -12,8 +12,8 @@ MCAgentsNPC; anything else is your own plugin, built on the same provider.
 
 MCAgents is assembled as a single Gradle multi project build under the group
 `io.github.mcpaimon` and the base package `io.github.mcpaimon.mcagents`. It runs
-on **SpigotMC**, **PaperMC**, and **FoliaMC** — one universal `MCAgents.jar`
-detects the server at startup and installs the matching scheduling support.
+on **SpigotMC**, **PaperMC**, and **FoliaMC** with one
+universal `MCAgents.jar`.
 
 - **Two settings, one command.** `/agents token set <openrouter api key>` and
   `/agents model set <openrouter model>`, each behind its own permission node. That
@@ -58,7 +58,7 @@ Everything else lives in the [`wiki/`](wiki/) folder:
 
 ## Contributing
 
-Read [the repository map](.agents/wiki/context/repository-map.md) for the repository structure, then [`AGENTS.md`](AGENTS.md)
+Read [`AGENTS.md`](AGENTS.md)
 and the [`.agents/`](.agents) folder for the
 contributor and agent instructions. [`TOOL_CREATOR.md`](TOOL_CREATOR.md) holds
 the rules and template for a new tool.
