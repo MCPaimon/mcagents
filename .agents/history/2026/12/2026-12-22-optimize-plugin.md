@@ -9,7 +9,7 @@ date: 2026-12-22
 
 # 2026-12-22 Optimize Plugin
 
-**Status:** in progress
+**Status:** done
 
 *Opened on project version 6.10.0.*
 
@@ -61,3 +61,12 @@ Less code to maintain with the same behaviour. The build comes from the conventi
 - Schema files are found under a Turkish default locale.
 - The PostgreSQL connection leak was already gone with the shared JDBC backend of Task 2. No test covers it, because it needs a PostgreSQL server.
 - Every fix except the locale one has a test. `./gradlew build` passes with 80 tests.
+
+### Task 4: release/7.0.0
+
+- `project-version` is 7.0.0, with `wiki/logs/7/0/0/CHANGELOG.md` and the state docs.
+
+## Outcome
+
+- Not tested here: MySQL, PostgreSQL and MongoDB storage, and the jar on a running server.
+- Limitations that remain are in [[known-issues]].

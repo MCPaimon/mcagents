@@ -9,12 +9,13 @@ updated: 2026-12-22
 # Project Status
 
 > [!abstract] Snapshot
-> `project-version` is `6.10.0` (released 2026-11-15 per `wiki/README.md`). The provider, tool permission filtering and the shared `accounts` table are implemented. No code change is in progress on `master`.
+> `project-version` is `7.0.0` (2026-12-22 per `wiki/README.md`). MCAgents implements the MCLibs `AgentService`, which is the only way in for other plugins. No code change is in progress.
 
 ## Implemented Capabilities
 
-- OpenRouter connectivity, the tool registry, the staged tool workflow and prompt caching behind `MCAgentsProvider`: complete, see [[provider-scope]].
+- OpenRouter connectivity, the tool registry, the staged tool workflow and prompt caching, offered as `AgentService`: complete, see [[provider-scope]].
 - Storage backends SQLite, MySQL, PostgreSQL, MongoDB and the central API server: complete, see [[module-structure]].
+- Encrypted API keys with a generated secret: complete, see [[api-key-safety]].
 - `/agents token` and `/agents model` with permission nodes: complete, see [[0003-gate-admin-actions-by-op-or-node]].
 - Per-tool permission nodes and per-player tool filtering: complete, see [[0004-default-true-for-undeclared-tool-nodes]].
 - Shared `accounts` table on every backend: complete, see [[0005-key-accounts-to-shared-accounts-table]].
@@ -29,13 +30,14 @@ updated: 2026-12-22
 
 ## Versions and Environment
 
-- Project version `6.10.0`: `gradle.properties` (`project-version`).
+- Project version `7.0.0`: `gradle.properties` (`project-version`).
 - Gradle 9.5.0: `gradle/wrapper/gradle-wrapper.properties`.
 - Java 25 toolchain from `io.github.mcengine.build-logic` `0.3.0`: `build.gradle`.
 - foojay resolver `1.0.0`: `settings.gradle`.
+- MCLibs `plugin-libs-*` `0.1.0` (compileOnly): the module `build.gradle` files.
 - Spigot API `26.3-R0.1-SNAPSHOT` (compileOnly), HikariCP `7.0.2`, MongoDB driver `5.7.0`: `common/build.gradle`.
 - `api-version: '1.20'` in `platforms/engine/src/main/resources/plugin.yml`.
 
 ## Last Change
 
-- [[2026-12-04-update-agent-docs|2026-12-04 Rebuild the agent docs to the agent docs rules]]
+- [[2026-12-22-optimize-plugin|2026-12-22 Optimize Plugin (7.0.0)]]
