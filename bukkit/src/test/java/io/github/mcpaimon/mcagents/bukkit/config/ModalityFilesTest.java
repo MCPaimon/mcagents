@@ -1,5 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.config;
 
+import io.github.mcengine.mclibs.api.agent.Modality;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -19,9 +20,9 @@ class ModalityFilesTest {
 
     @Test
     void writesNineDefaultFiles(@TempDir Path data) throws Exception {
-        Map<AgentsConfig.Modality, List<String>> loaded = ModalityFiles.load(data, Logger.getAnonymousLogger());
+        Map<Modality, List<String>> loaded = ModalityFiles.load(data, Logger.getAnonymousLogger());
 
-        for (AgentsConfig.Modality modality : AgentsConfig.Modality.values()) {
+        for (Modality modality : Modality.values()) {
             Path file = data.resolve("modalities").resolve(modality.key() + ".json");
             assertTrue(Files.exists(file), file.toString());
             assertEquals(ModalityFiles.DEFAULT_BODY, Files.readString(file));
@@ -36,10 +37,10 @@ class ModalityFilesTest {
                 "{\"model\": \"OpenAI/GPT-5\", \"models\": [\"deepseek/deepseek-v4-flash\", \"openai/gpt-5\"]}");
         Files.writeString(folder.resolve("audio.json"), "not json");
 
-        Map<AgentsConfig.Modality, List<String>> loaded = ModalityFiles.load(data, Logger.getAnonymousLogger());
+        Map<Modality, List<String>> loaded = ModalityFiles.load(data, Logger.getAnonymousLogger());
 
-        assertEquals(List.of("openai/gpt-5", "deepseek/deepseek-v4-flash"), loaded.get(AgentsConfig.Modality.TEXT));
-        assertEquals(List.of(), loaded.get(AgentsConfig.Modality.AUDIO));
+        assertEquals(List.of("openai/gpt-5", "deepseek/deepseek-v4-flash"), loaded.get(Modality.TEXT));
+        assertEquals(List.of(), loaded.get(Modality.AUDIO));
         assertEquals("not json", Files.readString(folder.resolve("audio.json")));
     }
 }

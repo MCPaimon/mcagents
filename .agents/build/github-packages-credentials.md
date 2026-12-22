@@ -1,6 +1,6 @@
 ---
 name: GitHub Packages Credentials
-description: The two environment variables mcagents uses to publish its library modules to GitHub Packages.
+description: The two environment variables mcagents uses to read the MCLibs libraries from GitHub Packages and to publish its own.
 tags:
   - agents/domain
   - area/build
@@ -22,9 +22,9 @@ GitHub Packages access uses exactly two environment variables, which GitHub Acti
 | `GITHUB_ACTOR` | Username. |
 | `GITHUB_TOKEN` | Password or token. |
 
-The convention plugin reads them to publish the library modules to the `MCPaimon/mcagents` package repository. A plain build needs neither: the convention plugin itself comes from the Gradle Plugin Portal.
+The convention plugin reads them to publish the library modules to the `MCPaimon/mcagents` package repository. A build needs them too: `packageRepositories` in `build.gradle` names `MCEngine/plugin-libs`, and GitHub Packages answers no anonymous request, so the token needs `read:packages`.
 
 ## Rules and Invariants
 
 - Do not add other fallbacks such as `AGENT_GITHUB_*` or `USER_GITHUB_*`.
-- To publish locally, export both variables yourself. Never write their values into any file.
+- To build or publish locally, export both variables yourself. Never write their values into any file.

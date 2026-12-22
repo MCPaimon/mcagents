@@ -1,40 +1,39 @@
 package io.github.mcpaimon.mcagents.common.database;
 
-import io.github.mcpaimon.mcagents.api.database.IAIDatabase;
-import io.github.mcpaimon.mcagents.api.model.AIAccount;
-import io.github.mcpaimon.mcagents.api.model.AIActiveSession;
-import io.github.mcpaimon.mcagents.api.model.AIModel;
-import io.github.mcpaimon.mcagents.api.model.AIPrompt;
-import io.github.mcpaimon.mcagents.common.database.sqlite.MCAgentsSQLite;
+import io.github.mcengine.mclibs.api.account.Account;
+import io.github.mcengine.mclibs.api.agent.SavedPrompt;
+import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Pins what every storage backend promises, run on SQLite because it needs no server. */
 class DatabaseContractTest {
 
-    private static final String TYPE = "player";
-
     @TempDir
     File folder;
 
-    private final String uuid = UUID.randomUUID().toString();
-    private IAIDatabase database;
+    private final Account account = new Account("player", UUID.randomUUID());
+    private AgentDatabase database;
     private int platform;
 
     @BeforeEach
     void open() {
-        this.database = new MCAgentsSQLite(new File(this.folder, "agents.db"));
-        this.database.initialize().join();
-        this.platform = this.database.createPlatform("openrouter", "https://openrouter.ai/api/v1").join().id();
+        this.database = JdbcAgentDatabase.sqlite(new File(this.folder, "agents.db"));
+        this.platform = this.database.platformId("openrouter", "https://openrouter.ai/api/v1").join();
     }
 
     @AfterEach
@@ -44,56 +43,63 @@ class DatabaseContractTest {
 
     @Test
     void aPlatformIsFoundAgain() {
-        assertEquals(List.of(this.platform), this.database.getAllPlatforms().join().stream().map(p -> p.id()).toList());
+        assertEquals(this.platform, this.database.platformId("openrouter", "https://elsewhere").join());
     }
 
     @Test
     void aModelRegisteredTwiceIsListedOnce() {
-        this.database.createModel(this.platform, "a/one").join();
-        this.database.createModel(this.platform, "a/one").join();
-        this.database.createModel(this.platform, "b/two").join();
+        this.database.addModel(this.platform, "a/one").join();
+        this.database.addModel(this.platform, "a/one").join();
+        this.database.addModel(this.platform, "b/two").join();
         assertEquals(List.of("a/one", "b/two"),
-                this.database.getModelsByPlatform(this.platform).join().stream().map(AIModel::modelId).sorted().toList());
+                this.database.models(this.platform).join().stream().sorted().toList());
     }
 
     @Test
     void savingAKeyReplacesTheEarlierOne() {
-        assertTrue(this.database.getAccount(TYPE, this.uuid, this.platform).join().isEmpty());
-        this.database.createOrUpdateAccount(TYPE, this.uuid, this.platform, "first").join();
-        this.database.createOrUpdateAccount(TYPE, this.uuid, this.platform, "second").join();
-        assertEquals("second", this.database.getAccount(TYPE, this.uuid, this.platform).join().map(AIAccount::token).orElseThrow());
+        assertTrue(this.database.key(this.account, this.platform).join().isEmpty());
+        this.database.saveKey(this.account, this.platform, "first").join();
+        this.database.saveKey(this.account, this.platform, "second").join();
+        assertEquals("second", this.database.key(this.account, this.platform).join().orElseThrow());
     }
 
     @Test
     void selectingAModelReplacesTheEarlierOne() {
-        this.database.createModel(this.platform, "a/one").join();
-        this.database.createModel(this.platform, "b/two").join();
-        assertTrue(this.database.getActiveSession(TYPE, this.uuid).join().isEmpty());
-        this.database.setActiveSession(TYPE, this.uuid, this.platform, "a/one").join();
-        this.database.setActiveSession(TYPE, this.uuid, this.platform, "b/two").join();
-        assertEquals("b/two", this.database.getActiveSession(TYPE, this.uuid).join().map(AIActiveSession::modelId).orElseThrow());
+        this.database.addModel(this.platform, "a/one").join();
+        this.database.addModel(this.platform, "b/two").join();
+        assertTrue(this.database.selectedModel(this.account).join().isEmpty());
+        this.database.selectModel(this.account, this.platform, "a/one").join();
+        this.database.selectModel(this.account, this.platform, "b/two").join();
+        assertEquals("b/two", this.database.selectedModel(this.account).join().orElseThrow());
     }
 
     @Test
     void aPromptIsNeverOverwrittenAndItsToolsCanChange() {
-        this.database.createPrompt(TYPE, this.uuid, "b", "text", "one, two").join();
-        this.database.createPrompt(TYPE, this.uuid, "b", "other", "").join();
-        this.database.createPrompt(TYPE, this.uuid, "a", "first", null).join();
-        assertEquals("text", this.database.getPrompt(TYPE, this.uuid, "b").join().orElseThrow().prompt());
+        this.database.addPrompt(this.account, new SavedPrompt("b", "text", List.of("one", "two"))).join();
+        this.database.addPrompt(this.account, new SavedPrompt("b", "other", List.of())).join();
+        this.database.addPrompt(this.account, new SavedPrompt("a", "first", null)).join();
+        assertEquals("text", this.database.prompt(this.account, "b").join().orElseThrow().prompt());
         assertEquals(List.of("a", "b"),
-                this.database.getPromptsByAccount(TYPE, this.uuid).join().stream().map(AIPrompt::promptId).toList());
-        assertEquals("", this.database.getPrompt(TYPE, this.uuid, "a").join().orElseThrow().tools());
+                this.database.prompts(this.account).join().stream().map(SavedPrompt::id).toList());
+        assertEquals(List.of(), this.database.prompt(this.account, "a").join().orElseThrow().tools());
+        assertEquals(List.of("one", "two"), this.database.prompt(this.account, "b").join().orElseThrow().tools());
 
-        assertEquals("three", this.database.updatePromptTools(TYPE, this.uuid, "b", "three").join().orElseThrow().tools());
-        assertTrue(this.database.updatePromptTools(TYPE, this.uuid, "missing", "three").join().isEmpty());
-        assertTrue(this.database.getPrompt(TYPE, UUID.randomUUID().toString(), "b").join().isEmpty());
+        assertTrue(this.database.updatePromptTools(this.account, "b", List.of("three")).join());
+        assertEquals(List.of("three"), this.database.prompt(this.account, "b").join().orElseThrow().tools());
+        assertFalse(this.database.updatePromptTools(this.account, "missing", List.of("three")).join());
+        assertTrue(this.database.prompt(new Account("player", UUID.randomUUID()), "b").join().isEmpty());
     }
 
     @Test
-    void aLogOfAnAccountWithAKeyIsSaved() {
-        this.database.createModel(this.platform, "a/one").join();
-        this.database.createOrUpdateAccount(TYPE, this.uuid, this.platform, "key").join();
-        this.database.insertLog(TYPE, this.uuid, this.platform, "a/one", "User: hi", 7).join();
-        assertEquals(1, this.database.getLogsByAccount(TYPE, this.uuid, 5).join().size());
+    void aLogOfAnAccountWithAKeyIsSaved() throws SQLException {
+        this.database.addModel(this.platform, "a/one").join();
+        this.database.saveKey(this.account, this.platform, "key").join();
+        this.database.addLog(this.account, this.platform, "a/one", "User: hi", 7).join();
+        try (Connection connection = DriverManager.getConnection("jdbc:sqlite:" + new File(this.folder, "agents.db"));
+             ResultSet row = connection.createStatement().executeQuery("SELECT chat_history, token_total_usage FROM ai_log")) {
+            assertTrue(row.next());
+            assertEquals("User: hi", row.getString(1));
+            assertEquals(7, row.getInt(2));
+        }
     }
 }

@@ -22,19 +22,23 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 
 | Path | Tests |
 |---|---|
-| `common/src/test/java/io/github/mcpaimon/mcagents/common/` | `ArchitectureBoundaryTest`, `ApiKeyResolverTest` |
-| `common/src/test/java/io/github/mcpaimon/mcagents/common/central/` | `CentralBrainClientTest` |
-| `common/src/test/java/io/github/mcpaimon/mcagents/common/database/` | `SharedAccountsTest`, `SQLiteSharedAccountsTest` |
-| `common/src/test/java/io/github/mcpaimon/mcagents/common/utils/` | `AgentManagerTest`, `PlatformResolverTest`, `ToolAccessFilteringTest` |
-| `bukkit/src/test/java/io/github/mcpaimon/mcagents/bukkit/config/` | `AgentsConfigTest`, `ModalityFilesTest`, `WorkflowConfigTest` |
+| `common/src/test/java/io/github/mcpaimon/mcagents/common/` | `ArchitectureBoundaryTest`, `DatabaseContractTest`, `SQLiteSharedAccountsTest`, `OpenRouterPlatformTest` |
+| `common/.../account/` | `ApiKeyResolverTest` |
+| `common/.../central/` | `GlobalAgentTest` |
+| `common/.../tool/` | `ToolRegistryTest` |
+| `common/.../workflow/` | `AgentManagerTest`, `ToolAccessFilteringTest`, with the fake model client `ScriptedAnswers` |
+| `bukkit/src/test/java/io/github/mcpaimon/mcagents/bukkit/config/` | `ProviderConfigTest`, `ModalityFilesTest` |
+| `bukkit/.../service/` | `MCAgentsServiceTest` |
+| `bukkit/.../tools/script/` | `ScriptFolderTest` |
 | `tools/src/test/java/io/github/mcpaimon/mcagents/tools/agent/` | `SpawnAgentToolTest` |
 
 ## Key Concepts
 
-- `ArchitectureBoundaryTest` reads the `bukkit` and `platforms/engine` sources and fails the build when one of them names a storage backend, `IAIDatabase`, the workflow client or another `common.utils` internal instead of going through `MCAgentsProvider` ([[module-structure#^provider-facade]]). Those sources are declared as inputs of `:common:test`, so a new violation always re-runs the check.
-- `ApiKeyResolverTest` pins the caller-type key rule.
-- `SharedAccountsTest` pins the SHA-256 of each canonical `accounts` statement; `SQLiteSharedAccountsTest` covers tables, foreign keys, writes and a second start.
-- `CentralBrainClientTest`, `AgentManagerTest`, `PlatformResolverTest` and `ToolAccessFilteringTest` cover the central client, agent sessions, platform resolution and permission filtering of tools.
+- `ArchitectureBoundaryTest` reads the `bukkit` sources and fails the build when one of them names a `common` internal ([[module-structure#^provider-facade]]). Those sources are declared as inputs of `:common:test`, so a new violation always re-runs the check.
+- `DatabaseContractTest` holds what every storage backend promises and runs on SQLite. MySQL, PostgreSQL and MongoDB need a server and have no test.
+- `MCAgentsServiceTest` runs the whole provider on a temporary SQLite file and a local HTTP server that answers like OpenRouter.
+- `ToolRegistryTest` covers tools that throw, return null or fail, and the permission check at execution.
+- `ApiKeyResolverTest` pins whose key a request spends.
 
 ## Rules and Invariants
 

@@ -1,0 +1,59 @@
+package io.github.mcpaimon.mcagents.bukkit.config;
+
+import io.github.mcengine.mclibs.api.agent.Modality;
+import io.github.mcpaimon.mcagents.common.ProviderSettings;
+import org.bukkit.configuration.ConfigurationSection;
+
+import java.util.EnumMap;
+import java.util.Locale;
+import java.util.Map;
+
+/** Reads what {@code config.yml} says about the AI: keys, models and limits. */
+public final class ProviderConfig {
+
+    /** The model of every modality that names none. */
+    static final String DEFAULT_MODEL = "openrouter/free";
+    /** What the shipped file holds instead of a key. */
+    static final String KEY_PLACEHOLDER = "openrouter_api_key";
+    static final int DEFAULT_ITERATIONS = 5;
+    static final int DEFAULT_WORKER_TIMEOUT = 120;
+
+    private ProviderConfig() {
+    }
+
+    /**
+     * Reads the settings.
+     *
+     * @param config The plugin configuration.
+     * @return The settings; a missing or unusable value is replaced by its default.
+     */
+    public static ProviderSettings read(ConfigurationSection config) {
+        Map<Modality, String> models = new EnumMap<>(Modality.class);
+        for (Modality modality : Modality.values()) {
+            String model = model(config.getString("agents." + modality.key(), ""));
+            models.put(modality, model.isEmpty() ? DEFAULT_MODEL : model);
+        }
+        String key = config.getString("agents.token", "").trim();
+        return new ProviderSettings(config.getString("openrouter.url"), key.equals(KEY_PLACEHOLDER) ? "" : key, models,
+                iterations(config.getString("max_workflow_iterations", "")),
+                Math.max(0, config.getInt("worker_timeout", DEFAULT_WORKER_TIMEOUT)));
+    }
+
+    /** Models are stored and compared in lower case. */
+    static String model(String written) {
+        return written.trim().toLowerCase(Locale.ROOT);
+    }
+
+    /** A number of at least 1, or {@code infinite}. */
+    private static int iterations(String written) {
+        if (written.trim().equalsIgnoreCase("infinite")) {
+            return Integer.MAX_VALUE;
+        }
+        try {
+            int parsed = Integer.parseInt(written.trim());
+            return parsed < 1 ? DEFAULT_ITERATIONS : parsed;
+        } catch (NumberFormatException e) {
+            return DEFAULT_ITERATIONS;
+        }
+    }
+}

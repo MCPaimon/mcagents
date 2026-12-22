@@ -1,5 +1,7 @@
 package io.github.mcpaimon.mcagents.tools.agent;
 
+import io.github.mcengine.mclibs.api.agent.Modality;
+
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -21,5 +23,5 @@ public interface AgentSpawner {
      * @return A future completing with the agent's answer, or with a message
      *         saying why it has none.
      */
-    CompletableFuture<String> spawn(String agentId, AGENT_TYPE type, MODALITY modality, String task);
+    CompletableFuture<String> spawn(String agentId, AGENT_TYPE type, Modality modality, String task);
 }

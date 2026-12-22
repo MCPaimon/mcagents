@@ -1,5 +1,5 @@
 /**
- * The agent roster: the kinds of agent and the modalities they run on, and
+ * The agent roster: the kinds of agent, and
  * the two control tools a workflow's agents use — {@code spawn_agent} to hand
  * work to another agent, and {@code finish_task} to end the workflow.
  *

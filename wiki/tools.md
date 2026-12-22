@@ -33,15 +33,15 @@ refused with `Error: Access Denied`.
 | An online player | They are OP, or hold the tool's node. |
 | Anyone else (an offline player, another caller type) | The node is registered with `default: true`. |
 
-- A tool names its node with `AITool#getPermission()`. If it does not, the node
-  is `mcpaimon.mcagents.tool.<tool_name>`.
+- A tool names its node with `AgentTool#getPermission()`. If that is blank, the
+  node is `mcpaimon.mcagents.tool.<tool_name>`.
 - The built-in tools use `mcpaimon.mcagents.tool.<name>` (`default: true`,
   children of `mcpaimon.mcagents.tool.*`), except `create_model`, which uses
   `mcpaimon.mcagents.admin.model` (`default: op`).
 - A plugin chooses who gets its tools by declaring their nodes in its
   `plugin.yml`. A node nobody declared is registered by MCAgents with
-  `default: true`, so a tool from an older add-on stays available to players
-  until a server denies its node.
+  `default: true`, so the tool stays available to players until a server denies
+  its node.
 - A script tool takes an optional `[PERMISSION]:` line in its Markdown
   definition; without one it uses `mcpaimon.mcagents.tool.<name>`.
 
@@ -63,8 +63,8 @@ check. When `openrouter.url` points at another service, that URL goes along as
 is listed under the `knowledge` category, which is added to `categories.json`
 the first time it is registered.
 
-With any other `database.type` — including the old name `api` — the tool is
-not registered, so no agent ever sees it.
+With any other `database.type` the tool is not registered, so no agent ever sees
+it.
 
 ## Custom external tools
 
@@ -106,7 +106,7 @@ The agent types are listed in `AGENT_TYPE` in the `tools` module:
 | Execution and processing | `executor`, `generator`, `analyzer`, `extractor`, `summarizer`, `translator` |
 | Validation and monitoring | `monitor`, `auditor`, `validator`, `critic` |
 
-The nine modalities are listed in `MODALITY`. MCAgents is chat based, so only
+The nine modalities are listed in `Modality` in MCLibs. MCAgents is chat based, so only
 `text`, `decisions`, `embeddings` and `rerank` are available. Asking for any
 other modality answers `This {modality} service is not available.` without
 spawning an agent.

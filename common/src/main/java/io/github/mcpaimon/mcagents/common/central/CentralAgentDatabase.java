@@ -1,0 +1,180 @@
+package io.github.mcpaimon.mcagents.common.central;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import io.github.mcengine.mclibs.api.account.Account;
+import io.github.mcengine.mclibs.api.agent.SavedPrompt;
+import io.github.mcengine.mclibs.common.central.CentralHttpClient;
+import io.github.mcengine.mclibs.common.central.CentralServerException;
+import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
+
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.function.Function;
+
+/** Stores everything on the central server, which owns the tables. */
+public final class CentralAgentDatabase implements AgentDatabase {
+
+    private static final String ROOT = "/api/mcagents";
+    private static final int NOT_FOUND = 404;
+
+    private final CentralHttpClient http;
+
+    /**
+     * Creates the database.
+     *
+     * @param http The client of the central server, closed with this database.
+     */
+    public CentralAgentDatabase(CentralHttpClient http) {
+        this.http = http;
+    }
+
+    @Override
+    public CompletableFuture<Void> close() {
+        return CompletableFuture.runAsync(this.http::close);
+    }
+
+    @Override
+    public CompletableFuture<Integer> platformId(String name, String url) {
+        return findPlatform(name).thenCompose(known -> {
+            if (known.isPresent()) {
+                return CompletableFuture.completedFuture(known.get());
+            }
+            JsonObject body = new JsonObject();
+            body.addProperty("display_name", name);
+            body.addProperty("url", url);
+            return this.http.write("POST", ROOT + "/platforms", body)
+                    .thenCompose(added -> findPlatform(name))
+                    .thenApply(Optional::orElseThrow);
+        });
+    }
+
+    private CompletableFuture<Optional<Integer>> findPlatform(String name) {
+        return list("/platforms", Function.identity()).thenApply(platforms -> platforms.stream()
+                .filter(platform -> name.equalsIgnoreCase(platform.get("display_name").getAsString()))
+                .map(platform -> platform.get("id").getAsInt()).findFirst());
+    }
+
+    @Override
+    public CompletableFuture<Void> addModel(int platformId, String model) {
+        JsonObject body = new JsonObject();
+        body.addProperty("platform_id", platformId);
+        body.addProperty("model_id", model);
+        return this.http.write("POST", ROOT + "/models", body);
+    }
+
+    @Override
+    public CompletableFuture<List<String>> models(int platformId) {
+        return list("/models?platform_id=" + platformId, row -> row.get("model_id").getAsString());
+    }
+
+    @Override
+    public CompletableFuture<Void> saveKey(Account account, int platformId, String key) {
+        JsonObject body = body(account);
+        body.addProperty("platform_id", platformId);
+        body.addProperty("token", key);
+        return this.http.write("POST", ROOT + "/accounts", body);
+    }
+
+    @Override
+    public CompletableFuture<Optional<String>> key(Account account, int platformId) {
+        return find("/accounts" + query(account) + "&platform_id=" + platformId, row -> row.get("token").getAsString());
+    }
+
+    @Override
+    public CompletableFuture<Void> selectModel(Account account, int platformId, String model) {
+        JsonObject body = body(account);
+        body.addProperty("platform_id", platformId);
+        body.addProperty("model_id", model);
+        return this.http.write("POST", ROOT + "/sessions", body);
+    }
+
+    @Override
+    public CompletableFuture<Optional<String>> selectedModel(Account account) {
+        return find("/sessions" + query(account), row -> row.get("model_id").getAsString());
+    }
+
+    @Override
+    public CompletableFuture<Void> addLog(Account account, int platformId, String model, String transcript, int totalTokens) {
+        JsonObject body = body(account);
+        body.addProperty("platform_id", platformId);
+        body.addProperty("model_id", model);
+        body.addProperty("chat_history", transcript);
+        body.addProperty("token_total_usage", totalTokens);
+        return this.http.write("POST", ROOT + "/logs", body);
+    }
+
+    @Override
+    public CompletableFuture<Void> addPrompt(Account account, SavedPrompt prompt) {
+        JsonObject body = body(account);
+        body.addProperty("prompt_id", prompt.id());
+        body.addProperty("prompt", prompt.prompt());
+        body.addProperty("tools", ToolNames.join(prompt.tools()));
+        return this.http.write("POST", ROOT + "/prompts", body);
+    }
+
+    @Override
+    public CompletableFuture<Optional<SavedPrompt>> prompt(Account account, String id) {
+        return find("/prompts/find" + query(account) + "&prompt_id=" + URLEncoder.encode(id, StandardCharsets.UTF_8),
+                CentralAgentDatabase::prompt);
+    }
+
+    @Override
+    public CompletableFuture<List<SavedPrompt>> prompts(Account account) {
+        return list("/prompts" + query(account), CentralAgentDatabase::prompt);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> updatePromptTools(Account account, String id, List<String> tools) {
+        JsonObject body = body(account);
+        body.addProperty("prompt_id", id);
+        body.addProperty("tools", ToolNames.join(tools));
+        return this.http.write("PUT", ROOT + "/prompts/tools", body).handle((done, error) -> {
+            if (error == null) {
+                return true;
+            }
+            Throwable cause = error instanceof CompletionException ? error.getCause() : error;
+            if (cause instanceof CentralServerException refused && refused.status() == NOT_FOUND) {
+                return false;
+            }
+            throw new CompletionException(cause);
+        });
+    }
+
+    private <T> CompletableFuture<Optional<T>> find(String path, Function<JsonObject, T> row) {
+        return this.http.read(ROOT + path, Optional.empty(), json -> Optional.of(row.apply(json.getAsJsonObject())));
+    }
+
+    private <T> CompletableFuture<List<T>> list(String path, Function<JsonObject, T> row) {
+        return this.http.read(ROOT + path, List.of(), json -> {
+            List<T> rows = new ArrayList<>();
+            for (JsonElement element : json.getAsJsonArray()) {
+                rows.add(row.apply(element.getAsJsonObject()));
+            }
+            return rows;
+        });
+    }
+
+    private static JsonObject body(Account account) {
+        JsonObject body = new JsonObject();
+        body.addProperty("account_type", account.type());
+        body.addProperty("account_uuid", account.uuid().toString());
+        return body;
+    }
+
+    private static String query(Account account) {
+        return "?account_type=" + account.type() + "&account_uuid=" + account.uuid();
+    }
+
+    private static SavedPrompt prompt(JsonObject row) {
+        JsonElement tools = row.get("tools");
+        return new SavedPrompt(row.get("prompt_id").getAsString(), row.get("prompt").getAsString(),
+                ToolNames.parse(tools == null || tools.isJsonNull() ? null : tools.getAsString()));
+    }
+}

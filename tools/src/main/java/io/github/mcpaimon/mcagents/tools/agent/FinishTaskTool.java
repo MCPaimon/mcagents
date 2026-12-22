@@ -1,7 +1,8 @@
 package io.github.mcpaimon.mcagents.tools.agent;
 
-import io.github.mcpaimon.mcagents.api.model.AIAccount;
-import io.github.mcpaimon.mcagents.tools.AITool;
+import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.tools.ToolAccess;
 
 import java.util.List;
 import java.util.Map;
@@ -14,7 +15,7 @@ import java.util.concurrent.CompletableFuture;
  * long as it needs, so this call is what ends it. The workflow watches for it
  * by {@link #NAME}; running it only acknowledges the call.</p>
  */
-public final class FinishTaskTool implements AITool {
+public final class FinishTaskTool implements AgentTool {
 
     /**
      * The name this tool is called by.
@@ -52,7 +53,13 @@ public final class FinishTaskTool implements AITool {
 
     /** {@inheritDoc} */
     @Override
-    public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
+    public String getPermission() {
+        return ToolAccess.defaultPermission(NAME);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
         return CompletableFuture.completedFuture("Task finished.");
     }
 

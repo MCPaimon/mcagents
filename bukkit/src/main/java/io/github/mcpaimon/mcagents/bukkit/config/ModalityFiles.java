@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import io.github.mcengine.mclibs.api.agent.Modality;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -30,11 +31,10 @@ import java.util.logging.Logger;
  * <p>The nine files — {@code text.json}, {@code image.json}, {@code video.json},
  * {@code speech.json}, {@code decisions.json}, {@code embeddings.json},
  * {@code rerank.json}, {@code transcription.json} and {@code audio.json} — are
- * written on enable when missing, each with {@value AgentsConfig#DEFAULT_MODEL},
+ * written on enable when missing, each with {@value ProviderConfig#DEFAULT_MODEL},
  * and never overwritten. A file may name one model with {@code "model"}, or
  * several with a {@code "models"} array. Every model named is registered on
- * startup, so it can be selected, and is listed for plugins built on MCAgents
- * through {@code AbstractMCAgentsPlugin#getAgentsAlternatives(String)}.</p>
+ * startup, so it can be selected.</p>
  */
 public final class ModalityFiles {
 
@@ -46,7 +46,7 @@ public final class ModalityFiles {
     /**
      * The body a missing file is written with.
      */
-    static final String DEFAULT_BODY = "{\n  \"model\": \"" + AgentsConfig.DEFAULT_MODEL + "\"\n}\n";
+    static final String DEFAULT_BODY = "{\n  \"model\": \"" + ProviderConfig.DEFAULT_MODEL + "\"\n}\n";
 
     /**
      * Prevents instantiation: this class is a holder of static helpers.
@@ -62,10 +62,10 @@ public final class ModalityFiles {
      * @return The alternative models of each modality, lower-cased, without
      *         duplicates; an unreadable file contributes none.
      */
-    public static Map<AgentsConfig.Modality, List<String>> load(Path dataFolder, Logger logger) {
+    public static Map<Modality, List<String>> load(Path dataFolder, Logger logger) {
         Path folder = dataFolder.resolve(FOLDER);
-        Map<AgentsConfig.Modality, List<String>> alternatives = new EnumMap<>(AgentsConfig.Modality.class);
-        for (AgentsConfig.Modality modality : AgentsConfig.Modality.values()) {
+        Map<Modality, List<String>> alternatives = new EnumMap<>(Modality.class);
+        for (Modality modality : Modality.values()) {
             Path file = folder.resolve(modality.key() + ".json");
             try {
                 if (Files.notExists(file)) {
@@ -113,7 +113,7 @@ public final class ModalityFiles {
         if (entry == null || !entry.isJsonPrimitive() || !entry.getAsJsonPrimitive().isString()) {
             return;
         }
-        String model = AgentsConfig.normalizeModel(entry.getAsString());
+        String model = ProviderConfig.model(entry.getAsString());
         if (!model.isEmpty() && !models.contains(model)) {
             models.add(model);
         }

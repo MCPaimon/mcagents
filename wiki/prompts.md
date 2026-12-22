@@ -33,24 +33,20 @@ three tools (`mcai_token_get`, `example_two_tools`, and `example_three_tools`):
 }
 ```
 
-The `tools` value must be a JSON array. Entries found in the legacy
-`prompts.yml` and `test_tools.yml` files are migrated into `prompts.json`
-automatically on first load.
+The `tools` value must be a JSON array.
 
-The registry is read from disk when the plugin enables. A plugin built on
-MCAgents can ask for it to be reread without a restart by calling
-`reloadPrompts()` on the plugin instance.
+The registry is read from disk when the plugin enables. Another plugin can have
+it reread without a restart by calling `prompts().reload()` on the
+`AgentService`.
 
-## Registering entries from another plugin
+## Adding entries
 
-Other plugins can extend these registries at runtime through the provider,
-which persists new entries and skips ids that already exist:
+Another plugin adds a category with `registerCategory(id, description)` on the
+[`AgentService`](extensions.md). It is saved to `categories.json`, and an id that
+already exists keeps its description.
 
-- `provider.registerCategory(id, description)`
-- `provider.registerPrompt(id, prompt, tools)`
-
-Anything running as the server can also ask the AI to save a server prompt via
-the built-in `create_prompt` tool.
+Anything running as the server can ask the AI to save a server prompt with the
+built-in `create_prompt` tool.
 
 ## Player prompts (database)
 
@@ -61,11 +57,9 @@ list — but are stored per account in the `ai_prompts` table of the configured
 database backend (SQLite, MySQL, PostgreSQL, MongoDB, or the central API
 server).
 
-MCAgents no longer runs a saved prompt from a command of its own. A plugin built
-on the provider does it directly: read an account's prompts with
-`getAccountPrompts` and `getAccountPrompt`, or the server registry with
-`getPromptIds` and `getPrompt`, then send the text through `sendPrompt` or
-`sendPromptWithTools`.
+MCAgents has no command that runs a saved prompt. Another plugin does it: it reads
+the prompt from `prompts()` on the [`AgentService`](extensions.md) and sends its
+text, limited to the tools the prompt names.
 
 ## Tool suggestions on save
 

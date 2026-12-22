@@ -1,12 +1,14 @@
 # MCAgents
 
-The core AI provider of the MCPaimon ecosystem: it gives every plugin built on
+The core AI provider of the MCPaimon ecosystem: it gives every plugin that uses
 it one way to reach OpenRouter, one registry of safe, permission-aware tools,
 and one staged workflow that keeps token usage low.
 
 MCAgents does not talk to players. Chatting is
 [MCAgentsChat](https://github.com/MCPaimon/mcagents-chat); NPCs are
-MCAgentsNPC; anything else is your own plugin, built on the same provider.
+MCAgentsNPC; anything else is your own plugin. A plugin reaches MCAgents through
+the `AgentService` of [MCLibs](https://github.com/MCEngine/plugin-libs), so it
+needs no dependency on MCAgents itself.
 
 ## What it is
 
@@ -21,8 +23,8 @@ universal `MCAgents.jar`.
 - **One AI provider.** OpenRouter, built in. Models stay configurable because
   OpenRouter serves many of them behind a single endpoint.
 - **Keys resolved by caller type.** A player spends their own key, a guild the
-  guild's, and anything running as the server spends `agents.token`. New kinds of owner plug in without a change to
-  the rule.
+  guild's, and anything running as the server spends `agents.token`. Any other kind
+  of owner spends the key stored for it.
 - **Tools, not just answers.** Built-in tools, external scripts, and tools
   registered by other plugins, resolved through a staged workflow with prompt
   caching.
@@ -31,15 +33,16 @@ universal `MCAgents.jar`.
 
 ## Getting started
 
-1. Install `MCAgents.jar` (the `engine` module build) into `plugins/` and start
-   the server once.
+1. Install [MCLibs](https://github.com/MCEngine/plugin-libs/releases) and
+   `MCAgents.jar` into `plugins/` and start the server once.
 2. In `plugins/MCAgents/config.yml`, set `enable: true`, pick the server default
    model under `agents.text` (`openrouter/free` out of the box), and set
    `agents.token` if anything on the server side will use the AI.
 3. Store your own key with `/agents token set <openrouter api key>`.
 4. Install a plugin that uses it — MCAgentsChat for `/chat`.
 
-Build from source with `./gradlew build`.
+Build from source with `./gradlew build`; see
+[Installation](wiki/installation.md#build) for the GitHub login it needs.
 
 ## Documentation
 
@@ -49,12 +52,12 @@ Everything else lives in the [`wiki/`](wiki/) folder:
 |---|---|
 | [Installation](wiki/installation.md) | The module map, which jar to install, and building from source. |
 | [Configuration](wiki/configuration.md) | `config.yml` in full — models, the server API key, key encryption, and every database backend. |
-| [API key resolution](wiki/keys.md) | Which key a request spends, and how to add a caller type of your own. |
+| [API key resolution](wiki/keys.md) | Which key a request spends, and how to store a key for an owner of your own. |
 | [Commands](wiki/commands.md) | Both `/agents` subcommands, the permission node that guards each, and the admin nodes for the AI tools. |
 | [Tools](wiki/tools.md) | The built-in AI tools, the staged tool workflow, and prompt caching. |
 | [Prompts](wiki/prompts.md) | The data files in `plugins/MCAgents/`, server prompts, account prompts, and tool suggestions. |
-| [Architecture](wiki/architecture.md) | `MCAgentsProvider`, the module boundary, and the test that enforces it. |
-| [Extensions](wiki/extensions.md) | How another plugin adds its own tools and sends its own prompts, plus the migration notes. |
+| [Architecture](wiki/architecture.md) | The modules, `MCAgentsProvider`, and the test that enforces the boundary. |
+| [Extensions](wiki/extensions.md) | How another plugin adds its own tools and sends its own prompts through `AgentService`, plus the migration notes. |
 
 ## Contributing
 

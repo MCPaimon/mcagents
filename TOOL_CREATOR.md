@@ -1,18 +1,15 @@
 **Global Instructions for AI Agents regarding Tool Creation**
 
-This document outlines the strict rules and universal template for creating new `AITool` classes in the MCAgents ecosystem. All AI agents must read and understand this workflow before generating any tool code.
+This document outlines the strict rules and universal template for creating new AI tools for MCAgents. All AI agents must read and understand this workflow before generating any tool code.
 
-## 1. Importing the Tools Module (compileOnly)
+## 1. The Contract (compileOnly)
 
-Custom tools are built against the pure Java `tools` submodule, published as `io.github.mcpaimon:mcagents-tools`. Always import it as `compileOnly` — the MCAgents plugin ships the classes at runtime, so they must never be bundled into your jar.
-
-External projects (extensions and standalone tool packs):
+A tool implements `AgentTool`, an interface of the MCLibs plugin. Always import MCLibs as `compileOnly`: the server loads it as a plugin, so its classes must never be bundled into your jar. No dependency on MCAgents is needed.
 
 ```gradle
 repositories {
     maven {
-        name = "MCPaimon"
-        url = "https://maven.pkg.github.com/MCPaimon/mcagents"
+        url = 'https://maven.pkg.github.com/MCEngine/plugin-libs'
         credentials {
             username = System.getenv('GITHUB_ACTOR')
             password = System.getenv('GITHUB_TOKEN')
@@ -21,34 +18,30 @@ repositories {
 }
 
 dependencies {
-    // The AITool interface (pure Java, no platform types)
-    compileOnly 'io.github.mcpaimon:mcagents-tools:1.0.0'
-
-    // Only when the tool logic needs the provider or the data models directly
-    compileOnly 'io.github.mcpaimon:common:1.0.0'
+    // AgentTool and ToolCaller (pure Java, no platform types)
+    compileOnly 'io.github.mcengine:plugin-libs-api:0.1.0'
+    // ToolArguments, which reads what the AI passed
+    compileOnly 'io.github.mcengine:plugin-libs-common:0.1.0'
+    // AgentServices, which registers the tools
+    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.1.0'
 }
 ```
 
-Modules inside this repository use project references instead:
-
-```gradle
-dependencies {
-    compileOnly project(':tools')
-}
-```
+In `plugin.yml`, add `depend: [MCLibs]` and `softdepend: [MCAgents]`.
 
 ## 2. Tools Code Structure
 
-- **`tools/`** (`io.github.mcpaimon:mcagents-tools`): pure Java only. It contains the `AITool` interface (`io.github.mcpaimon.mcagents.tools.AITool`) and its own code — no Bukkit, Paper, Spigot, or Folia types are allowed in this module. Because it is platform free, any project can depend on it to create custom tools.
-- **`bukkit/`** (`io.github.mcpaimon:bukkit`): the built-in tool implementations in `io.github.mcpaimon.mcagents.bukkit.tools` (token management, model registration, the custom script tool loader) plus the shared `ToolPermissions` checks. Tools that need the Spigot API implement `AITool` here or in an extension, never inside `tools/`.
-- **Custom tools**: implement `AITool` in your own project and register the instance through `MCAgentsProvider#registerTool`. The interface contract:
+- **In your own plugin**: implement `AgentTool` and register the instances with `AgentServices.register(plugin, tools)` when the plugin enables. Without MCAgents that call only logs a line.
+- **In this repository**: the built-in tools are in `io.github.mcpaimon.mcagents.bukkit.tools`. Add a new one to `BuiltInTools`. MCLibs is already on the compile path.
+- The interface contract:
   - `getName()`: unique snake_case tool name the AI calls.
   - `getDescription()`: what the tool does, written for the AI model.
   - `getParametersJsonSchema()`: a valid JSON schema string for the arguments.
-  - `getCategories()`: category IDs from `categories.json`.
-  - `getPermission()`: the node a player needs before the tool is offered to the AI or run for them (operators always pass, the server is never restricted). Defaults to `mcpaimon.mcagents.tool.<name>`; override it to reuse a node your plugin already declares, and declare the node in every `plugin.yml` with `default: true` for player tools or `default: op` for admin tools.
-  - `execute(Map<String, Object> arguments, AIAccount account)`: the tool logic; returns a `CompletableFuture<String>`. The `AIAccount` type comes from the `api` module, which `mcagents-tools` exposes transitively.
-- `ToolPermissions` is package private to `io.github.mcpaimon.mcagents.bukkit.tools`; tools outside that package must implement the same fail closed OP and permission checks themselves.
+  - `getCategories()`: category IDs from `categories.json`. Add your own with `AgentService#registerCategory`.
+  - `getPermission()`: the node a player needs before the tool is offered to the AI or run for them (operators always pass, the server is never restricted). Declare the node in your `plugin.yml` with `default: true` for player tools or `default: op` for admin tools. A built-in tool returns `ToolAccess.defaultPermission(getName())`, which is `mcpaimon.mcagents.tool.<name>`.
+  - `execute(Map<String, Object> arguments, ToolCaller caller)`: the tool logic; returns a `CompletableFuture<String>`. It may run on any thread, so never touch the world or an inventory in it directly.
+- A tool reports a problem as a text that starts with `Error:`, so the AI can act on it. A tool that throws or whose future fails does not break the run; the AI is told that it failed.
+- `AdminAccess` is package private to the built-in tools. A tool in another plugin implements the same fail closed OP and permission checks itself.
 
 ## 3. Clarification Rule (Mandatory)
 Before generating any tool code, you MUST verify who the target user of the tool is.
@@ -60,32 +53,23 @@ For tools that require authorization, you must implement the following logical w
 > "Check if player is op if not then check if player have permission if not then denied it"
 
 ## 5. Universal Code Template
-Use the following universal Java template when generating a new tool. Replace placeholders with appropriate tool logic, parameters, and categories.
+Use the following universal Java template when generating a new tool in this repository. Replace placeholders with appropriate tool logic, parameters, and categories.
 
 ```java
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
-import io.github.mcpaimon.mcagents.api.model.AIAccount;
+import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.common.agent.ToolArguments;
 import io.github.mcpaimon.mcagents.bukkit.Permissions;
-import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
-import io.github.mcpaimon.mcagents.tools.AITool;
-import org.bukkit.Bukkit;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Universal Tool Template for MCAgents.
- */
-public class UniversalCustomTool implements AITool {
-
-    private final MCAgentsProvider provider;
-
-    public UniversalCustomTool(MCAgentsProvider provider) {
-        this.provider = provider;
-    }
+/** Does one thing for the AI. */
+final class UniversalCustomTool implements AgentTool {
 
     @Override
     public String getName() {
@@ -115,26 +99,28 @@ public class UniversalCustomTool implements AITool {
     }
 
     @Override
-    public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
-        
+    public String getPermission() {
+        // Declare the node in plugin.yml with default: op, and name it in Permissions.
+        // A tool every player may use returns ToolAccess.defaultPermission(getName()) instead.
+        return Permissions.ADMIN_MODEL;
+    }
+
+    @Override
+    public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
         // ========================================================================
-        // Permission Workflow: 
+        // Permission Workflow:
         // "check if player is op if not then check if player have permission if not then denied it"
         // ========================================================================
-        
-        // Permission Check: the server, online OP players, or holders of the node (fails closed).
-        // Declare the node in all four plugin.yml files with default: op, and name it in Permissions.
-        Optional<String> denied = ToolPermissions.requireOp(account, Permissions.ADMIN_MODEL, "register new models");
-        if (denied.isPresent()) {
-            return CompletableFuture.completedFuture(denied.get());
+        Optional<String> denial = AdminAccess.denial(caller, Permissions.ADMIN_MODEL, "register new models");
+        if (denial.isPresent()) {
+            return CompletableFuture.completedFuture(denial.get());
         }
 
         // ========================================================================
         // Tool Logic Execution
         // ========================================================================
-        String exampleParam = (String) arguments.get("exampleParam");
-        
-        if (exampleParam == null || exampleParam.isBlank()) {
+        String exampleParam = ToolArguments.text(arguments, "exampleParam");
+        if (exampleParam.isEmpty()) {
             return CompletableFuture.completedFuture("Error: Missing 'exampleParam'.");
         }
 

@@ -28,6 +28,7 @@ MCMultiverse and MCRealm create a shared `accounts` table that account-keyed plu
 
 - Do not edit the canonical statements: `SharedAccountsTest` pins their SHA-256.
 - The account row is inserted if missing before every account-keyed write.
+- Since 7.0.0 the statements and `SharedAccounts` come from MCLibs, which pins them ([[0007-shared-code-from-mclibs]]).
 
 ## Evidence
 

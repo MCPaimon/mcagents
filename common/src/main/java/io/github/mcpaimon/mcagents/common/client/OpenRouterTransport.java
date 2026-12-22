@@ -1,212 +1,132 @@
 package io.github.mcpaimon.mcagents.common.client;
 
-import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
-import io.github.mcpaimon.mcagents.api.model.AIAccount;
-import io.github.mcpaimon.mcagents.api.model.AIPlatform;
 
+import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.util.concurrent.Callable;
+import java.util.function.Function;
 
-/**
- * The wire under {@link MCAgentsAPIClient}: builds the HTTP request for a chat
- * completions body, sends it, retries what is worth retrying, and turns a
- * provider's error body into a message a player can act on.
- *
- * <p>It knows nothing about what a request asks for. The client builds the body
- * with {@link ChatRequests} and reads the answer with {@link ChatResponses};
- * this class only moves the bytes and decides when a failure is final.</p>
- */
+/** Sends chat completions calls, tries again when the API is unavailable and explains a refusal. */
 final class OpenRouterTransport {
 
-    /** Maximum attempts for a single AI call before giving up. */
-    private static final int MAX_RETRIES = 3;
-    /** Base back-off (ms); the delay grows linearly per attempt. */
-    private static final long RETRY_BACKOFF_MILLIS = 300L;
-    /** Sent as {@code HTTP-Referer} so OpenRouter-style providers can attribute the traffic. */
-    private static final String HTTP_REFERER = "https://github.com/MCPaimon";
-    /** Sent as {@code X-Title} alongside the referer. */
-    private static final String X_TITLE = "MCAgents";
+    private static final int MAX_ATTEMPTS = 3;
+    private static final long BACKOFF_MILLIS = 300L;
+    private static final int MAX_ERROR_LENGTH = 300;
 
-    /**
-     * The HTTP client every platform call is issued on. Shared across calls so
-     * connections are pooled and reused.
-     */
-    private final HttpClient httpClient;
+    private final HttpClient client = HttpClient.newHttpClient();
 
-    /**
-     * The JSON codec used to serialize request bodies.
-     */
-    private final Gson gson;
+    /** A refusal that trying again would not change. Its message is written for the user. */
+    private static final class RefusedException extends RuntimeException {
 
-    /**
-     * Builds a transport with a fresh connection pool.
-     *
-     * @param gson The JSON codec request bodies are serialized with.
-     */
-    OpenRouterTransport(Gson gson) {
-        this.httpClient = HttpClient.newBuilder().build();
-        this.gson = gson;
-    }
+        private static final long serialVersionUID = 1L;
 
-    /** Signals an error that retrying cannot fix (e.g. auth/config 4xx), so the retry loop stops immediately. */
-    static class NonRetryableApiException extends RuntimeException {
-        NonRetryableApiException(String message) {
+        RefusedException(String message) {
             super(message);
         }
     }
 
     /**
-     * Builds the POST of one chat completions body to the platform, authorized
-     * with the account's own token.
+     * Sends one call and reads its reply, up to three times.
      *
-     * @param platform The platform whose URL the request goes to.
-     * @param account  The account whose token authorizes the request.
-     * @param body     The request body.
-     * @return The request, ready to send.
+     * @param access  Where the call goes and the key it spends.
+     * @param body    The JSON body.
+     * @param failure What failed, for the error after the last attempt.
+     * @param reader  Reads the reply; an exception from it counts as a failed attempt.
+     * @param <T>     The result type.
+     * @return The result.
      */
-    HttpRequest request(AIPlatform platform, AIAccount account, JsonObject body) {
-        return HttpRequest.newBuilder()
-                .uri(URI.create(formatUrl(platform.url())))
+    <T> T send(ModelAccess access, String body, String failure, Function<ChatResponse, T> reader) {
+        HttpRequest request = HttpRequest.newBuilder(URI.create(access.url() + "/chat/completions"))
                 .header("Content-Type", "application/json")
-                .header("Authorization", "Bearer " + account.token())
-                .header("HTTP-Referer", HTTP_REFERER)
-                .header("X-Title", X_TITLE)
-                .POST(HttpRequest.BodyPublishers.ofString(gson.toJson(body), StandardCharsets.UTF_8))
+                .header("Authorization", "Bearer " + access.key())
+                .header("HTTP-Referer", "https://github.com/MCPaimon")
+                .header("X-Title", "MCAgents")
+                .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
-    }
-
-    /**
-     * Sends a request once and returns the raw response, for the one caller
-     * that reports failures in its answer rather than retrying them.
-     *
-     * @param request The request to send.
-     * @return The response, whatever its status.
-     * @throws Exception When the request could not be sent.
-     */
-    HttpResponse<String> send(HttpRequest request) throws Exception {
-        return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
-    }
-
-    /**
-     * Runs an AI call attempt, retrying on transient failures (network errors, 5xx, and
-     * truncated/malformed JSON bodies) which are the common cause of intermittent parse errors.
-     * 4xx responses are surfaced immediately since retrying cannot fix them.
-     */
-    <T> T withRetry(String context, Callable<T> attempt) {
-        RuntimeException lastError = null;
-        for (int attemptNo = 1; attemptNo <= MAX_RETRIES; attemptNo++) {
+        for (int attempt = 1; ; attempt++) {
             try {
-                return attempt.call();
-            } catch (NonRetryableApiException e) {
-                // The message is already user facing and complete (e.g. an auth failure),
-                // so surface it as-is instead of burying it behind the internal step name.
-                throw new RuntimeException(e.getMessage(), e);
-            } catch (Exception e) {
-                lastError = new RuntimeException(e.getMessage(), e);
-                if (attemptNo < MAX_RETRIES) {
-                    try {
-                        Thread.sleep(RETRY_BACKOFF_MILLIS * attemptNo);
-                    } catch (InterruptedException ie) {
-                        Thread.currentThread().interrupt();
-                        break;
-                    }
+                return reader.apply(attempt(request));
+            } catch (RefusedException e) {
+                throw e;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(failure + ": interrupted", e);
+            } catch (IOException | RuntimeException e) {
+                if (attempt == MAX_ATTEMPTS) {
+                    throw new IllegalStateException(failure + " after " + MAX_ATTEMPTS + " attempts: " + e.getMessage());
                 }
+                pause(attempt);
             }
         }
-        throw new RuntimeException(context + " after " + MAX_RETRIES + " attempts: "
-                + (lastError != null ? lastError.getMessage() : "unknown error"), lastError);
     }
 
-    /**
-     * Sends the request and parses the body into a JSON object. Tolerates gateway keep-alive noise
-     * (e.g. OpenRouter's ": OPENROUTER PROCESSING" lines) prepended to non-streaming bodies, and
-     * throws on truncated/malformed bodies so the caller's retry loop can re-issue the request.
-     */
-    JsonObject sendForJsonObject(HttpRequest request) throws Exception {
-        HttpResponse<String> response = send(request);
+    private ChatResponse attempt(HttpRequest request) throws IOException, InterruptedException {
+        HttpResponse<String> response = this.client.send(request, HttpResponse.BodyHandlers.ofString());
         int status = response.statusCode();
         String body = response.body();
-
         if (status == 401 || status == 403) {
-            throw new NonRetryableApiException(authErrorMessage(status, body));
+            throw new RefusedException(authError(status, body));
         }
         if (status >= 400 && status < 500) {
-            throw new NonRetryableApiException("The AI provider rejected the request (HTTP " + status + "): " + extractProviderError(body));
+            throw new RefusedException("The AI provider rejected the request (HTTP " + status + "): " + providerError(body));
         }
         if (status >= 500) {
-            throw new RuntimeException("The AI provider is unavailable (HTTP " + status + "): " + extractProviderError(body));
+            throw new IllegalStateException("The AI provider is unavailable (HTTP " + status + "): " + providerError(body));
         }
-
-        JsonElement parsed = JsonParser.parseString(extractJsonObject(body));
-        if (!parsed.isJsonObject()) {
-            throw new RuntimeException("Invalid response format (not JSON object) | Raw Response: " + body);
+        JsonElement reply = JsonParser.parseString(jsonPart(body));
+        if (!reply.isJsonObject()) {
+            throw new IllegalStateException("Invalid response format (not JSON object) | Raw Response: " + body);
         }
-        return parsed.getAsJsonObject();
+        if (reply.getAsJsonObject().has("error")) {
+            throw new IllegalStateException("The AI provider reported an error: " + providerError(body));
+        }
+        return new ChatResponse(reply.getAsJsonObject());
     }
 
-    /**
-     * Extracts the human readable error message from an OpenAI-compatible error body
-     * (<code>{"error":{"message":"..."}}</code>), falling back to a trimmed raw body.
-     */
-    static String extractProviderError(String body) {
-        if (body == null || body.isBlank()) return "";
+    private static void pause(int attempt) {
         try {
-            JsonElement parsed = JsonParser.parseString(extractJsonObject(body));
-            if (parsed.isJsonObject() && parsed.getAsJsonObject().has("error")) {
-                JsonElement error = parsed.getAsJsonObject().get("error");
-                if (error.isJsonObject() && error.getAsJsonObject().has("message")) {
-                    return error.getAsJsonObject().get("message").getAsString();
+            Thread.sleep(BACKOFF_MILLIS * attempt);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private static String authError(int status, String body) {
+        String detail = providerError(body);
+        return "Authentication failed (HTTP " + status + "): the AI provider rejected the API token"
+                + (detail.isBlank() ? "" : " (\"" + detail + "\")")
+                + ". The key is missing, invalid, or expired. Set a valid one with"
+                + " '/agents token set <openrouter api key>', or update 'agents.token' in config.yml"
+                + " for anything running as the server.";
+    }
+
+    /** Finds the message in an error reply, or falls back on the start of the raw text. */
+    private static String providerError(String body) {
+        try {
+            JsonElement parsed = JsonParser.parseString(jsonPart(body));
+            if (parsed.isJsonObject() && parsed.getAsJsonObject().get("error") instanceof JsonElement error) {
+                if (error instanceof JsonObject details && details.has("message")) {
+                    return details.get("message").getAsString();
                 }
                 if (error.isJsonPrimitive()) {
                     return error.getAsString();
                 }
             }
-        } catch (RuntimeException ignored) {
-            // Body was not JSON; fall through to the raw text below.
+        } catch (JsonParseException ignored) {
+            // Not JSON: the raw text below is all there is.
         }
-        String trimmed = body.strip();
-        return trimmed.length() > 300 ? trimmed.substring(0, 300) + "…" : trimmed;
+        String text = body.strip();
+        return text.length() > MAX_ERROR_LENGTH ? text.substring(0, MAX_ERROR_LENGTH) + "…" : text;
     }
 
-    /**
-     * Builds a clear, actionable message for an authentication failure (HTTP 401/403), where the
-     * AI provider rejected the API token. This replaces the raw provider response (such as
-     * OpenRouter's "User not found.") so players and operators know exactly what to do.
-     */
-    static String authErrorMessage(int status, String body) {
-        String detail = extractProviderError(body);
-        return "Authentication failed (HTTP " + status + "): the AI provider rejected the API token"
-                + (detail.isBlank() ? "" : " (\"" + detail + "\")")
-                + ". The key is missing, invalid, or expired. Set a valid one with"
-                + " '/agents token <openrouter api key>', or update 'agents.token' in config.yml"
-                + " for anything running as the server.";
-    }
-
-    /**
-     * Helper method to ensure the URL has the correct endpoint path for OpenAI-compatible APIs.
-     */
-    private static String formatUrl(String url) {
-        if (url == null || url.isBlank()) return url;
-        if (!url.endsWith("/chat/completions") && !url.endsWith("/v1/completions")) {
-            if (url.endsWith("/")) {
-                return url + "chat/completions";
-            } else {
-                return url + "/chat/completions";
-            }
-        }
-        return url;
-    }
-
-    /** Strips any non-JSON prefix (such as SSE keep-alive comment lines) preceding the JSON object body. */
-    private static String extractJsonObject(String body) {
-        if (body == null) return "";
+    /** Drops what a gateway writes before the JSON, such as keep-alive comments. */
+    private static String jsonPart(String body) {
         int start = body.indexOf('{');
         return start > 0 ? body.substring(start) : body;
     }
