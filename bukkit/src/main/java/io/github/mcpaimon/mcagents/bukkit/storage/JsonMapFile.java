@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.logging.Logger;
 
 /** A JSON object in a file that the server owner may edit: one entry per id. */
@@ -26,8 +27,8 @@ final class JsonMapFile {
         this.logger = logger;
     }
 
-    /** Reads the file, writing it first when it is missing. */
-    synchronized JsonObject load(JsonObject defaults) {
+    /** Reads the file, writing it first when it is missing. Empty when it cannot be read. */
+    synchronized Optional<JsonObject> load(JsonObject defaults) {
         if (Files.notExists(this.file)) {
             write(defaults);
             this.logger.info("Created default " + this.file.getFileName() + ".");
@@ -36,20 +37,22 @@ final class JsonMapFile {
     }
 
     synchronized void put(String id, JsonElement value) {
-        JsonObject entries = read();
-        entries.add(id, value);
-        write(entries);
+        // Writing over a file that cannot be read would lose every entry in it.
+        read().ifPresentOrElse(entries -> {
+            entries.add(id, value);
+            write(entries);
+        }, () -> this.logger.warning("'" + id + "' was not saved. Fix " + this.file.getFileName() + " first."));
     }
 
-    private JsonObject read() {
+    private Optional<JsonObject> read() {
         if (Files.notExists(this.file)) {
-            return new JsonObject();
+            return Optional.of(new JsonObject());
         }
         try {
-            return JsonParser.parseString(Files.readString(this.file)).getAsJsonObject();
+            return Optional.of(JsonParser.parseString(Files.readString(this.file)).getAsJsonObject());
         } catch (IOException | JsonParseException | IllegalStateException e) {
             this.logger.warning("Failed to read " + this.file.getFileName() + ": " + e.getMessage());
-            return new JsonObject();
+            return Optional.empty();
         }
     }
 

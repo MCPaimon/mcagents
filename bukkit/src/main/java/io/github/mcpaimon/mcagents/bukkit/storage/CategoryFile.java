@@ -32,7 +32,7 @@ public final class CategoryFile {
         defaults.addProperty("time", "Tools related to checking the current time and date.");
         defaults.addProperty("climate", "Tools related to checking the weather and climate conditions.");
         Map<String, String> categories = new LinkedHashMap<>();
-        this.file.load(defaults).asMap().forEach((id, description) -> categories.put(id,
+        this.file.load(defaults).orElseGet(JsonObject::new).asMap().forEach((id, description) -> categories.put(id,
                 description.isJsonPrimitive() ? description.getAsString() : ""));
         return categories;
     }

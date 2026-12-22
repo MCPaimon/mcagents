@@ -46,3 +46,18 @@ Less code to maintain with the same behaviour. The build comes from the conventi
 - Fallbacks for old settings are gone: `agents.model`, `server_openrouter_api_key`, `database.type: api`, `database.api`, `prompts.yml` and `test_tools.yml`.
 - A request that cannot be answered now fails its future instead of returning the error as the answer.
 - `./gradlew build` passes with 66 tests.
+
+### Task 3: fix/key-safety
+
+- `token.secret` no longer runs on a public default: a blank value or `secretkey` is replaced by a random secret in `secret.key`.
+- A key that cannot be encrypted is not saved, and a stored value that cannot be decrypted counts as no key.
+- `get_token` reports whether a key is set and never the key.
+- SQLite checks foreign keys on every connection, not only on the one that created the tables.
+- A conversation of the server or of an account without a key can be logged. `ai_log` references `ai_accounts`, so the row is added first with a blank key.
+- `delete_token` works with central storage, which refuses a blank key.
+- A request that names its tools cannot run another registered tool.
+- `prompts.json` and `categories.json` are not overwritten when they cannot be read, and a failed reload keeps the prompts in memory.
+- `/agents model set` stores the registered spelling of a model.
+- Schema files are found under a Turkish default locale.
+- The PostgreSQL connection leak was already gone with the shared JDBC backend of Task 2. No test covers it, because it needs a PostgreSQL server.
+- Every fix except the locale one has a test. `./gradlew build` passes with 80 tests.
