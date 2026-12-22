@@ -36,8 +36,7 @@ class ArchitectureBoundaryTest {
      * before it is added.</p>
      */
     private static final String[] PLATFORM_SOURCE_ROOTS = {
-        "../bukkit/src/main/java",
-        "../platforms/engine/src/main/java"
+        "../bukkit/src/main/java"
     };
 
     /**
@@ -46,11 +45,7 @@ class ArchitectureBoundaryTest {
      * from, and the packages they live in.
      */
     private static final Pattern FORBIDDEN = Pattern.compile(
-        "\\b(IAIDatabase|MCAgentsSQLite|MCAgentsMySQL|MCAgentsPostgreSQL|MCAgentsMongoDB|MCAgentsAPI|MCAgentsAPIClient|DatabaseFactory"
-            + "|AIWorkflowEngine|TokenCipher|ToolRegistry|CategoryRegistry|PromptRegistry"
-            + "|PlatformResolver|AccountManager|ApiKeyResolver|ToolListParser|ConversationComposer"
-            + "|PromptDispatcher|ModelCatalog|AccountPromptStore|GlobalAgent)\\b"
-            + "|io\\.github\\.mcpaimon\\.mcagents\\.common\\.(database|central|client|utils)\\b");
+        "\\b(AgentDatabase|TokenCipher)\\b|io\\.github\\.mcpaimon\\.mcagents\\.common\\.(database|client)\\b");
 
     /**
      * Fails with every offending file and line when a platform source names one

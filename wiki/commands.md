@@ -7,8 +7,8 @@ MCAgents is the provider the ecosystem is built on — AI connectivity, tool
 registration, and prompt caching — so the only things a caller sets here are the
 two that decide how their requests reach OpenRouter. **There is no way to talk
 to the AI from MCAgents itself.** Sending a prompt belongs to the plugin that
-owns the feature asking for it; see [Extensions](extensions.md) for the provider
-methods it calls.
+owns the feature asking for it; see [Extensions](extensions.md) for the service
+it calls.
 
 ## Subcommands
 
@@ -62,7 +62,7 @@ The two settings MCAgents still owns were renamed:
 
 Every other `/ai` subcommand sent a prompt — ask mode, chat mode, running a
 saved prompt, and the automated tester — and none of them is part of MCAgents
-any more. What backed them is still here and still reachable through
-`MCAgentsProvider`: the tools, the categories, the prompt registry, and the
+any more. What backed them is still here and reachable through the
+`AgentService`: the tools, the categories, the prompt registry, and the
 staged workflow. A server that wants those features in game installs a plugin
 that provides them.

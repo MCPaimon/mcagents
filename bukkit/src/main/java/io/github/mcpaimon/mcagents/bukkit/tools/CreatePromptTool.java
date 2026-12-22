@@ -1,58 +1,43 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
-import io.github.mcpaimon.mcagents.api.model.AIAccount;
-import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
-import io.github.mcpaimon.mcagents.tools.AITool;
+import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.api.agent.SavedPrompt;
+import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.common.agent.ToolArguments;
+import io.github.mcpaimon.mcagents.common.prompt.AccountPrompts;
+import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
+import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
+import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
+import io.github.mcpaimon.mcagents.common.workflow.AgentRunner;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Tool for creating a new reusable prompt. When invoked for the server the prompt is
- * saved into {@code prompts.json} (the server-only registry); when invoked by a
- * player it is saved as a personal prompt owned by that player in the database. The
- * prompt may optionally be limited to a set of tools, which restricts the AI to exactly
- * those tools whenever the prompt is run.
- *
- * <p>After a successful save, registered tools that might fit the new prompt are looked
- * up with a single, cheap AI call (only tool names and descriptions are sent) and
- * returned to the owner as one batched suggestion. Suggested tools are never added
- * automatically: the owner must confirm first, after which the AI applies them with the
- * {@code add_prompt_tools} tool.</p>
- */
-public class CreatePromptTool implements AITool {
+/** Saves a new prompt: the server's into prompts.json, an account's into the database. */
+final class CreatePromptTool extends PromptTool {
 
-    /**
-     * The provider this tool saves prompts through and asks for tool
-     * suggestions.
-     */
-    private final MCAgentsProvider provider;
+    private final PromptRegistry serverPrompts;
+    private final AccountPrompts accountPrompts;
+    private final AgentRunner runner;
 
-    /**
-     * Constructs the tool.
-     *
-     * @param provider The provider used to save the prompt and to look up
-     *                 fitting tools afterwards.
-     */
-    public CreatePromptTool(MCAgentsProvider provider) {
-        this.provider = provider;
+    CreatePromptTool(ToolRegistry registry, PromptRegistry serverPrompts, AccountPrompts accountPrompts, AgentRunner runner) {
+        super(registry);
+        this.serverPrompts = serverPrompts;
+        this.accountPrompts = accountPrompts;
+        this.runner = runner;
     }
 
-    /** {@inheritDoc} */
     @Override
     public String getName() {
         return "create_prompt";
     }
 
-    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return "Creates and saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into prompts.json; players save personal prompts into the database. Existing prompt ids are never overwritten. The result may include a batched suggestion of fitting tools; they are not added automatically and require the owner's confirmation.";
     }
 
-    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -66,108 +51,38 @@ public class CreatePromptTool implements AITool {
                 + "}";
     }
 
-    /** {@inheritDoc} */
     @Override
-    public List<String> getCategories() {
-        return List.of("system_management", "admin");
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
-        String id = asString(arguments.get("id"));
-        String prompt = asString(arguments.get("prompt"));
-        String toolsRaw = asString(arguments.get("tools"));
-
-        if (id == null || id.isBlank()) {
+    public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
+        String id = ToolArguments.text(arguments, "id");
+        String text = ToolArguments.text(arguments, "prompt");
+        if (id.isEmpty()) {
             return CompletableFuture.completedFuture("Error: Missing 'id'.");
         }
-        if (prompt == null || prompt.isBlank()) {
+        if (text.isEmpty()) {
             return CompletableFuture.completedFuture("Error: Missing 'prompt'.");
         }
+        SavedPrompt prompt = new SavedPrompt(id, text, ToolNames.parse(ToolArguments.text(arguments, "tools")));
+        String outcome = (prompt.tools().isEmpty() ? " (full workflow)."
+                : " limited to tools: " + ToolNames.join(prompt.tools()) + ".") + unknownToolsWarning(prompt.tools());
 
-        List<String> tools = MCAgentsProvider.parseToolList(toolsRaw);
-
-        // Warn about tool names that are not registered so typos are caught early,
-        // but still allow them: the tools may be registered later by an extension.
-        List<String> unknown = new ArrayList<>();
-        for (String tool : tools) {
-            if (provider.getRegisteredTool(tool) == null) {
-                unknown.add(tool);
-            }
+        if (caller.isServer()) {
+            return this.serverPrompts.register(prompt)
+                    ? withSuggestions("Success: Prompt '" + id + "' saved to prompts.json" + outcome, prompt, caller)
+                    : CompletableFuture.completedFuture("Error: Prompt '" + id + "' already exists; nothing was changed.");
         }
-        String warning = unknown.isEmpty()
-                ? ""
-                : " Warning: these tools are not currently registered: " + String.join(", ", unknown) + ".";
-        String toolsSummary = tools.isEmpty()
-                ? " (full workflow)."
-                : " limited to tools: " + String.join(", ", tools) + ".";
-
-        if (ToolPermissions.isServer(account)) {
-            // Server: persist into the server-only prompts.json registry.
-            boolean added = provider.registerPrompt(id, prompt, tools);
-            if (!added) {
-                return CompletableFuture.completedFuture("Error: Prompt '" + id + "' already exists; nothing was changed.");
-            }
-            return appendSuggestions(
-                    "Success: Prompt '" + id + "' saved to prompts.json" + toolsSummary + warning,
-                    id, prompt, tools, account);
-        }
-
-        // Player: save a personal prompt owned by the calling account in the database.
-        final String toolsValue = String.join(", ", tools);
-        return provider.getAccountPrompt(account.accountType(), account.accountUuid(), id).thenCompose(existing -> {
-            if (existing.isPresent()) {
-                return CompletableFuture.completedFuture(
-                        "Error: You already have a prompt named '" + id + "'; nothing was changed.");
-            }
-            return provider.createAccountPrompt(account.accountType(), account.accountUuid(), id, prompt, toolsValue)
-                    .thenCompose(saved -> appendSuggestions(
-                            "Success: Personal prompt '" + id + "' saved" + toolsSummary + warning,
-                            id, prompt, tools, account));
-        });
+        return this.accountPrompts.get(caller, id).thenCompose(existing -> existing.isPresent()
+                ? CompletableFuture.completedFuture("Error: You already have a prompt named '" + id + "'; nothing was changed.")
+                : this.accountPrompts.add(caller, prompt).thenCompose(saved ->
+                        withSuggestions("Success: Personal prompt '" + id + "' saved" + outcome, prompt, caller)));
     }
 
-    /**
-     * Looks for registered tools that might fit the freshly saved prompt and appends
-     * them to the save result as one batched suggestion. A single AI call is used and
-     * it sends only the candidate tool names and descriptions (never their schemas),
-     * so the whole suggestion costs one cheap request regardless of how many tools
-     * match. Suggestions are best effort: any failure returns the plain save result.
-     *
-     * @param saved       The successful save message to append to.
-     * @param id          The saved prompt id.
-     * @param prompt      The saved prompt text the candidates are matched against.
-     * @param chosenTools The tools the owner already put on the prompt.
-     * @param account     The account that saved the prompt.
-     * @return The save message, with the batched suggestion when any tool fits.
-     */
-    private CompletableFuture<String> appendSuggestions(String saved, String id, String prompt, List<String> chosenTools, AIAccount account) {
-        List<AITool> candidates = new ArrayList<>();
-        for (AITool tool : provider.getAllRegisteredTools()) {
-            if (!chosenTools.contains(tool.getName())) {
-                candidates.add(tool);
-            }
-        }
-
-        return provider.suggestTools(account, prompt, candidates).thenApply(suggested -> {
-            if (suggested.isEmpty()) {
-                return saved;
-            }
-            return saved + " Suggestion: these registered tools might fit this prompt: "
-                    + String.join(", ", suggested)
-                    + ". They were NOT added. Ask the owner whether to add any of them, and only call add_prompt_tools for prompt '"
-                    + id + "' after the owner confirms; do not add them on your own.";
-        });
-    }
-
-    /**
-     * Reads a tool argument as text.
-     *
-     * @param value The raw argument the AI supplied.
-     * @return The value as a string, or null when the argument is absent.
-     */
-    private static String asString(Object value) {
-        return value == null ? null : value.toString();
+    /** Names other tools that might fit. The owner decides; none is added here. */
+    private CompletableFuture<String> withSuggestions(String saved, SavedPrompt prompt, ToolCaller caller) {
+        List<AgentTool> others = this.registry.all().stream()
+                .filter(tool -> !prompt.tools().contains(tool.getName())).toList();
+        return this.runner.suggestTools(caller, prompt.prompt(), others).thenApply(suggested -> suggested.isEmpty() ? saved
+                : saved + " Suggestion: these registered tools might fit this prompt: " + ToolNames.join(suggested)
+                        + ". They were NOT added. Ask the owner whether to add any of them, and only call add_prompt_tools for prompt '"
+                        + prompt.id() + "' after the owner confirms; do not add them on your own.");
     }
 }

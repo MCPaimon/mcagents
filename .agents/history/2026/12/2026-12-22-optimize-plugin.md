@@ -35,3 +35,14 @@ Less code to maintain with the same behaviour. The build comes from the conventi
 - `PlatformSupport` is gone with them: its executor had no caller, because storage and AI calls never use a server scheduler.
 - `exportJar` and `ENGINE_PLUGIN_JAR_PATH` are gone; the GitHub release ships the jar. `mcagents-tools` is no longer published.
 - `./gradlew build` passes with 61 tests. `plugin.yml` in the jar is unchanged, and the jar lost only the classes named above.
+
+### Task 2: refactor/single-responsibility
+
+- MCAgents depends on MCLibs. `AITool`, `AIAccount`, the `accounts` statements, the central HTTP client and `CallerIdentity` of this repository are gone; the MCLibs types took their place ([[0007-shared-code-from-mclibs]]).
+- `MCAgentsService` implements `AgentService` and `SavedPrompts` implements `PromptLibrary`.
+- `MCAgentsProvider` became a set of parts with one responsibility each: accounts, keys, prompts, registries, runner. Overloads without a caller are gone.
+- One `JdbcAgentDatabase` serves SQLite, MySQL and PostgreSQL. It closes its connection after every call, which the separate PostgreSQL backend did not do in `getAccount`, so its pool ran dry. `DatabaseContractTest` was written against the old SQLite backend first and covers the same promises through the new names.
+- `AbstractMCAgentsPlugin`, `MCAgentsCore` and `MCAgentsEnginePlugin` became `MCAgentsPlugin`.
+- Fallbacks for old settings are gone: `agents.model`, `server_openrouter_api_key`, `database.type: api`, `database.api`, `prompts.yml` and `test_tools.yml`.
+- A request that cannot be answered now fails its future instead of returning the error as the answer.
+- `./gradlew build` passes with 66 tests.

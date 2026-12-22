@@ -67,9 +67,8 @@ class SpawnAgentToolTest {
     }
 
     @Test
-    void rosterHasThirteenTypesAndNineModalities() {
+    void rosterHasThirteenTypesAndNoManager() {
         assertEquals(13, AGENT_TYPE.values().length);
-        assertEquals(9, MODALITY.values().length);
         assertNull(AGENT_TYPE.fromKey("manager"));
         assertTrue(FinishTaskTool.isFinish("finish_task"));
     }

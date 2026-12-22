@@ -54,9 +54,8 @@ worker_timeout: 120
 #         'text' is the server default model, used by any caller that has not
 #         selected a model of its own with '/agents model set <model>'.
 #
-#         A 'model' key left over from an older config.yml is still read as
-#         the text model when 'text' is missing. These are the values plugins
-#         built on MCAgents resolve their 'global' modalities against.
+#         These are the values plugins built on MCAgents resolve their
+#         'global' modalities against.
 #
 #         Alternative models per modality live in the 'modalities' folder next
 #         to this file: modalities/text.json, image.json, video.json,
@@ -90,9 +89,6 @@ worker_timeout: 120
 #  Plugins built on MCAgents (MCPackage, MCAgentsChat, ...) carry an 'agents'
 #  block of their own. Wherever one of them says 'global', it uses the value
 #  set here for the same key.
-#
-#  Replaces the old top-level 'server_openrouter_api_key', which is still read
-#  when 'agents.token' is missing.
 # -----------------------------------------------------------------------------
 agents:
   token: openrouter_api_key
@@ -119,8 +115,7 @@ openrouter:
 # type: sqlite (default), mysql, postgresql, mongodb, or central. "central"
 # stores everything on the central server configured in 'central_server'
 # below, and turns on the 'ask_global' tool, which asks the central server's
-# own agent. ("api" is the old name for central; it stores data centrally but
-# does not turn on ask_global.)
+# own agent.
 database:
   type: "sqlite"
   sqlite:

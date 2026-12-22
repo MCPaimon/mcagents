@@ -1,10 +1,16 @@
 package io.github.mcpaimon.mcagents.tools.agent;
 
-import io.github.mcpaimon.mcagents.api.model.AIAccount;
-import io.github.mcpaimon.mcagents.tools.AITool;
+import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.api.agent.Modality;
+import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.common.agent.ToolArguments;
+import io.github.mcpaimon.mcagents.tools.ToolAccess;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -15,7 +21,7 @@ import java.util.concurrent.CompletableFuture;
  * The arguments are checked here, so a missing field, an unknown type, or a
  * modality that is not available is answered without spawning anything.</p>
  */
-public final class SpawnAgentTool implements AITool {
+public final class SpawnAgentTool implements AgentTool {
 
     /**
      * The name this tool is called by.
@@ -41,6 +47,10 @@ public final class SpawnAgentTool implements AITool {
      * The argument carrying the work.
      */
     public static final String TASK = "task";
+
+    /** The modalities an agent can run on: those answered with text. */
+    private static final List<Modality> AVAILABLE =
+            List.of(Modality.TEXT, Modality.DECISIONS, Modality.EMBEDDINGS, Modality.RERANK);
 
     /**
      * Runs the agents this tool spawns.
@@ -80,8 +90,8 @@ public final class SpawnAgentTool implements AITool {
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
                 + "    \"" + AGENT_ID + "\": { \"type\": \"string\", \"description\": \"A new id for this agent, unique within the session, such as executor-1.\" },"
-                + "    \"" + TYPE + "\": { \"type\": \"string\", \"enum\": " + keys(AGENT_TYPE.values()) + ", \"description\": \"" + escape(types.toString()) + "\" },"
-                + "    \"" + MODALITY_ARG + "\": { \"type\": \"string\", \"enum\": " + availableModalities() + ", \"description\": \"The modality the agent runs on.\" },"
+                + "    \"" + TYPE + "\": { \"type\": \"string\", \"enum\": " + keys(List.of(AGENT_TYPE.values())) + ", \"description\": \"" + escape(types.toString()) + "\" },"
+                + "    \"" + MODALITY_ARG + "\": { \"type\": \"string\", \"enum\": " + keys(AVAILABLE) + ", \"description\": \"The modality the agent runs on.\" },"
                 + "    \"" + TASK + "\": { \"type\": \"string\", \"description\": \"The complete task for the agent, with every detail it needs.\" }"
                 + "  },"
                 + "  \"required\": [\"" + AGENT_ID + "\", \"" + TYPE + "\", \"" + MODALITY_ARG + "\", \"" + TASK + "\"]"
@@ -96,41 +106,33 @@ public final class SpawnAgentTool implements AITool {
 
     /** {@inheritDoc} */
     @Override
-    public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
-        String agentId = text(arguments, AGENT_ID);
-        String task = text(arguments, TASK);
+    public String getPermission() {
+        return ToolAccess.defaultPermission(NAME);
+    }
+
+    /** {@inheritDoc} */
+    @Override
+    public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
+        String agentId = ToolArguments.text(arguments, AGENT_ID);
+        String task = ToolArguments.text(arguments, TASK);
         if (agentId.isEmpty() || task.isEmpty()) {
             return CompletableFuture.completedFuture("Error: spawn_agent needs both '" + AGENT_ID + "' and '" + TASK + "'.");
         }
 
-        String rawType = text(arguments, TYPE);
+        String rawType = ToolArguments.text(arguments, TYPE);
         AGENT_TYPE type = AGENT_TYPE.fromKey(rawType);
         if (type == null) {
-            return CompletableFuture.completedFuture("Error: unknown agent type '" + rawType + "'. Use one of " + keys(AGENT_TYPE.values()) + ".");
+            return CompletableFuture.completedFuture("Error: unknown agent type '" + rawType + "'. Use one of " + keys(List.of(AGENT_TYPE.values())) + ".");
         }
 
-        String rawModality = text(arguments, MODALITY_ARG);
-        MODALITY modality = MODALITY.fromKey(rawModality);
-        if (modality == null) {
-            return CompletableFuture.completedFuture(MODALITY.unavailableMessage(rawModality.isEmpty() ? "unknown" : rawModality));
-        }
-        if (!modality.isAvailable()) {
-            return CompletableFuture.completedFuture(modality.unavailableMessage());
+        String asked = ToolArguments.text(arguments, MODALITY_ARG).toLowerCase(Locale.ROOT);
+        String key = asked.equals("decision") ? Modality.DECISIONS.key() : asked;
+        Optional<Modality> modality = AVAILABLE.stream().filter(available -> available.key().equals(key)).findFirst();
+        if (modality.isEmpty()) {
+            return CompletableFuture.completedFuture("This " + (key.isEmpty() ? "unknown" : key) + " service is not available.");
         }
 
-        return this.spawner.spawn(agentId, type, modality, task);
-    }
-
-    /**
-     * Reads one argument as trimmed text.
-     *
-     * @param arguments The call's arguments.
-     * @param key       The argument to read.
-     * @return The text, empty when it is missing.
-     */
-    private static String text(Map<String, Object> arguments, String key) {
-        Object value = (arguments == null) ? null : arguments.get(key);
-        return (value == null) ? "" : value.toString().trim();
+        return this.spawner.spawn(agentId, type, modality.get(), task);
     }
 
     /**
@@ -139,21 +141,12 @@ public final class SpawnAgentTool implements AITool {
      * @param values The constants.
      * @return The array, such as {@code ["text","rerank"]}.
      */
-    private static String keys(Enum<?>[] values) {
+    private static String keys(Collection<? extends Enum<?>> values) {
         StringBuilder json = new StringBuilder("[");
         for (Enum<?> value : values) {
-            json.append(json.length() > 1 ? "," : "").append('"').append(value.name().toLowerCase(java.util.Locale.ROOT)).append('"');
+            json.append(json.length() > 1 ? "," : "").append('"').append(value.name().toLowerCase(Locale.ROOT)).append('"');
         }
         return json.append(']').toString();
-    }
-
-    /**
-     * Writes the keys of the available modalities as a JSON array.
-     *
-     * @return The array.
-     */
-    private static String availableModalities() {
-        return keys(java.util.Arrays.stream(MODALITY.values()).filter(MODALITY::isAvailable).toArray(MODALITY[]::new));
     }
 
     /**

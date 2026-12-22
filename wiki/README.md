@@ -9,12 +9,12 @@ overview; every detail lives here, one page per topic.
 |---|---|
 | [Installation](installation.md) | The module map, which jar to install, and building from source. |
 | [Configuration](configuration.md) | `config.yml` in full — the OpenRouter models, the server API key, key encryption, every database backend, and the tables with the shared `accounts` table they reference. |
-| [API key resolution](keys.md) | Which key a request spends, why anything running as the server falls back to `agents.token`, and how to add a caller type of your own. |
+| [API key resolution](keys.md) | Which key a request spends, why anything running as the server spends `agents.token`, and how to store a key for an owner of your own. |
 | [Commands](commands.md) | Both `/agents` subcommands, the permission nodes (admin nodes included), and what replaced the old `/ai` surface. |
 | [Tools](tools.md) | The built-in AI tools, managers and agents, the staged tool workflow, and prompt caching. |
 | [Prompts](prompts.md) | The data files in `plugins/MCAgents/`, server prompts, account prompts, and tool suggestions. |
-| [Architecture](architecture.md) | `MCAgentsProvider`, the module boundary, and the test that enforces it. |
-| [Extensions](extensions.md) | How another plugin adds its own tools, and the migration notes for 4.0.0, 5.0.0, and 6.0.0. |
+| [Architecture](architecture.md) | The modules, `MCAgentsProvider`, and the test that enforces the boundary. |
+| [Extensions](extensions.md) | How another plugin adds its own tools and sends prompts through `AgentService`, and the migration notes. |
 
 ## Release logs
 
@@ -41,5 +41,5 @@ first. The Release workflow attaches it to that version's GitHub release.
 These stay at the repository root because the agent instruction set routes to
 them directly:
 
-- [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) — rules and template for a new `AITool`.
+- [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) — rules and template for a new `AgentTool`.
 - [`AGENTS.md`](../AGENTS.md) and [`.agents/`](../.agents) — contributor and agent instructions, including the module skills.

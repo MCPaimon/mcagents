@@ -1,55 +1,37 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
-import io.github.mcpaimon.mcagents.api.model.AIAccount;
+import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.common.agent.ToolArguments;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
-import io.github.mcpaimon.mcagents.tools.AITool;
+import io.github.mcpaimon.mcagents.common.central.GlobalAgent;
+import io.github.mcpaimon.mcagents.common.workflow.AgentRunner;
+import io.github.mcpaimon.mcagents.tools.ToolAccess;
 
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Tool that asks the central server's own agent a question.
- *
- * <p>MCAgents runs two brains when {@code database.type} is {@code central}: its own manager
- * and workers on this game server, and a second agent on the central server that can search the
- * network-wide knowledge store (MCLog's log and the knowledge pages) and the web. This tool is
- * how the first hands a question to the second. The caller's own OpenRouter key travels with the
- * question, so it is open to every caller and needs no OP check: nobody spends a key that is not
- * theirs. It is registered only when the central agent is available.</p>
- */
-public class AskGlobalTool implements AITool {
+/** Asks the central server's own agent, on the caller's key and model. */
+final class AskGlobalTool implements AgentTool {
 
-    /**
-     * The category this tool is listed under.
-     */
-    public static final String CATEGORY = "knowledge";
-
-    /**
-     * What the {@link #CATEGORY} category holds, registered alongside the tool.
-     */
-    public static final String CATEGORY_DESCRIPTION =
+    static final String CATEGORY = "knowledge";
+    static final String CATEGORY_DESCRIPTION =
             "Tools that look things up outside this server: the network-wide knowledge store and the web.";
 
-    /**
-     * The provider the question is sent through.
-     */
     private final MCAgentsProvider provider;
+    private final GlobalAgent agent;
 
-    /**
-     * Constructs the tool.
-     *
-     * @param provider The provider the question is sent through.
-     */
-    public AskGlobalTool(MCAgentsProvider provider) {
+    AskGlobalTool(MCAgentsProvider provider, GlobalAgent agent) {
         this.provider = provider;
+        this.agent = agent;
     }
 
-    /** {@inheritDoc} */
     @Override
-    public String getName() { return "ask_global"; }
+    public String getName() {
+        return "ask_global";
+    }
 
-    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return "Asks the central server's agent a question it can answer with data this server does not have: "
@@ -58,7 +40,6 @@ public class AskGlobalTool implements AITool {
                 + "or anything that needs a web search. Provide 'question' as a complete, self-contained question.";
     }
 
-    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -70,19 +51,26 @@ public class AskGlobalTool implements AITool {
                 + "}";
     }
 
-    /** {@inheritDoc} */
     @Override
     public List<String> getCategories() {
         return List.of(CATEGORY);
     }
 
-    /** {@inheritDoc} */
     @Override
-    public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
-        Object question = arguments.get("question");
-        if (question == null || question.toString().isBlank()) {
+    public String getPermission() {
+        return ToolAccess.defaultPermission(getName());
+    }
+
+    @Override
+    public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
+        String question = ToolArguments.text(arguments, "question");
+        if (question.isEmpty()) {
             return CompletableFuture.completedFuture("Error: Provide a 'question'.");
         }
-        return provider.askGlobal(question.toString(), account);
+        String apiUrl = this.provider.settings().isCustomUrl() ? this.provider.settings().url() : null;
+        return this.provider.keys().resolve(caller).thenCompose(key -> key.isBlank()
+                ? CompletableFuture.completedFuture("Error: " + AgentRunner.NO_KEY)
+                : this.provider.accounts().model(caller)
+                        .thenCompose(model -> this.agent.ask(question, key, model, apiUrl)));
     }
 }

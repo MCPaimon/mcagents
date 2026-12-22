@@ -29,9 +29,7 @@ agents:
 `openrouter/free` is OpenRouter's free router, which picks a free model for each
 request. Model identifiers are lower-cased when they are read.
 
-A file written before the modalities existed keeps working: when `agents.text` is
-missing, its `agents.model` is read as the text model. Any other missing modality
-runs on `openrouter/free`. Every modality's model is registered on startup.
+A modality that is missing runs on `openrouter/free`. Every modality's model is registered on startup.
 
 ### Your own OpenRouter-compatible service
 
@@ -71,9 +69,8 @@ written on first start and never overwritten:
 ```
 
 The models a file names are alternatives that can be used for that modality. They
-are registered on startup, so players can select them with `/agents model set`,
-and plugins built on MCAgents can list them through
-`AbstractMCAgentsPlugin#getAgentsAlternatives(String)`. Name one model with
+are registered on startup, so players can select them with `/agents model set`.
+Name one model with
 `"model"`, or several with a `"models"` list:
 
 ```json
@@ -106,28 +103,15 @@ an edit plus a restart takes effect immediately. Leaving it as the placeholder
 `openrouter_api_key` is allowed: only requests that actually run as the server
 fail, and players keep working on their own keys.
 
-`agents.token` replaces the old top-level `server_openrouter_api_key`. A file
-that still has only the old key keeps working — MCAgents reads it and logs a
-deprecation warning — and a file with neither `agents.text` nor `agents.model`
-runs on `openrouter/free`.
-
-The `openrouter.models` list was removed in 6.4.0: further models are now listed
-per modality in the `modalities` folder. A file that still carries the block
-starts normally; the list is ignored, so move its models into the matching
-`modalities/*.json` file.
-
 ## Plugins that say `global`
 
-Plugins built on MCAgents carry an `agents` block of their own. Wherever one of
-them sets a modality or `token` to `global`, it uses the same key from this file,
-read at runtime through `AbstractMCAgentsPlugin`'s `getAgents{Modality}()` getters
-(such as `getAgentsText()`) and `#getAgentsToken()` — see
-[Extending MCAgents](extensions.md#reading-the-global-agents-settings).
+Plugins that use MCAgents carry an `agents` block of their own. Wherever one of
+them sets a modality or `token` to `global`, it uses the same key from this file —
+see [Extending MCAgents](extensions.md#the-global-agents-settings).
 
 Players are unaffected by it and always spend their own key — the server key is
 never a fallback for a player, and being an operator does not change that. The
-full rule, including how to add a caller type of your own, is
-[API key resolution](keys.md).
+full rule is [API key resolution](keys.md).
 
 ## Key encryption
 
@@ -156,8 +140,7 @@ workflow (category selection, tool selection, execution, repeat).
 Set a number, or `infinite` to let the manager and its agents loop as long as
 they need, until they call `finish_task`. A value below one, or one that is
 neither a number nor `infinite`, falls back to `5`. It applies to every plugin
-built on the provider, because they all run through the same engine inside
-MCAgents.
+that uses MCAgents, because they all run through the same engine.
 
 `worker_timeout` is how long one agent may spend on its task. An agent that
 runs out of time sends its manager `Timeout: worker '{id}' did not finish its
@@ -180,16 +163,17 @@ logs in the backend selected by `database.type`:
 | `mysql` | MySQL or MariaDB server (`database.mysql.*`). |
 | `postgresql` | PostgreSQL server (`database.postgresql.*`). |
 | `mongodb` | MongoDB server (`database.mongodb.uri`, `database.mongodb.database`). |
-| `central` | The central server (see below). `api` is its old name and still works. |
+| `central` | The central server (see below). |
+
+Any other type, or an address that is not valid, is reported as an error and MCAgents
+disables itself.
 
 ### Tables
 
 Every SQL backend keys its account rows to the shared `accounts` table, which MCMultiverse,
 MCRealm and the other account-keyed plugins create with the same statement. Whichever plugin
 starts first creates it with `CREATE TABLE IF NOT EXISTS`, and the others find it there.
-MCAgents reads the statement byte for byte from `common/src/main/resources/schema/accounts/`,
-and `SharedAccountsTest` pins the SHA-256 of each dialect's file. MCAgents never creates
-`account_property`, which belongs to MCMultiverse and MCRealm.
+The statement comes from MCLibs. MCAgents never creates `account_property`, which belongs to MCMultiverse and MCRealm.
 
 | Table | Key | Foreign keys |
 |---|---|---|
@@ -231,13 +215,7 @@ central_server:
   timeout_seconds: 120
 ```
 
-The client lives in `io.github.mcpaimon.mcagents.common.central` and talks to
-the server under `/api/mcagents` with the token as a Bearer token; like every
-backend it is internal to the `common` module and reached only through
-`MCAgentsProvider`. A config.yml from before 6.6.0 that says `type: "api"` with
-a `database.api` block keeps working: `api` is read as `central`, and
-`database.api` is read underneath `central_server`. `central` also registers the
-`ask_global` tool, which asks the central server's own agent (see
-[Tools](tools.md#two-brains-ask_global)); `api` does not. A plugin that builds on
-MCAgents only adds tools — it does not need a route of its own on the central
-server.
+MCAgents talks to the server under `/api/mcagents` with the token as a Bearer
+token. `central` also registers the `ask_global` tool, which asks the central
+server's own agent (see [Tools](tools.md#two-brains-ask_global)). A plugin that
+uses MCAgents does not need a route of its own on the central server.

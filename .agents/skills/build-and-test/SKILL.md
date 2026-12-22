@@ -19,6 +19,7 @@ Builds every module with the Gradle wrapper, runs the tests and produces the uni
 
 - JDK 25: the MCEngine convention plugin sets a Java 25 toolchain; `settings.gradle` applies the foojay resolver to download it.
 - The Gradle wrapper (`gradlew`, Gradle 9.5.0 in `gradle/wrapper/gradle-wrapper.properties`).
+- `GITHUB_ACTOR` and `GITHUB_TOKEN` with `read:packages`, for the MCLibs libraries ([[github-packages-credentials]]).
 
 ## Steps
 
@@ -39,7 +40,7 @@ Builds every module with the Gradle wrapper, runs the tests and produces the uni
 ## Troubleshooting
 
 > [!failure] `ArchitectureBoundaryTest` fails
-> `bukkit` or `platforms/engine` names a `common` internal. Route the call through `MCAgentsProvider` ([[module-structure#^provider-facade]]).
+> `bukkit` names a `common` internal. Use a part that `MCAgentsProvider` hands out ([[module-structure#^provider-facade]]).
 
 ## Related
 

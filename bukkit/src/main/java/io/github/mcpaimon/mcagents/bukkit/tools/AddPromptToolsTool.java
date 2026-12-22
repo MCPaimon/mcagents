@@ -1,50 +1,41 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
-import io.github.mcpaimon.mcagents.api.model.AIAccount;
-import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
-import io.github.mcpaimon.mcagents.common.MCAgentsProvider.PromptEntry;
-import io.github.mcpaimon.mcagents.tools.AITool;
+import io.github.mcengine.mclibs.api.agent.SavedPrompt;
+import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.common.agent.ToolArguments;
+import io.github.mcpaimon.mcagents.common.prompt.AccountPrompts;
+import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
+import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
+import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Function;
+import java.util.stream.Stream;
 
-/**
- * Tool for adding tools to an existing reusable prompt after its owner confirmed a
- * suggestion (see {@link CreatePromptTool}). The server updates the {@code prompts.json}
- * registry; players update the personal prompt owned by their account in the database.
- * Tools are only ever added, never removed, and duplicates are skipped.
- */
-public class AddPromptToolsTool implements AITool {
+/** Adds tools to a saved prompt: the server's in prompts.json, an account's in the database. */
+final class AddPromptToolsTool extends PromptTool {
 
-    /**
-     * The provider this tool updates the prompt through.
-     */
-    private final MCAgentsProvider provider;
+    private final PromptRegistry serverPrompts;
+    private final AccountPrompts accountPrompts;
 
-    /**
-     * Constructs the tool.
-     *
-     * @param provider The provider the tool updates the prompt through.
-     */
-    public AddPromptToolsTool(MCAgentsProvider provider) {
-        this.provider = provider;
+    AddPromptToolsTool(ToolRegistry registry, PromptRegistry serverPrompts, AccountPrompts accountPrompts) {
+        super(registry);
+        this.serverPrompts = serverPrompts;
+        this.accountPrompts = accountPrompts;
     }
 
-    /** {@inheritDoc} */
     @Override
     public String getName() {
         return "add_prompt_tools";
     }
 
-    /** {@inheritDoc} */
     @Override
     public String getDescription() {
         return "Adds tools to an existing reusable prompt. Only call this after the prompt owner has explicitly confirmed which suggested tools to add; never add tools the owner has not agreed to. The server updates prompts.json; players update their own personal prompt.";
     }
 
-    /** {@inheritDoc} */
     @Override
     public String getParametersJsonSchema() {
         return "{"
@@ -57,88 +48,39 @@ public class AddPromptToolsTool implements AITool {
                 + "}";
     }
 
-    /** {@inheritDoc} */
     @Override
-    public List<String> getCategories() {
-        return List.of("system_management", "admin");
-    }
-
-    /** {@inheritDoc} */
-    @Override
-    public CompletableFuture<String> execute(Map<String, Object> arguments, AIAccount account) {
-        String id = asString(arguments.get("id"));
-        String toolsRaw = asString(arguments.get("tools"));
-
-        if (id == null || id.isBlank()) {
+    public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
+        String id = ToolArguments.text(arguments, "id");
+        if (id.isEmpty()) {
             return CompletableFuture.completedFuture("Error: Missing 'id'.");
         }
-        List<String> toAdd = MCAgentsProvider.parseToolList(toolsRaw);
-        if (toAdd.isEmpty()) {
+        List<String> added = ToolNames.parse(ToolArguments.text(arguments, "tools"));
+        if (added.isEmpty()) {
             return CompletableFuture.completedFuture("Error: 'tools' names no tools to add.");
         }
 
-        // Warn about tool names that are not registered so typos are caught early,
-        // but still allow them: the tools may be registered later by an extension.
-        List<String> unknown = new ArrayList<>();
-        for (String tool : toAdd) {
-            if (provider.getRegisteredTool(tool) == null) {
-                unknown.add(tool);
-            }
+        if (caller.isServer()) {
+            String missing = "Error: Prompt '" + id + "' was not found in prompts.json.";
+            return this.serverPrompts.find(id).map(prompt -> add(prompt, added, "Prompt", missing, tools ->
+                            CompletableFuture.completedFuture(this.serverPrompts.updateTools(id, tools))))
+                    .orElseGet(() -> CompletableFuture.completedFuture(missing));
         }
-        String warning = unknown.isEmpty()
-                ? ""
-                : " Warning: these tools are not currently registered: " + String.join(", ", unknown) + ".";
-
-        if (ToolPermissions.isServer(account)) {
-            // Server: update the server-only prompts.json registry.
-            PromptEntry entry = provider.getPrompt(id);
-            if (entry == null) {
-                return CompletableFuture.completedFuture("Error: Prompt '" + id + "' was not found in prompts.json.");
-            }
-            List<String> merged = merge(entry.tools(), toAdd);
-            if (merged.size() == entry.tools().size()) {
-                return CompletableFuture.completedFuture("Prompt '" + id + "' already has all of these tools; nothing was changed.");
-            }
-            provider.updatePromptTools(id, merged);
-            return CompletableFuture.completedFuture("Success: Prompt '" + id + "' is now limited to tools: "
-                    + String.join(", ", merged) + "." + warning);
-        }
-
-        // Player: update the personal prompt owned by the calling account.
-        return provider.getAccountPrompt(account.accountType(), account.accountUuid(), id).thenCompose(promptOpt -> {
-            if (promptOpt.isEmpty()) {
-                return CompletableFuture.completedFuture("Error: You have no saved prompt named '" + id + "'.");
-            }
-            List<String> existing = MCAgentsProvider.parseToolList(promptOpt.get().tools());
-            List<String> merged = merge(existing, toAdd);
-            if (merged.size() == existing.size()) {
-                return CompletableFuture.completedFuture("Prompt '" + id + "' already has all of these tools; nothing was changed.");
-            }
-            return provider.updateAccountPromptTools(account.accountType(), account.accountUuid(), id, String.join(", ", merged))
-                    .thenApply(updated -> updated.isEmpty()
-                            ? "Error: You have no saved prompt named '" + id + "'."
-                            : "Success: Your prompt '" + id + "' is now limited to tools: " + String.join(", ", merged) + "." + warning);
-        });
+        String missing = "Error: You have no saved prompt named '" + id + "'.";
+        return this.accountPrompts.get(caller, id).thenCompose(found -> found.map(prompt -> add(prompt, added, "Your prompt",
+                        missing, tools -> this.accountPrompts.updateTools(caller, id, tools)))
+                .orElseGet(() -> CompletableFuture.completedFuture(missing)));
     }
 
-    /** Appends the confirmed tools to the existing list, keeping order and skipping duplicates. */
-    private static List<String> merge(List<String> existing, List<String> toAdd) {
-        List<String> merged = new ArrayList<>(existing);
-        for (String tool : toAdd) {
-            if (!merged.contains(tool)) {
-                merged.add(tool);
-            }
+    /** Stores the merged tools with whoever owns the prompt. */
+    private CompletableFuture<String> add(SavedPrompt prompt, List<String> added, String owner, String missing,
+                                          Function<List<String>, CompletableFuture<Boolean>> store) {
+        List<String> merged = Stream.concat(prompt.tools().stream(), added.stream()).distinct().toList();
+        if (merged.equals(prompt.tools())) {
+            return CompletableFuture.completedFuture("Prompt '" + prompt.id() + "' already has all of these tools; nothing was changed.");
         }
-        return merged;
-    }
-
-    /**
-     * Reads a tool argument as text.
-     *
-     * @param value The raw argument the AI supplied.
-     * @return The value as a string, or null when the argument is absent.
-     */
-    private static String asString(Object value) {
-        return value == null ? null : value.toString();
+        return store.apply(merged).thenApply(updated -> updated
+                ? "Success: " + owner + " '" + prompt.id() + "' is now limited to tools: " + ToolNames.join(merged) + "."
+                        + unknownToolsWarning(added)
+                : missing);
     }
 }

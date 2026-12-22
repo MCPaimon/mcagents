@@ -1,7 +1,7 @@
 package io.github.mcpaimon.mcagents.common.database;
 
-import io.github.mcpaimon.mcagents.api.model.AIPlatform;
-import io.github.mcpaimon.mcagents.common.database.sqlite.MCAgentsSQLite;
+import io.github.mcengine.mclibs.api.account.Account;
+import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,12 +33,12 @@ class SQLiteSharedAccountsTest {
     @TempDir
     Path folder;
 
-    private MCAgentsSQLite database;
+    private JdbcAgentDatabase database;
 
     @BeforeEach
     void open() {
-        this.database = new MCAgentsSQLite(file());
-        this.database.initialize().join();
+        this.database = JdbcAgentDatabase.sqlite(file());
+        this.database.models(1).join();
     }
 
     @AfterEach
@@ -76,16 +76,16 @@ class SQLiteSharedAccountsTest {
 
     @Test
     void insertsTheAccountBeforeEveryAccountKeyedWrite() throws SQLException {
-        AIPlatform platform = this.database.createPlatform("OpenRouter", "https://openrouter.ai").join();
-        this.database.createModel(platform.id(), "model").join();
+        int platform = this.database.platformId("OpenRouter", "https://openrouter.ai").join();
+        this.database.addModel(platform, "model").join();
 
         String key = UUID.randomUUID().toString();
         String session = UUID.randomUUID().toString();
         String prompt = UUID.randomUUID().toString();
-        this.database.createOrUpdateAccount("player", key, platform.id(), "token").join();
-        this.database.insertLog("player", key, platform.id(), "model", "[]", 1).join();
-        this.database.setActiveSession("player", session, platform.id(), "model").join();
-        this.database.createPrompt("player", prompt, "id", "text", "").join();
+        this.database.saveKey(player(key), platform, "token").join();
+        this.database.addLog(player(key), platform, "model", "[]", 1).join();
+        this.database.selectModel(player(session), platform, "model").join();
+        this.database.addPrompt(player(prompt), new SavedPrompt("id", "text", null)).join();
 
         for (String uuid : new String[] {key, session, prompt}) {
             assertEquals(1, countAccounts(uuid), uuid);
@@ -95,16 +95,19 @@ class SQLiteSharedAccountsTest {
     @Test
     void reusesAnAccountsTableAnotherPluginCreated() throws SQLException {
         String uuid = UUID.randomUUID().toString();
-        this.database.createPrompt("player", uuid, "id", "text", "").join();
+        this.database.addPrompt(player(uuid), new SavedPrompt("id", "text", null)).join();
         this.database.close().join();
 
         // A second start, as when MCMultiverse or MCRealm created the table first.
-        this.database = new MCAgentsSQLite(file());
-        this.database.initialize().join();
-        this.database.createPrompt("player", uuid, "other", "text", "").join();
+        this.database = JdbcAgentDatabase.sqlite(file());
+        this.database.addPrompt(player(uuid), new SavedPrompt("other", "text", null)).join();
 
         assertEquals(1, countAccounts(uuid));
-        assertEquals(2, this.database.getPromptsByAccount("player", uuid).join().size());
+        assertEquals(2, this.database.prompts(player(uuid)).join().size());
+    }
+
+    private static Account player(String uuid) {
+        return new Account("player", UUID.fromString(uuid));
     }
 
     private int countAccounts(String uuid) throws SQLException {

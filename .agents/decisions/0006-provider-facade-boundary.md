@@ -3,7 +3,8 @@ name: 0006 MCAgentsProvider as the Only Storage and AI Boundary
 description: The bukkit and platform modules reach storage and the AI only through the MCAgentsProvider facade, enforced by a test.
 tags:
   - agents/decision
-status: accepted
+status: superseded
+superseded-by: "[[0007-shared-code-from-mclibs]]"
 related:
   - "[[module-structure]]"
   - "[[test-suites]]"

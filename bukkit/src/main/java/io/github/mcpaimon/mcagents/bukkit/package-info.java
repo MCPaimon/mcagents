@@ -1,8 +1,2 @@
-/**
- * MCPaimon Bukkit module.
- *
- * <p>This module is dedicated to core event structures and API interactions
- * specific to the Bukkit platform, shared by the Paper, Spigot, and Folia
- * platform implementations.</p>
- */
+/** The plugin on every server: lifecycle, configuration, the command and the built-in tools. */
 package io.github.mcpaimon.mcagents.bukkit;

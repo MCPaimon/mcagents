@@ -13,7 +13,7 @@ not their permissions — decides which key is spent:
 | `player` | That player's own key | Stored by `/agents token set <openrouter api key>`, encrypted in the database. |
 | `guild` | That guild's key | Stored under the guild's own identifier, exactly like a player's. |
 | `server` | `agents.token` | Read from `config.yml` on every start; never stored in the database. |
-| anything else | That owner's own key | Read from storage under its own type and identifier — the default for a type nobody registered. |
+| anything else | That owner's own key | Read from storage under its own type and identifier. |
 
 A caller with no key resolves to a blank key rather than to an error, and the
 request that needed it reports "no API key" instead of failing somewhere deeper.
@@ -28,11 +28,9 @@ spends `agents.token`:
 - an **administrative action** a plugin performs itself,
 - **scheduled or automated** work with no human behind it.
 
-`CallerIdentity` in the bukkit layer is the single place this is decided: a
-`Player` runs as `player` with their own UUID, and every other `CommandSender`
-runs as `server`. An administrative action a plugin performs for the server asks
-for `CallerIdentity.server()` directly rather than deriving an identity from
-whoever triggered it.
+A plugin says who a request is for with a `ToolCaller` of MCLibs:
+`ToolCaller.player(uuid)` for something a player asked for, and
+`ToolCaller.SERVER` for everything above.
 
 ### An operator is still a player
 
@@ -55,50 +53,32 @@ It is read fresh from the file on every start, so an edit plus a restart takes
 effect immediately and no server key is ever written to the database. Leaving it
 as the placeholder `openrouter_api_key` is allowed: only requests that actually run as the server
 fail, and players keep working on their own keys. MCAgents logs one warning at
-startup when it is unset. The old top-level `agents.token` is
-still read when `agents.token` is missing.
+startup when it is unset.
 
-## Extending it with a new caller type
+## Keys of other owners
 
-The design is open on purpose. There are two ways to add a kind of owner:
-
-**1. Store its key the ordinary way — no code change.** A caller type nobody
-registered falls back to reading the key stored under its own type and
-identifier. A plugin that owns towns can call
+An account type MCAgents does not know works like a player: a request made for
+it spends the key stored under its own type and identifier. A plugin that owns
+towns asks as
 
 ```java
-provider.setupAccount("town", townId, apiKey);
+ToolCaller town = new ToolCaller("town", townUuid.toString());
 ```
 
-and every later request made as `("town", townId)` resolves to that key. Nothing
-in MCAgents has to know what a town is.
+The identifier must be a UUID. The key is stored with the `set_token` tool, whose
+`targetAccountType` and `targetAccountUuid` name the owner; naming another
+account needs `mcpaimon.mcagents.admin.token` (see [Tools](tools.md)).
 
-**2. Register a source when the key lives somewhere else.** When the key belongs
-to another plugin's storage, an environment variable, or a remote vault, register
-where to find it:
-
-```java
-provider.registerCallerType("town", (callerType, callerId) ->
-        townPlugin.lookupApiKey(callerId));           // returns CompletableFuture<String>
-```
-
-The source must not throw and must not block: return a future, and resolve an
-owner with no key to a blank string. A source that fails anyway is treated as
-"no key" rather than breaking the request it was resolving for.
-
-Registering one of the built-in types replaces it, which is how a guild plugin
-can serve `guild` keys from its own store instead of from MCAgents storage.
+A plugin that keeps keys somewhere else passes the key with the request instead:
+`AgentRequest.withToken(key)` spends that key and stores nothing.
 
 ## Where it lives
 
 | Piece | Location |
 |---|---|
-| The rule itself | `ApiKeyResolver` in `common.utils` — internal, reached only through the provider. |
-| The public surface | `MCAgentsProvider.resolveApiKey`, `setServerApiKey`, `registerCallerType`, and the `ApiKeySource` contract. |
-| Who a sender is | `CallerIdentity` in the bukkit layer. |
-| The configured key | `agents.token` in `config.yml`, installed at enable time. |
+| The rule itself | `ApiKeyResolver` in `common.account`. |
+| Who a request is for | `ToolCaller` in MCLibs. |
+| The configured key | `agents.token` in `config.yml`, read when the plugin enables. |
 
-Every path that needs a key — `sendPrompt`, `sendPromptWithTools`,
-`continueChat`, `continueChatWithTools`, `resolveCredential` — goes through
-`resolveApiKey`, so the rule is stated once and cannot drift between them.
-`ApiKeyResolverTest` pins it.
+Every path that needs a key goes through `ApiKeyResolver`, so the rule is stated
+once. `ApiKeyResolverTest` pins it.

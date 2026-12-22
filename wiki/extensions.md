@@ -1,64 +1,96 @@
 # Extending MCAgents
 
-MCAgents is the core provider the ecosystem is built on, and it is designed to
-be built upon. An extension is an ordinary server plugin: it runs on its own,
-picks MCAgents up at startup, and reaches everything through `MCAgentsProvider`
-— registering its own AI tools, categories, and prompts, and sending the prompts
-its own features need.
+Any server plugin can add its own AI tools and send its own prompts. It reaches
+MCAgents through `AgentService`, an interface in
+[MCLibs](https://github.com/MCEngine/plugin-libs) that MCAgents implements and
+registers with Bukkit's services manager. A plugin compiles against MCLibs only
+and keeps working when MCAgents is missing.
 
-An extension holds no API key of its own: it names the caller a request is for,
-and MCAgents resolves the key from that caller's type — see
-[API key resolution](keys.md).
+A plugin holds no API key of its own: it names the caller a request is for, and
+MCAgents resolves the key from that caller — see [API key resolution](keys.md).
 
-An extension never needs a route of its own on the central API server — it only
-adds tools to this plugin, and the plugin's own backend stores everything.
+## Setting up
 
-## What an extension registers
+```gradle
+repositories {
+    maven {
+        url = 'https://maven.pkg.github.com/MCEngine/plugin-libs'
+        credentials {
+            username = System.getenv('GITHUB_ACTOR')
+            password = System.getenv('GITHUB_TOKEN')
+        }
+    }
+}
 
-| Through the provider | Adds |
+dependencies {
+    compileOnly 'io.github.mcengine:plugin-libs-api:0.1.0'
+    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.1.0'
+}
+```
+
+```yaml
+# plugin.yml
+depend: [MCLibs]
+softdepend: [MCAgents]
+```
+
+## Finding the service
+
+```java
+AgentServices.find(plugin).ifPresent(agents -> { ... });
+```
+
+The service exists only while MCAgents is enabled, so look it up on each use
+instead of keeping it.
+
+## Adding tools
+
+| Call | Adds |
 |---|---|
-| `provider.registerCategory(id, description)` | A tool category the workflow can select. |
-| `provider.registerPrompt(id, prompt, tools)` | A reusable server prompt. |
-| The `AITool` contract in the `tools` module | One AI tool, with its name, description, JSON schema, and permission node. |
+| `AgentServices.register(plugin, tools)` | The plugin's tools, and logs whether MCAgents took them. |
+| `registerTool(tool)` | One `AgentTool`. A tool with the same name is replaced. |
+| `registerCategory(id, description)` | A tool category the workflow can select. An existing id is kept. |
+| `tool(name)` | Finds a registered tool. |
 
 A tool is offered to a player only when the player is OP or holds the node its
-`getPermission()` returns (default `mcpaimon.mcagents.tool.<tool_name>`). Declare
-that node in your `plugin.yml` with the default you want — `true` for a tool
-every player may use, `op` for an admin tool. An add-on that builds its tools as
-a reflective proxy of `AITool` should answer `getPermission`; a proxy that throws
-on it gets the derived node. See [Tool permissions](tools.md#tool-permissions).
-Providers can list what a caller may use with
-`provider.getAvailableTools(accountType, accountUuid)`.
+`getPermission()` returns. Declare that node in your `plugin.yml` with the default
+you want — `true` for a tool every player may use, `op` for an admin tool. See
+[Tool permissions](tools.md#tool-permissions).
 
-Read [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the tool contract and its
-universal template.
+Read [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the rules and a template.
 
-## What an extension sends
+## Sending prompts
 
-| Through the provider | Does |
+```java
+ToolCaller caller = ToolCaller.player(player.getUniqueId());
+agents.resolveCredential(caller)
+        .thenCompose(found -> agents.send(AgentRequest.of(caller, found.orElseThrow().model(), prompt)));
+```
+
+| On `AgentRequest` | Does |
 |---|---|
-| `provider.sendPrompt(type, id, model, prompt)` | Runs a manager and its agents on the prompt and returns the answer. |
-| `provider.sendPromptWithTools(type, id, model, prompt, tools)` | The same, with the agents restricted to an explicit tool set. |
-| `provider.continueChat(type, id, model, history, message)` | One conversational call carrying the prior turns, shaped so OpenRouter's prompt cache can reuse them. |
-| `provider.continueChatWithTools(type, id, model, history, message)` | The same, answered by a manager and its agents with tools available. |
+| `of(caller, model, prompt)` | A manager and its agents answer the prompt, on the caller's own key. |
+| `withHistory(turns)` | Continues a conversation. The turns are sent so that the prompt cache can reuse them. |
+| `withTools(tools)` | Limits the agents to exactly these tools. They need not be registered. |
+| `withToken(key)` | Spends this key instead of the caller's. |
+| `withProgress(listener)` | Reports each time an agent is assigned or finishes, on any thread. |
 
-`sendPrompt`, `sendPromptWithTools` and `continueChatWithTools` each also take a
-trailing `Consumer<String> progress`, in both the account form and the
-`AICredential` form. It receives the manager's progress reports as they happen
-(an agent was assigned, an agent finished), so a player waiting on a long
-answer can see what is being done. Pass `null`, or use the shorter overloads,
-to receive none. See [Managers and agents](tools.md#managers-and-agents).
-| `provider.resolveCredential(type, id)` | The model and key that caller runs on, without sending anything. |
+`send` returns a future with the answer and the tokens it used. The future fails
+when the caller has no key or the AI could not answer, so handle that case and show
+the message. It completes off the main thread. See
+[Managers and agents](tools.md#managers-and-agents).
 
-The `type` is the caller type, and it decides whose key is spent — see
-[API key resolution](keys.md). Pass `player` with a player's UUID for something
-a player asked for, and `server` for something the plugin does on the server's
-own behalf.
+`resolveCredential(caller)` tells which model a caller runs on and whether a key pays
+for it. It never hands out the key. `log(caller, model, transcript, totalTokens)`
+saves a finished conversation in the `ai_log` table.
 
-## Reading the global agents settings
+`prompts()` reads the saved prompts of the server and of each account; see
+[Prompts](prompts.md).
 
-A plugin built on MCAgents carries its own `agents` block in its own
-`config.yml`:
+## The global agents settings
+
+A plugin that uses MCAgents carries its own `agents` block in its own `config.yml`,
+where `global` means "use whatever MCAgents is configured with":
 
 ```yaml
 agents:
@@ -74,49 +106,54 @@ agents:
   audio: global
 ```
 
-`global` means "use whatever MCAgents is configured with". The plugin resolves
-it at runtime from two public methods on the MCAgents plugin instance:
+`AgentsSettings` in MCLibs resolves such a block. It asks the service:
 
-| Method | Returns |
+| Call | Returns |
 |---|---|
-| `getAgentsText()`, `getAgentsImage()`, `getAgentsVideo()`, `getAgentsSpeech()`, `getAgentsDecisions()`, `getAgentsEmbeddings()`, `getAgentsRerank()`, `getAgentsTranscription()`, `getAgentsAudio()` | `agents.{modality}` from `plugins/MCAgents/config.yml`. `getAgentsText()` is the server default model. |
-| `getAgentsModel(String modality)` | The same, by modality key, such as `"embeddings"`; `openrouter/free` for an unknown key. |
-| `getAgentsModel()` | The text model. Kept for plugins written against 6.2.0. |
-| `getAgentsAlternatives(String modality)` | The alternative models named in `modalities/{modality}.json`, as a `List<String>`. |
-| `getAgentsToken()` | `agents.token` — the server's OpenRouter API key, blank when none is set. |
+| `model(modality)` | `agents.{modality}` from `plugins/MCAgents/config.yml`. `TEXT` is the server default model. |
+| `token()` | `agents.token`, the server's OpenRouter API key; blank when none is set. |
+| `url()` | `openrouter.url`. |
 
-They are plain getters on `AbstractMCAgentsPlugin`, so a plugin can bind to
-them by reflection without a compile dependency on MCAgents:
+## Events
 
-```java
-Plugin mcagents = Bukkit.getPluginManager().getPlugin("MCAgents");
-String text = (String) mcagents.getClass().getMethod("getAgentsText").invoke(mcagents);
-String embeddings = (String) mcagents.getClass().getMethod("getAgentsEmbeddings").invoke(mcagents);
-String token = (String) mcagents.getClass().getMethod("getAgentsToken").invoke(mcagents);
-```
-
-A plugin that must also run on MCAgents 6.2.0 falls back to `getAgentsModel()`
-for the text model when `getAgentsText()` is missing.
-
-They are read live, so call them when the value is needed rather than once at
-startup: MCAgents may enable after the plugin asking. Their names and
-signatures are part of the public contract.
+MCAgents fires a cancellable event before one of its own tools touches a key or adds a
+model: `SetTokenEvent`, `ChangeTokenEvent`, `GetTokenEvent`, `DeleteTokenEvent` and
+`CreateModelEvent`, in `io.github.mcpaimon.mcagents.bukkit.event`. They are
+asynchronous. `getCaller()` is who the AI acts for, `getTarget()` is the account whose
+key it is, and `setCancelReason(text)` is what the AI is told. Listening to them is the
+one reason to compile against `io.github.mcpaimon:mcagents-bukkit`.
 
 ## Migration notes
+
+> **As of 7.0.0 `AgentService` is the only way in.** Nothing else in the plugin is
+> an API, and binding to it by reflection no longer works.
+>
+> | Before | Now |
+> |---|---|
+> | `MCAgentsProvider` from the plugin instance | `AgentServices.find(plugin)` |
+> | `AITool`, `AIAccount` | `AgentTool`, `ToolCaller` |
+> | `sendPrompt`, `sendPromptWithTools`, `continueChat`, `continueChatWithTools` | `send(AgentRequest)` |
+> | `getAgentsText()` and the other getters, `getAgentsToken()` | `model(modality)`, `token()` |
+> | `insertLog` | `log(...)` |
+> | `getPrompt`, `getAccountPrompts`, `reloadPrompts()` | `prompts()` |
+> | `registerCallerType` | `AgentRequest.withToken(key)` |
+> | `setupAccount`, `fetchAccount`, `setActiveSession`, `registerModel` | None. The `/agents` command and the tools change these. |
+>
+> `AgentTool#getPermission()` has no default: return a node of your own. The events
+> carry a `ToolCaller`, and `PreGenerateSummaryEvent`, which was never fired, is gone.
 
 > **As of 6.4.0 `openrouter.models` is gone.** The extra models it listed now
 > live in `modalities/*.json`; the block is ignored when an older config.yml
 > still carries it.
 
 > **As of 6.3.0 MCAgents reads the nine modalities.** `agents.text` is the
-> server default model, with `agents.model` still read when `text` is missing,
-> and each modality has its own getter for plugins that say `global`. The new
+> server default model, and each modality has a model of its own. The new
 > `modalities/` folder lists alternative models per modality.
 
 > **As of 6.2.0 the server's model and key live under `agents`.**
 > `server_openrouter_api_key` becomes `agents.token`, and the server default
 > model is `agents.model` (shipped as `openrouter/free`) instead of the first
-> entry of `openrouter.models`. Files that still use the old keys keep working.
+> entry of `openrouter.models`. Since 7.0.0 the old keys are no longer read.
 
 > **As of 6.0.0 MCAgents is a provider only.** `/ai` is gone: the two settings
 > it still owns are `/agents token set <openrouter api key>` and
@@ -129,8 +166,7 @@ signatures are part of the public contract.
 >
 > The `console` and `tester` configuration sections are replaced by
 > `server_openrouter_api_key` (since 6.2.0 `agents.token`), and the `console` account type by the `server`
-> caller type. An extension that passed `"console"` must pass
-> `MCAgentsProvider.CALLER_TYPE_SERVER`.
+> caller type.
 
 > **As of 5.0.0 extensions must import `io.github.mcpaimon.mcagents.*`** and use
 > the platform-free provider API — `setupAccount`, `fetchAccount`,

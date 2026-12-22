@@ -3,7 +3,7 @@ name: Decisions Index
 description: Index of the significant technical decisions recorded for the mcagents repository, in numeric order with their status.
 tags:
   - agents/decision
-updated: 2026-12-04
+updated: 2026-12-22
 ---
 
 # Decisions Index
@@ -13,4 +13,5 @@ updated: 2026-12-04
 - [[0003-gate-admin-actions-by-op-or-node|0003 Gate Admin Tool Actions by OP or Permission Node]]: accepted
 - [[0004-default-true-for-undeclared-tool-nodes|0004 Per-Tool Permission Nodes with Default True for Undeclared Nodes]]: accepted
 - [[0005-key-accounts-to-shared-accounts-table|0005 Key Account Rows to the Shared Accounts Table]]: accepted
-- [[0006-provider-facade-boundary|0006 MCAgentsProvider as the Only Storage and AI Boundary]]: accepted
+- [[0006-provider-facade-boundary|0006 MCAgentsProvider as the Only Storage and AI Boundary]]: superseded by 0007
+- [[0007-shared-code-from-mclibs|0007 Shared Code from MCLibs and AgentService as the Only API]]: accepted

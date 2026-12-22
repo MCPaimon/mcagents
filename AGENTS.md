@@ -16,6 +16,7 @@ updated: 2026-12-22
 ## Tech Stack
 
 - Java 25 toolchain, Gradle 9.5.0 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.3.0 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
+- MCLibs 0.1.0 (`plugin-libs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
 - Spigot API (compileOnly), HikariCP, SQLite, MySQL, PostgreSQL and MongoDB storage backends (`common/`).
 - JUnit tests per module, run with `./gradlew test`.
 - Single version carrier: `project-version` in `gradle.properties`.
@@ -24,24 +25,25 @@ updated: 2026-12-22
 
 | Path | Purpose |
 |------|---------|
-| `api/` | Pure Java interfaces and immutable models. |
-| `tools/` | Pure Java tool contracts and the agent roster. |
-| `common/` | Pure Java storage and AI workflow behind `MCAgentsProvider`. |
-| `bukkit/` | Server code on the Spigot API: lifecycle, commands, built-in tools. |
-| `platforms/engine/` | Entry point, `plugin.yml`, `config.yml` and the shipped `MCAgents` jar. |
+| `api/` | The storage contract. |
+| `tools/` | Tool permission rule and the agent roster. |
+| `common/` | Pure Java storage, keys and AI workflow, built by `MCAgentsProvider`. |
+| `bukkit/` | The plugin on the Spigot API: lifecycle, `AgentService`, command, events, built-in tools. |
+| `platforms/engine/` | `plugin.yml`, `config.yml` and the shipped `MCAgents` jar. No Java. |
 | `wiki/` | Human documentation, not agent docs. |
 | `.github/workflows/` | `publish.yml` and `release.yml`. |
-| `TOOL_CREATOR.md` | Template for writing a tool, referenced from Java javadoc. Keep it at the root. |
+| `TOOL_CREATOR.md` | Template for writing a tool, referenced from `README.md` and `wiki/`. Keep it at the root. |
 
 ## Key Boundaries
 
-- `bukkit` and `platforms/engine` reach storage and the AI only through `MCAgentsProvider`; `ArchitectureBoundaryTest` enforces it. See [Module Structure](.agents/architecture/module-structure.md).
+- Other plugins reach MCAgents only through the MCLibs `AgentService` it registers. See [Provider Scope](.agents/architecture/provider-scope.md).
+- `bukkit` reaches storage and the AI only through the parts `MCAgentsProvider` hands out; `ArchitectureBoundaryTest` enforces it. See [Module Structure](.agents/architecture/module-structure.md).
 - `/agents` has only `token` and `model`. No command here sends a prompt. See [Provider Scope](.agents/architecture/provider-scope.md).
 - `api`, `tools` and `common` stay pure Java with no Bukkit types.
 
 ## External Integrations
 
-- MCPaimon plugins such as MCAgentsChat consume the `mcagents-api`, `mcagents-tools` and `mcagents-common` artifacts and `MCAgentsProvider`. Contract detail: [Provider Scope](.agents/architecture/provider-scope.md).
+- MCLibs (`MCEngine/plugin-libs`) holds the agent contract that MCAgents implements and every consumer, such as MCAgentsChat, calls: [Provider Scope](.agents/architecture/provider-scope.md).
 - The MCEngine convention plugin and GitHub Actions supply the build and release pipeline: [Release Workflows](.agents/ci/release-workflows.md), [GitHub Packages Credentials](.agents/build/github-packages-credentials.md).
 
 ## Documentation

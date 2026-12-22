@@ -1,0 +1,266 @@
+package io.github.mcpaimon.mcagents.bukkit.service;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.sun.net.httpserver.HttpServer;
+import io.github.mcengine.mclibs.api.agent.AgentCredential;
+import io.github.mcengine.mclibs.api.agent.AgentReply;
+import io.github.mcengine.mclibs.api.agent.AgentRequest;
+import io.github.mcengine.mclibs.api.agent.AgentService;
+import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.api.agent.ChatTurn;
+import io.github.mcengine.mclibs.api.agent.Modality;
+import io.github.mcengine.mclibs.api.agent.SavedPrompt;
+import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.common.text.ErrorText;
+import io.github.mcpaimon.mcagents.bukkit.storage.PromptFile;
+import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
+import io.github.mcpaimon.mcagents.common.ProviderSettings;
+import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
+import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Logger;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** The service as another plugin sees it, on a real SQLite file and a local stand-in for OpenRouter. */
+class MCAgentsServiceTest {
+
+    @TempDir
+    Path folder;
+
+    private final Logger logger = Logger.getLogger("test");
+    private final ToolCaller player = ToolCaller.player(UUID.randomUUID());
+    private final List<String> authorizations = new CopyOnWriteArrayList<>();
+    private final List<JsonObject> requests = new CopyOnWriteArrayList<>();
+    private HttpServer openRouter;
+    private MCAgentsProvider provider;
+    private AgentService service;
+
+    private record StubTool(String getName, List<ToolCaller> callers) implements AgentTool {
+        @Override public String getDescription() { return "A stub."; }
+        @Override public String getParametersJsonSchema() { return "{\"type\":\"object\"}"; }
+        @Override public List<String> getCategories() { return List.of("stubs"); }
+        @Override public String getPermission() { return "example." + this.getName; }
+        @Override public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
+            this.callers.add(caller);
+            return CompletableFuture.completedFuture(this.getName + " got " + arguments.get("x"));
+        }
+    }
+
+    @BeforeEach
+    void start() throws IOException {
+        this.openRouter = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        this.openRouter.createContext("/v1/chat/completions", exchange -> {
+            JsonObject request = JsonParser.parseString(
+                    new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)).getAsJsonObject();
+            String authorization = exchange.getRequestHeaders().getFirst("Authorization");
+            this.requests.add(request);
+            this.authorizations.add(authorization);
+            boolean refused = authorization.equals("Bearer bad-key");
+            byte[] body = (refused ? "{\"error\":{\"message\":\"No such key\"}}" : answer(request).toString())
+                    .getBytes(StandardCharsets.UTF_8);
+            exchange.sendResponseHeaders(refused ? 401 : 200, body.length);
+            exchange.getResponseBody().write(body);
+            exchange.close();
+        });
+        this.openRouter.start();
+
+        ProviderSettings settings = new ProviderSettings("http://127.0.0.1:" + this.openRouter.getAddress().getPort() + "/v1/",
+                "server-key", Map.of(Modality.TEXT, "a/default", Modality.EMBEDDINGS, "a/embed"), 3, 30);
+        this.provider = MCAgentsProvider.create("sqlite", Map.of("file", this.folder.resolve("agents.db").toString()),
+                "a secret", settings, new ToolRegistry(this.logger, (caller, tool) -> true, tool -> { }),
+                new CategoryRegistry(this.logger, (id, description) -> { }), this.logger);
+        PromptFile file = new PromptFile(this.folder, this.logger);
+        this.service = new MCAgentsService(this.provider,
+                new SavedPrompts(file, new PromptRegistry(this.logger, file::save), this.provider.accountPrompts()));
+    }
+
+    @AfterEach
+    void stop() {
+        this.provider.close().join();
+        this.openRouter.stop(0);
+    }
+
+    /** Plays a model that calls every tool it is offered once and answers with what it was told. */
+    private static JsonObject answer(JsonObject request) {
+        JsonArray messages = request.getAsJsonArray("messages");
+        String user = messages.get(1).getAsJsonObject().get("content").getAsString();
+        JsonObject message = new JsonObject();
+        message.addProperty("content", messages.get(0).getAsJsonObject().get("content").getAsString());
+        JsonArray calls = new JsonArray();
+        List<String> offered = toolNames(request);
+        boolean manager = offered.contains("spawn_agent");
+        if (offered.contains("select_categories")) {
+            calls.add(call("select_categories", "{\"categories\":[\"stubs\"]}"));
+        } else if (offered.contains("select_tools")) {
+            calls.add(call("select_tools", "{\"tools\":[\"stub\"]}"));
+        } else if (!manager && !user.contains("Context from previous tool actions")) {
+            offered.stream().filter(name -> !name.equals("finish_task")).forEach(name -> calls.add(call(name, "{\"x\":\"1\"}")));
+        }
+        message.add("tool_calls", calls);
+        JsonObject choice = new JsonObject();
+        choice.add("message", message);
+        JsonArray choices = new JsonArray();
+        choices.add(choice);
+        JsonObject usage = new JsonObject();
+        usage.addProperty("prompt_tokens", 2);
+        usage.addProperty("completion_tokens", 1);
+        usage.addProperty("total_tokens", 3);
+        JsonObject reply = new JsonObject();
+        reply.add("choices", choices);
+        reply.add("usage", usage);
+        return reply;
+    }
+
+    private static List<String> toolNames(JsonObject request) {
+        return !request.has("tools") ? List.of() : request.getAsJsonArray("tools").asList().stream()
+                .map(tool -> tool.getAsJsonObject().getAsJsonObject("function").get("name").getAsString()).toList();
+    }
+
+    private static JsonObject call(String name, String arguments) {
+        JsonObject function = new JsonObject();
+        function.addProperty("name", name);
+        function.addProperty("arguments", arguments);
+        JsonObject call = new JsonObject();
+        call.add("function", function);
+        return call;
+    }
+
+    private String failure(AgentRequest request) {
+        return ErrorText.of(assertThrows(CompletionException.class, () -> this.service.send(request).join()));
+    }
+
+    @Test
+    void namesWhatTheServerIsConfiguredWith() {
+        assertEquals("a/default", this.service.model(Modality.TEXT));
+        assertEquals("a/embed", this.service.model(Modality.EMBEDDINGS));
+        assertEquals("", this.service.model(Modality.VIDEO));
+        assertEquals("server-key", this.service.token());
+        assertTrue(this.service.url().endsWith("/v1"));
+    }
+
+    @Test
+    void resolvesModelAndKeyOfEachCaller() {
+        assertEquals(Optional.of(new AgentCredential("a/default", false)), this.service.resolveCredential(this.player).join());
+        assertEquals(Optional.of(new AgentCredential("a/default", true)), this.service.resolveCredential(ToolCaller.SERVER).join());
+
+        this.provider.platform().addModel("b/chosen").join();
+        this.provider.accounts().saveKey(this.player, "player-key").join();
+        this.provider.accounts().selectModel(this.player, "b/chosen").join();
+        assertEquals(Optional.of(new AgentCredential("b/chosen", true)), this.service.resolveCredential(this.player).join());
+    }
+
+    @Test
+    void aPromptIsAnsweredWithARegisteredToolOnTheCallersOwnKey() {
+        List<ToolCaller> callers = new CopyOnWriteArrayList<>();
+        StubTool stub = new StubTool("stub", callers);
+        this.service.registerCategory("stubs", "Stubs");
+        this.service.registerTool(stub);
+        assertEquals(Optional.of(stub), this.service.tool("stub"));
+        assertTrue(this.service.tool("other").isEmpty());
+        this.provider.accounts().saveKey(this.player, "player-key").join();
+        List<String> progress = new CopyOnWriteArrayList<>();
+
+        AgentReply reply = this.service.send(AgentRequest.of(this.player, "m/one", "Use the stub")
+                .withProgress(progress::add)).join();
+
+        assertTrue(reply.content().contains("Tool 'stub' Result:\nstub got 1"), reply.content());
+        assertEquals(List.of(this.player), callers);
+        assertEquals(List.of("Assigned executor-1 (executor, text): Use the stub", "executor-1 finished its task."), progress);
+        assertTrue(this.authorizations.stream().allMatch("Bearer player-key"::equals), this.authorizations.toString());
+        assertTrue(this.requests.stream().allMatch(request -> request.get("model").getAsString().equals("m/one")));
+        assertEquals(3 * this.requests.size(), reply.totalTokens());
+        assertEquals(2 * this.requests.size(), reply.promptTokens());
+        assertEquals(this.requests.size(), reply.completionTokens());
+    }
+
+    @Test
+    void aRequestThatNamesToolsOffersExactlyThose() {
+        this.service.registerCategory("stubs", "Stubs");
+        this.service.registerTool(new StubTool("stub", new CopyOnWriteArrayList<>()));
+
+        AgentReply reply = this.service.send(AgentRequest.of(ToolCaller.SERVER, "m", "Go")
+                .withTools(List.of(new StubTool("unregistered", new CopyOnWriteArrayList<>())))).join();
+
+        assertTrue(reply.content().contains("unregistered got 1"), reply.content());
+        assertTrue(this.requests.stream().noneMatch(request -> toolNames(request).contains("stub")));
+        assertTrue(this.requests.stream().noneMatch(request -> toolNames(request).contains("select_categories")));
+    }
+
+    @Test
+    void aKeyInTheRequestIsSpentInsteadOfTheCallers() {
+        this.service.send(AgentRequest.of(this.player, "m", "Hi").withToken("plugin-key")).join();
+        assertTrue(this.authorizations.stream().allMatch("Bearer plugin-key"::equals), this.authorizations.toString());
+    }
+
+    @Test
+    void theServerSpendsTheConfiguredKey() {
+        this.service.send(AgentRequest.of(ToolCaller.SERVER, "m", "Hi")).join();
+        assertTrue(this.authorizations.stream().allMatch("Bearer server-key"::equals), this.authorizations.toString());
+    }
+
+    @Test
+    void aContinuedChatCarriesTheEarlierTurns() {
+        this.service.send(AgentRequest.of(ToolCaller.SERVER, "m", "And now?")
+                .withHistory(List.of(new ChatTurn("user", "Hello"), new ChatTurn("assistant", "Hi there")))).join();
+        String first = this.requests.getFirst().toString();
+        assertTrue(first.contains("User: Hello\\nAI: Hi there\\n\\nLatest user message:\\nAnd now?"), first);
+    }
+
+    @Test
+    void aRequestThatCannotBeAnsweredFails() {
+        assertEquals("No API token found. Please register your token first.", failure(AgentRequest.of(this.player, "m", "Hi")));
+        assertTrue(this.requests.isEmpty());
+
+        String refused = failure(AgentRequest.of(this.player, "m", "Hi").withToken("bad-key"));
+        assertTrue(refused.contains("Authentication failed (HTTP 401)") && refused.contains("No such key"), refused);
+        assertFalse(refused.contains("bad-key"));
+        assertEquals(1, this.requests.size());
+    }
+
+    @Test
+    void aConversationIsLogged() {
+        this.provider.platform().addModel("m").join();
+        this.provider.accounts().saveKey(this.player, "player-key").join();
+        this.service.log(this.player, "m", "User: hi", 7).join();
+    }
+
+    @Test
+    void readsTheServersAndTheAccountsPrompts() throws IOException {
+        assertTrue(this.service.prompts().reload());
+        assertEquals(List.of("get_token"), this.service.prompts().serverPrompt("mcai_token_get").orElseThrow().tools());
+        assertEquals(4, this.service.prompts().serverPromptIds().size());
+
+        Files.writeString(this.folder.resolve("prompts.json"), "{\"daily\":{\"prompt\":\"Good morning\"}}");
+        assertTrue(this.service.prompts().reload());
+        assertEquals(List.of("daily"), this.service.prompts().serverPromptIds());
+
+        SavedPrompt own = new SavedPrompt("mine", "Text", List.of("stub"));
+        this.provider.accountPrompts().add(this.player, own).join();
+        assertEquals(List.of(own), this.service.prompts().accountPrompts(this.player).join());
+        assertEquals(Optional.of(own), this.service.prompts().accountPrompt(this.player, "mine").join());
+        assertTrue(this.service.prompts().accountPrompt(ToolCaller.SERVER, "mine").join().isEmpty());
+    }
+}
