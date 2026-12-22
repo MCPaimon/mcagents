@@ -119,11 +119,19 @@ final class AgentWorkflow {
     private CompletableFuture<String> runTools(List<ToolCall> calls, AgentTask task, List<AgentTool> offered,
                                                Progress progress) {
         List<CompletableFuture<String>> running = calls.stream()
-                .map(call -> this.tools.execute(call, task.caller(), offered).thenApply(result ->
+                .map(call -> runTool(call, task, offered).thenApply(result ->
                         "Step " + (progress.rounds() + 1) + " - Tool '" + call.toolName() + "' Result:\n" + result + "\n"))
                 .toList();
         return CompletableFuture.allOf(running.toArray(CompletableFuture[]::new)).thenApply(done ->
                 progress.results() + running.stream().map(CompletableFuture::join).collect(Collectors.joining()));
+    }
+
+    /** A task that names its tools never runs another one, even if the AI asks for it. */
+    private CompletableFuture<String> runTool(ToolCall call, AgentTask task, List<AgentTool> offered) {
+        if (task.tools() != null && task.tools().stream().noneMatch(tool -> tool.getName().equals(call.toolName()))) {
+            return CompletableFuture.completedFuture("Error: Unknown Tool '" + call.toolName() + "'");
+        }
+        return this.tools.execute(call, task.caller(), offered);
     }
 
     /** Offers only the categories that hold a usable tool, so no tokens go on dead ends. */

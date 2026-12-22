@@ -71,7 +71,7 @@ agents.resolveCredential(caller)
 |---|---|
 | `of(caller, model, prompt)` | A manager and its agents answer the prompt, on the caller's own key. |
 | `withHistory(turns)` | Continues a conversation. The turns are sent so that the prompt cache can reuse them. |
-| `withTools(tools)` | Limits the agents to exactly these tools. They need not be registered. |
+| `withTools(tools)` | Limits the agents to exactly these tools. They need not be registered, and no other tool runs. |
 | `withToken(key)` | Spends this key instead of the caller's. |
 | `withProgress(listener)` | Reports each time an agent is assigned or finishes, on any thread. |
 
