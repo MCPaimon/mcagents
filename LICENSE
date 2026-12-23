@@ -1,6 +1,10 @@
-MIT License
+MCPaimon Open Core License
+
+Based on the MIT License, with one added condition (condition 2).
 
 Copyright (c) 2026 MCPaimon
+Original project: MCAgents
+Original repository: https://github.com/MCPaimon/mcagents
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -9,8 +13,18 @@ to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
 copies of the Software, and to permit persons to whom the Software is
 furnished to do so, subject to the following conditions:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. The above copyright notice and this permission notice shall be included in
+   all copies or substantial portions of the Software.
+
+2. Anyone who creates a work based on the Software, or who forks, distributes,
+   sublicenses or sells the Software or such a work, with or without changes,
+   must state clearly where the original comes from. The statement must:
+
+   a. name the original project and its owner, as written above;
+   b. give the address of the original repository, as written above; and
+   c. be easy to find for everyone who receives or buys the work, for example
+      in its README file and on the page where it is offered for download or
+      sale.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
 IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,

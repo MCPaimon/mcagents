@@ -68,4 +68,8 @@ the rules and template for a new tool.
 
 ## License
 
-Copyright (c) 2026 MCPaimon. All rights reserved. See [`LICENSE`](LICENSE).
+MCAgents is open core. You may use, change and sell it under the
+[MCPaimon Open Core License](LICENSE), which is the MIT License with one added condition: if
+you build on it, fork it, distribute it or sell it, say where the original comes from and
+link to <https://github.com/MCPaimon/mcagents>.
+[Read what this means](https://mcengine.github.io/license/).
