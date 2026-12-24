@@ -56,6 +56,7 @@ updated: 2026-12-24
 - `./gradlew build` leaves the plugin at `platforms/engine/build/libs/MCAgents-{version}.jar`.
 - `tools` does not publish because nothing outside this repository uses it. `common` publishes for the provider, and `api` because the POM of `common` names it.
 - `TOOL_CREATOR.md` at the repository root holds the rules and template for writing a new `AgentTool`. `README.md` and `wiki/` link to it; keep it at the root.
+- `skills/` at the root is published on the website, so it holds only the public contract.
 
 ## Related
 

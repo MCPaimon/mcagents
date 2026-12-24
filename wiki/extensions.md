@@ -6,6 +6,8 @@ MCAgents through `AgentService`, an interface in
 registers with Bukkit's services manager. A plugin compiles against MCLibs only
 and keeps working when MCAgents is missing.
 
+For one file per job that you can hand to an AI agent, see [`skills/`](../skills).
+
 A plugin holds no API key of its own: it names the caller a request is for, and
 MCAgents resolves the key from that caller — see [API key resolution](keys.md).
 

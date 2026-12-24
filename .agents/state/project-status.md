@@ -20,6 +20,7 @@ updated: 2026-12-24
 - Per-tool permission nodes and per-player tool filtering: complete, see [[0004-default-true-for-undeclared-tool-nodes]].
 - Shared `accounts` table on every backend: complete, see [[0005-key-accounts-to-shared-accounts-table]].
 - Universal `MCAgents` jar for SpigotMC, PaperMC and FoliaMC: complete, see [[module-structure]].
+- Ten published skills for developers of other plugins in `skills/`: complete, see [[2026-12-24-provider-api]].
 
 ## Build and Test Health
 

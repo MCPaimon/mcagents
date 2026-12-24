@@ -30,6 +30,7 @@ updated: 2026-12-24
 | `common/` | Pure Java: `MCAgentsProvider`, the one API file, and the storage, keys and AI workflow behind it. |
 | `bukkit/` | The plugin on the Spigot API: lifecycle, command, events, built-in tools. |
 | `platforms/engine/` | `plugin.yml`, `config.yml` and the shipped `MCAgents` jar. No Java. |
+| `skills/` | Published skills for developers of other plugins, one job per file. |
 | `wiki/` | Human documentation, not agent docs. |
 | `.github/workflows/` | `publish.yml` and `release.yml`. |
 | `TOOL_CREATOR.md` | Template for writing a tool, referenced from `README.md` and `wiki/`. Keep it at the root. |
@@ -69,10 +70,27 @@ updated: 2026-12-24
 
 ## Skills
 
+For changing this repository:
+
 - [Build and Test](.agents/skills/build-and-test/SKILL.md): build modules, run tests, export the jar
 - [Prepare a Release](.agents/skills/prepare-release/SKILL.md): cut a `release/{version}` branch
 - [Bukkit Shared Core Skill](.agents/skills/shared-core/SKILL.md): write code in `bukkit`
+- [Add a Provider Function](.agents/skills/add-provider-function/SKILL.md): add one function to the API
+- [Add a Built-In Tool](.agents/skills/add-built-in-tool/SKILL.md): add an AI tool MCAgents ships
 - [Maintain Agent Docs](.agents/skills/maintain-agent-docs/SKILL.md): keep these docs current
+
+For using the plugin from another one (published, public contract only):
+
+- [mcagents-add-tool](skills/mcagents-add-tool/SKILL.md): give the AI agents a tool, with its permission node
+- [mcagents-ask-agent](skills/mcagents-ask-agent/SKILL.md): send a prompt or a conversation and show the answer
+- [mcagents-ask-central-agent](skills/mcagents-ask-central-agent/SKILL.md): ask the agent of the central server
+- [mcagents-choose-model](skills/mcagents-choose-model/SKILL.md): list, register and choose models
+- [mcagents-guard-key-tools](skills/mcagents-guard-key-tools/SKILL.md): watch or stop the key and model tools with events
+- [mcagents-read-prompts](skills/mcagents-read-prompts/SKILL.md): read the saved prompts
+- [mcagents-read-settings](skills/mcagents-read-settings/SKILL.md): use the models, address and key of the server
+- [mcagents-resolve-credential](skills/mcagents-resolve-credential/SKILL.md): check the model and key of a player
+- [mcagents-save-prompt](skills/mcagents-save-prompt/SKILL.md): save a prompt and limit its tools
+- [mcagents-store-key](skills/mcagents-store-key/SKILL.md): store, remove and check a key
 
 ## State and History
 
