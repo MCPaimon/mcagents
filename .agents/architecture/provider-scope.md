@@ -27,7 +27,7 @@ MCAgents is a provider, not a place to talk to an AI from.
 
 ## The Provider and the AgentService
 
-`MCAgentsProvider` in `common` implements the MCLibs `AgentService`. `MCAgentsLifecycle` registers the one object under both classes with Bukkit's services manager as the last step of enabling, only when `enable` is true, and unregisters it before it closes the storage. ^agent-service
+`MCAgentsProvider` in `common` implements the MCLibs `AgentService`. `MCAgentsLifecycle` registers the one object under both classes with Bukkit's services manager as the last step of enabling, and unregisters it before it closes the storage. ^agent-service
 
 - A plugin that asks an agent or adds a tool uses `AgentService` and compiles against MCLibs only. `MCAgentsProvider` adds the functions for stored keys, models, saving prompts and the central server's agent, and needs `mcagents-common`. The parts behind it have no stable names.
 - `hasKey` tells whether a key exists. No function returns a key an account stored.

@@ -190,5 +190,5 @@ The functions that register, on `io.github.mcengine.mclibs.api.agent.AgentServic
 ## Verification
 
 1. Start the server without MCAgents. The log says `MCAgents is not running; no AI tools were registered.` and there is no error.
-2. Add MCAgents with `enable: true`. The log says `Registered 1 AI tools with MCAgents: get_player_level`.
+2. Add MCAgents. The log says `Registered 1 AI tools with MCAgents: get_player_level`.
 3. Ask an agent for your level, for example with the plugin MCAgentsChat. The answer names it. Deny the node and ask again: the agent can no longer tell.

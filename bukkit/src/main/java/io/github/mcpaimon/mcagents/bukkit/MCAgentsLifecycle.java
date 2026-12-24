@@ -46,11 +46,6 @@ final class MCAgentsLifecycle {
     /** Starts the plugin. */
     void start() {
         plugin.saveDefaultConfig();
-        if (!plugin.getConfig().getBoolean("enable", false)) {
-            plugin.getLogger().warning("Plugin is set to 'enable: false' in config.yml. Shutting down MCAgents...");
-            plugin.getServer().getPluginManager().disablePlugin(plugin);
-            return;
-        }
 
         Path folder = plugin.getDataFolder().toPath();
         CategoryFile categoryFile = new CategoryFile(folder, plugin.getLogger());
