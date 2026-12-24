@@ -3,6 +3,7 @@ version: ${version}
 main: io.github.mcpaimon.mcagents.bukkit.MCAgentsPlugin
 api-version: '1.20'
 author: MCPaimon
+website: https://github.com/MCPaimon/mcagents
 description: A universal plugin for SpigotMC, PaperMC, and FoliaMC
 folia-supported: true
 
@@ -12,7 +13,7 @@ softdepend: [MCMultiverse, MCRealm]
 commands:
   agents:
     description: Core command for MCAgents
-    usage: /agents <token set <key>|model set <model>>
+    usage: /agents <token set <key>|model set <model>|version check>
     aliases: [mcagents]
     permission: mcpaimon.mcagents.command
     permission-message: You do not have permission to use the MCAgents command.
@@ -29,6 +30,7 @@ permissions:
       mcpaimon.mcagents.admin.model: true
       mcpaimon.mcagents.admin.token: true
       mcpaimon.mcagents.tool.*: true
+      mcpaimon.mcagents.command.version: true
   mcpaimon.mcagents.admin:
     description: Every administrative MCAgents action an AI tool can take for a player who is not an operator.
     default: op
@@ -82,3 +84,6 @@ permissions:
   mcpaimon.mcagents.tool.ask_global:
     description: Let the AI ask the central server's agent (database.type central only).
     default: true
+  mcpaimon.mcagents.command.version:
+    description: Check for a newer version with /agents version check
+    default: op

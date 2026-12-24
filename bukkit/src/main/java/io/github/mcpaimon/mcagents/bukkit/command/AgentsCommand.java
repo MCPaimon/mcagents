@@ -61,6 +61,9 @@ public final class AgentsCommand implements TabExecutor {
         if (sender.hasPermission(Permissions.COMMAND_MODEL)) {
             sender.sendMessage(ChatColor.WHITE + "/agents model set <openrouter model> - Choose the OpenRouter model that answers you");
         }
+        if (sender.hasPermission(Permissions.COMMAND_VERSION)) {
+            sender.sendMessage(ChatColor.WHITE + "/agents version check - Check for a newer version");
+        }
     }
 
     @Override
