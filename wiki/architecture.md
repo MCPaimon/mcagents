@@ -2,28 +2,31 @@
 
 ## The provider
 
-`MCAgentsProvider` connects the pure Java parts: `MCAgentsProvider.create(...)`
-opens the storage named by `database.type`, then builds everything on top of it.
-It has no logic of its own and hands the parts out:
+`MCAgentsProvider` in `mcagents-common` is the API of the plugin, and the only
+place it is declared. It holds no logic: each function calls the class that does
+the work.
 
-| Part | Does |
+| Functions | Do |
 |---|---|
-| `platform()` | OpenRouter and its registered models. |
-| `accounts()` | The stored key, selected model and log of each account. |
-| `keys()` | Decides which key a caller spends. |
-| `accountPrompts()` | The prompts each account saved. |
-| `tools()`, `categories()` | What is registered, and who may use it. |
-| `runner()` | Answers a request with a manager and its agents. |
-| `globalAgent()` | The central server's own agent, with `database.type: central` only. |
+| `send`, `resolveCredential`, `log` | Ask an agent on the caller's key and model, and save the conversation. |
+| `registerTool`, `registerCategory`, `tool` | Add and find AI tools. |
+| `prompts`, `savedPrompt`, `createPrompt`, `updatePromptTools`, `suggestTools` | The saved prompts of the server and of each account. |
+| `saveKey`, `hasKey` | The API key an account stored. It is never handed out. |
+| `models`, `addModel`, `selectModel` | The models accounts can choose. |
+| `hasGlobalAgent`, `askGlobalAgent` | The central server's own agent, with `database.type: central` only. |
+| `model`, `token`, `url` | What `config.yml` says. |
 
-SQLite, MySQL and PostgreSQL share one JDBC backend; a dialect holds what differs
-between them. MongoDB and the central server have one each.
+`MCAgentsProviderFactory` opens the storage named by `database.type` and connects
+the classes behind the provider. SQLite, MySQL and PostgreSQL share one JDBC
+backend; a dialect holds what differs between them. MongoDB and the central
+server have one each.
 
 ## The service
 
-Other plugins see none of the above. `MCAgentsPlugin` registers an `AgentService`
-of MCLibs with Bukkit's services manager once it is enabled, and that is the only
-way in. See [Extensions](extensions.md).
+`MCAgentsPlugin` registers the provider with Bukkit's services manager once it is
+enabled: as the `AgentService` of MCLibs, which is all most plugins need, and as
+`MCAgentsProvider`. The `/agents` command and the built-in tools call the same
+functions. See [Extensions](extensions.md).
 
 ## What MCAgents is, and is not
 
@@ -36,8 +39,9 @@ same registered tools and the same prompt cache through the service. The command
 ## The enforced boundary
 
 `ArchitectureBoundaryTest` in `common/src/test/java` reads the bukkit sources and
-fails the build when one of them names the storage contract, a storage backend,
-the token cipher, or the AI client instead of going through `MCAgentsProvider`.
+fails the build when one of them names the storage, the stored accounts, the
+AI client or the workflow instead of going through `MCAgentsProvider`.
+`ProviderApiFileTest` keeps logic out of the provider.
 Those sources are declared as inputs of `:common:test`, so a new violation always
 re-runs the check.
 

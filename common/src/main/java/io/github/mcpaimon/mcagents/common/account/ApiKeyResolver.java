@@ -38,4 +38,14 @@ public final class ApiKeyResolver {
         }
         return this.storedKeys.apply(caller).exceptionally(error -> "");
     }
+
+    /**
+     * Tells whether a caller has a key to spend, without showing it.
+     *
+     * @param caller The caller.
+     * @return A future holding false when there is none or it could not be read.
+     */
+    public CompletableFuture<Boolean> hasKey(ToolCaller caller) {
+        return resolve(caller).thenApply(key -> !key.isBlank());
+    }
 }

@@ -2,8 +2,7 @@ package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.text.ErrorText;
-import io.github.mcpaimon.mcagents.common.OpenRouterPlatform;
-import io.github.mcpaimon.mcagents.common.account.AccountStore;
+import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 
@@ -12,13 +11,11 @@ import java.util.List;
 /** {@code /agents model set <model>}: chooses the model that answers the sender. */
 final class ModelSubcommand {
 
-    private final AccountStore accounts;
-    private final OpenRouterPlatform platform;
+    private final MCAgentsProvider provider;
     private volatile List<String> models = List.of();
 
-    ModelSubcommand(AccountStore accounts, OpenRouterPlatform platform) {
-        this.accounts = accounts;
-        this.platform = platform;
+    ModelSubcommand(MCAgentsProvider provider) {
+        this.provider = provider;
         refresh();
     }
 
@@ -40,7 +37,7 @@ final class ModelSubcommand {
             listModels(sender);
             return;
         }
-        this.accounts.selectModel(caller, model).whenComplete((selected, error) -> {
+        this.provider.selectModel(caller, model).whenComplete((selected, error) -> {
             if (error == null) {
                 sender.sendMessage(ChatColor.GREEN + "[MCAgents] Active OpenRouter model successfully set to: " + model);
                 refresh();
@@ -57,6 +54,6 @@ final class ModelSubcommand {
     }
 
     private void refresh() {
-        this.platform.models().thenAccept(read -> this.models = read);
+        this.provider.models().thenAccept(read -> this.models = read);
     }
 }

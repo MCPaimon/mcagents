@@ -3,13 +3,13 @@ name: Project Status
 description: Current state of the mcagents repository, including implemented capabilities, build and test health, and versions, as last verified.
 tags:
   - agents/state
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Project Status
 
 > [!abstract] Snapshot
-> `project-version` is `7.0.0` (2026-12-22 per `wiki/README.md`). MCAgents implements the MCLibs `AgentService`, which is the only way in for other plugins. No code change is in progress.
+> `project-version` is `7.0.0` (2026-12-22 per `wiki/README.md`). `MCAgentsProvider` is the one API file; it implements the MCLibs `AgentService`. The change is planned for 8.0.0 and not released.
 
 ## Implemented Capabilities
 
@@ -25,8 +25,8 @@ updated: 2026-12-22
 
 | Check | Command | Last Result | Verified |
 |-------|---------|-------------|----------|
-| Tests | `./gradlew test` | pass, 100 tests | 2026-12-22 |
-| Build | `./gradlew build` | pass | 2026-12-22 |
+| Tests | `./gradlew test` | pass, 104 tests | 2026-12-24 |
+| Build | `./gradlew build` | pass | 2026-12-24 |
 
 ## Versions and Environment
 
@@ -40,4 +40,4 @@ updated: 2026-12-22
 
 ## Last Change
 
-- [[2026-12-22-wait-for-storage-setup|2026-12-22 Wait For Storage Setup (7.0.0)]]
+- [[2026-12-24-provider-api|2026-12-24 Provider API]]

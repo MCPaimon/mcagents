@@ -6,7 +6,7 @@ import io.github.mcengine.mclibs.common.agent.ToolArguments;
 import io.github.mcengine.mclibs.common.text.ErrorText;
 import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.bukkit.event.CreateModelEvent;
-import io.github.mcpaimon.mcagents.common.OpenRouterPlatform;
+import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.Bukkit;
 
 import java.util.List;
@@ -17,10 +17,10 @@ import java.util.concurrent.CompletableFuture;
 /** Registers an OpenRouter model, so accounts can choose it. */
 final class CreateModelTool implements AgentTool {
 
-    private final OpenRouterPlatform platform;
+    private final MCAgentsProvider provider;
 
-    CreateModelTool(OpenRouterPlatform platform) {
-        this.platform = platform;
+    CreateModelTool(MCAgentsProvider provider) {
+        this.provider = provider;
     }
 
     @Override
@@ -69,9 +69,9 @@ final class CreateModelTool implements AgentTool {
         if (event.isCancelled()) {
             return CompletableFuture.completedFuture("Error: " + event.getCancelReason());
         }
-        return this.platform.models().thenCompose(models -> models.stream().anyMatch(model::equalsIgnoreCase)
+        return this.provider.models().thenCompose(models -> models.stream().anyMatch(model::equalsIgnoreCase)
                 ? CompletableFuture.completedFuture("Error: Model '" + model + "' is already registered.")
-                : this.platform.addModel(model)
+                : this.provider.addModel(model)
                         .thenApply(added -> "Success: Registered OpenRouter model '" + model + "'.")
                         .exceptionally(error -> "Error: Failed to register model. " + ErrorText.of(error)));
     }

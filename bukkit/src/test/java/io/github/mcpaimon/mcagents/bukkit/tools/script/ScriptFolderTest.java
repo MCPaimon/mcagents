@@ -26,7 +26,7 @@ class ScriptFolderTest {
     private final ToolRegistry registry = new ToolRegistry(Logger.getLogger("test"), (caller, tool) -> true, tool -> { });
 
     private void load() {
-        new ScriptFolder(this.data.resolve("tools").toFile(), Logger.getLogger("test")).registerInto(this.registry);
+        new ScriptFolder(this.data.resolve("tools").toFile(), Logger.getLogger("test")).registerInto(this.registry::register);
     }
 
     @Test

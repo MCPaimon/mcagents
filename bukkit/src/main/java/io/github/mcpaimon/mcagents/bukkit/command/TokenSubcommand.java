@@ -2,7 +2,7 @@ package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.text.ErrorText;
-import io.github.mcpaimon.mcagents.common.account.AccountStore;
+import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 
@@ -11,10 +11,10 @@ import java.util.Arrays;
 /** {@code /agents token set <key>}: stores the sender's own API key. */
 final class TokenSubcommand {
 
-    private final AccountStore accounts;
+    private final MCAgentsProvider provider;
 
-    TokenSubcommand(AccountStore accounts) {
-        this.accounts = accounts;
+    TokenSubcommand(MCAgentsProvider provider) {
+        this.provider = provider;
     }
 
     void run(CommandSender sender, ToolCaller caller, String[] args) {
@@ -30,7 +30,7 @@ final class TokenSubcommand {
             sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents token set <openrouter api key>");
             return;
         }
-        this.accounts.saveKey(caller, key).whenComplete((saved, error) -> sender.sendMessage(error == null
+        this.provider.saveKey(caller, key).whenComplete((saved, error) -> sender.sendMessage(error == null
                 ? ChatColor.GREEN + "[MCAgents] Your OpenRouter API key has been saved."
                 : ChatColor.RED + "[MCAgents] Error: Failed to save the key. " + ErrorText.of(error)));
     }

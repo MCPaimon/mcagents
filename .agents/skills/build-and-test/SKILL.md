@@ -4,7 +4,7 @@ description: How to build every mcagents module, run the JUnit tests and find th
 metadata:
   tags: agents/skill area/build
   related: "test-suites"
-  updated: "2026-12-22"
+  updated: "2026-12-24"
 ---
 
 # Build and Test
@@ -40,7 +40,7 @@ Builds every module with the Gradle wrapper, runs the tests and produces the uni
 ## Troubleshooting
 
 > [!failure] `ArchitectureBoundaryTest` fails
-> `bukkit` names a `common` internal. Use a part that `MCAgentsProvider` hands out ([[module-structure#^provider-facade]]).
+> `bukkit` names a `common` internal. Use a function of `MCAgentsProvider`, or add one ([[module-structure#^provider-facade]]).
 
 ## Related
 

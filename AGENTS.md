@@ -3,7 +3,7 @@ name: Agent Entry File
 description: Entry point for AI agents working in mcagents. Summarizes the repository and links to detailed docs, skills, current state, and history.
 tags:
   - agents/entry
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Agent Entry File
@@ -27,8 +27,8 @@ updated: 2026-12-22
 |------|---------|
 | `api/` | The storage contract. |
 | `tools/` | Tool permission rule and the agent roster. |
-| `common/` | Pure Java storage, keys and AI workflow, built by `MCAgentsProvider`. |
-| `bukkit/` | The plugin on the Spigot API: lifecycle, `AgentService`, command, events, built-in tools. |
+| `common/` | Pure Java: `MCAgentsProvider`, the one API file, and the storage, keys and AI workflow behind it. |
+| `bukkit/` | The plugin on the Spigot API: lifecycle, command, events, built-in tools. |
 | `platforms/engine/` | `plugin.yml`, `config.yml` and the shipped `MCAgents` jar. No Java. |
 | `wiki/` | Human documentation, not agent docs. |
 | `.github/workflows/` | `publish.yml` and `release.yml`. |
@@ -36,8 +36,8 @@ updated: 2026-12-22
 
 ## Key Boundaries
 
-- Other plugins reach MCAgents only through the MCLibs `AgentService` it registers. See [Provider Scope](.agents/architecture/provider-scope.md).
-- `bukkit` reaches storage and the AI only through the parts `MCAgentsProvider` hands out; `ArchitectureBoundaryTest` enforces it. See [Module Structure](.agents/architecture/module-structure.md).
+- Other plugins reach MCAgents through `MCAgentsProvider`, which it registers as the MCLibs `AgentService` and under its own class. See [Provider Scope](.agents/architecture/provider-scope.md).
+- `common/src/main/java/io/github/mcpaimon/mcagents/common/MCAgentsProvider.java` declares the whole API and holds no logic. `bukkit` reaches storage and the AI only through it. Tests enforce both. See [Module Structure](.agents/architecture/module-structure.md).
 - `/agents` has only `token` and `model`. No command here sends a prompt. See [Provider Scope](.agents/architecture/provider-scope.md).
 - `api`, `tools` and `common` stay pure Java with no Bukkit types.
 

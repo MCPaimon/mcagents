@@ -2,8 +2,7 @@ package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.bukkit.Permissions;
-import io.github.mcpaimon.mcagents.common.OpenRouterPlatform;
-import io.github.mcpaimon.mcagents.common.account.AccountStore;
+import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -24,12 +23,11 @@ public final class AgentsCommand implements TabExecutor {
     /**
      * Creates the command.
      *
-     * @param accounts Where keys and selected models are kept.
-     * @param platform The registered models.
+     * @param provider Keeps the keys and models.
      */
-    public AgentsCommand(AccountStore accounts, OpenRouterPlatform platform) {
-        this.token = new TokenSubcommand(accounts);
-        this.model = new ModelSubcommand(accounts, platform);
+    public AgentsCommand(MCAgentsProvider provider) {
+        this.token = new TokenSubcommand(provider);
+        this.model = new ModelSubcommand(provider);
     }
 
     @Override

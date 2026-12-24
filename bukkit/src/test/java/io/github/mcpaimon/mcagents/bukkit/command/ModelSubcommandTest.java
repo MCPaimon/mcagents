@@ -2,7 +2,9 @@ package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
+import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
+import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import org.bukkit.command.CommandSender;
@@ -13,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -30,13 +33,14 @@ class ModelSubcommandTest {
     @Timeout(20)
     void aModelTypedInAnotherCaseIsStoredAsRegistered() throws InterruptedException {
         Logger logger = Logger.getLogger("test");
-        MCAgentsProvider provider = MCAgentsProvider.create("sqlite", Map.of("file", this.folder.resolve("a.db").toString()),
+        MCAgentsProvider provider = MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("a.db").toString()),
                 "a secret", new ProviderSettings(null, "", Map.of(), 1, 1),
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { }),
-                new CategoryRegistry(logger, (id, description) -> { }), logger);
+                new CategoryRegistry(logger, (id, description) -> { }),
+                new PromptRegistry(logger, Optional::empty, prompt -> { }), logger);
         try {
-            provider.platform().addModel("a/one").join();
-            ModelSubcommand command = new ModelSubcommand(provider.accounts(), provider.platform());
+            provider.addModel("a/one").join();
+            ModelSubcommand command = new ModelSubcommand(provider);
             while (command.models().isEmpty()) {
                 Thread.sleep(5);
             }
@@ -52,7 +56,7 @@ class ModelSubcommandTest {
 
             String answer = messages.take();
             assertTrue(answer.contains("successfully set to: a/one"), answer);
-            assertEquals("a/one", provider.accounts().model(player).join());
+            assertEquals("a/one", provider.resolveCredential(player).join().orElseThrow().model());
         } finally {
             provider.close().join();
         }
