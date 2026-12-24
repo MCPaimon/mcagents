@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit;
 
 import io.github.mcengine.mclibs.api.agent.AgentService;
+import io.github.mcengine.mclibs.bukkit.version.PluginVersions;
 import io.github.mcengine.mclibs.common.text.ErrorText;
 import io.github.mcpaimon.mcagents.bukkit.command.AgentsCommand;
 import io.github.mcpaimon.mcagents.bukkit.config.DatabaseOptions;
@@ -75,6 +76,7 @@ final class MCAgentsLifecycle {
         }
         registerModels(settings);
         plugin.getCommand("agents").setExecutor(new AgentsCommand(this.provider));
+        PluginVersions.enable(plugin, "agents", Permissions.COMMAND_VERSION);
 
         serverPrompts.reload();
         BuiltInTools.register(this.provider);

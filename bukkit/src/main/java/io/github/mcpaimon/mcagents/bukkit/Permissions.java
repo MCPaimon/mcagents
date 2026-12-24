@@ -45,6 +45,11 @@ public final class Permissions {
     public static final String COMMAND_MODEL = COMMAND + ".model";
 
     /**
+     * Check for a newer version with {@code /agents version check}.
+     */
+    public static final String COMMAND_VERSION = COMMAND + ".version";
+
+    /**
      * Parent of every administrative node. Granting it grants each child below.
      */
     public static final String ADMIN = PREFIX + "admin";

@@ -1,7 +1,7 @@
 # Commands and permissions
 
-`/agents` (alias `/mcagents`) is the plugin's only command, and it has exactly
-two subcommands.
+`/agents` (alias `/mcagents`) is the plugin's only command, and it has
+three subcommands: two for your own requests, and one for the version check.
 
 MCAgents is the provider the ecosystem is built on — AI connectivity, tool
 registration, and prompt caching — so the only things a caller sets here are the
@@ -14,6 +14,7 @@ it calls.
 
 - `/agents token set <openrouter api key>`: Store your own OpenRouter API key. It is encrypted before it reaches the database, and every request you make spends it. Get one at <https://openrouter.ai/keys>.
 - `/agents model set <openrouter model>`: Choose which of the server's registered OpenRouter models answers you. Run it with no model to list what is on offer. Without a selection you run on the server default, `agents.text`.
+- `/agents version check`: Check for a newer version, see [Version check](#version-check).
 
 The server does not store a key with this command. Anything running as the
 server spends `agents.token` from `config.yml` — see
@@ -21,16 +22,17 @@ server spends `agents.token` from `config.yml` — see
 
 ## Permissions
 
-Both nodes are declared in `plugin.yml` and named once in the `Permissions`
-class, so a server can hand out or withhold each subcommand individually. Both
-default to `true`: setting a key and choosing a model only ever affect the
+Every node is declared in `plugin.yml` and named once in the `Permissions`
+class, so a server can hand out or withhold each subcommand individually. The
+first three default to `true`: setting a key and choosing a model only ever affect the
 caller's own account, and a request costs the caller's own key.
 
 | Node | Grants | Default |
 |---|---|---|
-| `mcpaimon.mcagents.command` | Use `/agents` at all; required alongside both nodes below. | `true` |
+| `mcpaimon.mcagents.command` | Use `/agents` at all; required alongside each node below. | `true` |
 | `mcpaimon.mcagents.command.token` | `/agents token set` | `true` |
 | `mcpaimon.mcagents.command.model` | `/agents model set` | `true` |
+| `mcpaimon.mcagents.command.version` | `/agents version check` | `op` |
 
 ### Admin nodes
 
@@ -66,3 +68,10 @@ any more. What backed them is still here and reachable through the
 `AgentService`: the tools, the categories, the prompt registry, and the
 staged workflow. A server that wants those features in game installs a plugin
 that provides them.
+
+## Version check
+
+`/agents version check` compares the running version with the newest `v{version}` tag of
+[MCPaimon/mcagents](https://github.com/MCPaimon/mcagents) and tells you the result. The plugin does the same
+once after every server start, and writes the result to the server log. A `/reload` does not
+repeat it. The command needs `mcpaimon.mcagents.command.version`, which operators have by default.
