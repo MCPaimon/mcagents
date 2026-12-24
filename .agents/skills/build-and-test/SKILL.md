@@ -34,7 +34,7 @@ Builds every module with the Gradle wrapper, runs the tests and produces the uni
 
 ## Verification
 
-- `./gradlew build` ends with `BUILD SUCCESSFUL` and `platforms/engine/build/libs/MCAgents-{version}.jar` exists.
+- `./gradlew build` ends with `BUILD SUCCESSFUL` and `build/libs/MCAgents-{version}.jar` exists.
 - Record the result and the date in the Build and Test Health table of `.agents/state/project-status.md`.
 
 ## Troubleshooting

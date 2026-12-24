@@ -51,8 +51,7 @@ re-runs the check.
 |---|---|---|
 | Contracts | `api`, `tools` | The pure Java parts of MCLibs. |
 | Core | `common` | `api`, `tools`. Owns every backend and the AI client. |
-| Plugin | `bukkit` | `tools`, `common` — through `MCAgentsProvider` only. |
-| Jar | `platforms/engine` | Everything above. Holds `plugin.yml` and `config.yml`, no code. |
+| Plugin | `bukkit` | `tools`, `common` — through `MCAgentsProvider` only |
 
 MCAgents schedules nothing on the server's own threads, so the same `MCAgents.jar` runs
 unchanged on SpigotMC, PaperMC and Folia.

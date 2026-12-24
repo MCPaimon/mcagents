@@ -1,6 +1,6 @@
 ---
 name: Module Structure and Boundaries
-description: The five mcagents Gradle modules, what each may contain and depend on, which ones publish, and the boundary rules that hold between them.
+description: The four mcagents Gradle modules, what each may contain and depend on, which ones publish, and the boundary rules that hold between them.
 tags:
   - agents/domain
   - area/architecture
@@ -15,13 +15,12 @@ source-paths:
   - tools/
   - common/
   - bukkit/
-  - platforms/
 updated: 2026-12-24
 ---
 
 # Module Structure and Boundaries
 
-`mcagents` is a Gradle multi-project build of five modules. All modules share the group `io.github.mcpaimon`, the base package `io.github.mcpaimon.mcagents` and the single `project-version` ([[gradle-properties]]). Sibling modules are wired with `project(':name')` references, never with published coordinates.
+`mcagents` is a Gradle multi-project build of four modules. All modules share the group `io.github.mcpaimon`, the base package `io.github.mcpaimon.mcagents` and the single `project-version` ([[gradle-properties]]). Sibling modules are wired with `project(':name')` references, never with published coordinates.
 
 ## Modules
 
@@ -30,8 +29,7 @@ updated: 2026-12-24
 | api | `api/` | `mcagents-api` | `api.database.AgentDatabase`, the asynchronous storage contract. |
 | tools | `tools/` | no | `ToolAccess`, the permission rule of a tool, and `tools.agent`: the agent types and the `spawn_agent` and `finish_task` tools. |
 | common | `common/` | `mcagents-common` | `MCAgentsProvider` (the API) and the parts it hands over to: storage, accounts and keys, prompts, the tool and category registries, the AI client and the agent workflow. Depends on `api` and `tools`. |
-| bukkit | `bukkit/` | `mcagents-bukkit` | `MCAgentsLifecycle` (started by the main class), `bukkit.config`, `bukkit.storage` (JSON files), the `/agents` command, events and the built-in AI tools. |
-| engine | `platforms/engine/` | no | `plugin.yml` and `config.yml`, no Java. Bundles the other modules into the `MCAgents` jar, which runs on SpigotMC, PaperMC and Folia. |
+| bukkit | `bukkit/` | `mcagents-bukkit` | `MCAgentsLifecycle` (started by the main class), `bukkit.config`, `bukkit.storage` (JSON files), the `/agents` command, events and the built-in AI tools. Holds `plugin.yml` and `config.yml`, and builds the server jar. |
 
 `common` packages: `account` (`AccountStore`, `ApiKeyResolver`, `TokenCipher`), `prompt`, `tool`, `client` (OpenRouter), `workflow` (`AgentRunner`, `AgentManager`, `AgentWorkflow`), `central` (central server backend, `GlobalAgent` and `GlobalQuestions`) and `database` (`JdbcAgentDatabase` with `SqlDialect`, `MongoAgentDatabase`).
 
@@ -51,9 +49,9 @@ updated: 2026-12-24
 
 ## Build and Publishing
 
-- The root `build.gradle` applies `io.github.mcengine.build-logic` 0.4.1 from the Gradle Plugin Portal and sets only `pluginName` ([[0002-adopt-mcengine-convention-plugin]]). The plugin supplies the repositories, the server APIs, JUnit, the module dependencies of `bukkit` and `engine`, the `plugin.yml` values and the shaded jar, so `api` and `platforms/engine` have no build file.
-- `api`, `common` and `bukkit` publish to the `MCPaimon/mcagents` GitHub Packages repository as `mcagents-{module}`. `tools` and `engine` do not publish.
-- `./gradlew build` leaves the plugin at `platforms/engine/build/libs/MCAgents-{version}.jar`.
+- The root `build.gradle` applies `io.github.mcengine.build-logic` 0.5.0 from the Gradle Plugin Portal and sets only `pluginName` ([[0002-adopt-mcengine-convention-plugin]]). The plugin supplies the repositories, the server APIs, JUnit, the module dependencies of `bukkit`, the `plugin.yml` values and the shaded jar, so `api` has no build file.
+- `api`, `common` and `bukkit` publish to the `MCPaimon/mcagents` GitHub Packages repository as `mcagents-{module}`. `tools` does not publish.
+- `./gradlew build` leaves the plugin at `build/libs/MCAgents-{version}.jar`.
 - `tools` does not publish because nothing outside this repository uses it. `common` publishes for the provider, and `api` because the POM of `common` names it.
 - `TOOL_CREATOR.md` at the repository root holds the rules and template for writing a new `AgentTool`. `README.md` and `wiki/` link to it; keep it at the root.
 - `skills/` at the root is published on the website, so it holds only the public contract.

@@ -1,6 +1,6 @@
 name: Release
 
-# Builds the universal plugin jar, MCAgents-{version}.jar from platforms/engine,
+# Builds the universal plugin jar, MCAgents-{version}.jar from bukkit,
 # and attaches it to a GitHub release for the v{version} tag that Publish
 # created, with wiki/logs/{Major}/{Minor}/{Patch}/CHANGELOG.md as the notes.
 # The steps live in the shared MCEngine/actions workflow.

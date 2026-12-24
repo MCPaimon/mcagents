@@ -37,4 +37,4 @@ Produces a change in `bukkit/` that compiles against the Spigot API only and wor
 ## Verification
 
 - `./gradlew build` passes. `ArchitectureBoundaryTest` fails when `bukkit` names a class behind the provider.
-- `folia-supported: true` is still in `platforms/engine/src/main/resources/plugin.yml`.
+- `folia-supported: true` is still in `bukkit/src/main/resources/plugin.yml`.
