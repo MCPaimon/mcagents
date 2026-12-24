@@ -41,11 +41,11 @@ class ArchitectureBoundaryTest {
 
     /**
      * Identifiers no platform source may mention: the persistence contract, the
-     * concrete backends, the workflow client, the pieces the provider is built
-     * from, and the packages they live in.
+     * pieces the provider hands over to, and the packages they live in.
      */
     private static final Pattern FORBIDDEN = Pattern.compile(
-        "\\b(AgentDatabase|TokenCipher)\\b|io\\.github\\.mcpaimon\\.mcagents\\.common\\.(database|client)\\b");
+        "\\b(AgentDatabase|OpenRouterPlatform|AccountPrompts|SavedPrompts)\\b"
+        + "|io\\.github\\.mcpaimon\\.mcagents\\.common\\.(account|central|client|database|workflow)\\b");
 
     /**
      * Fails with every offending file and line when a platform source names one

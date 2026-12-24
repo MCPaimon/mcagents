@@ -4,8 +4,6 @@ import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.agent.ToolArguments;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
-import io.github.mcpaimon.mcagents.common.central.GlobalAgent;
-import io.github.mcpaimon.mcagents.common.workflow.AgentRunner;
 import io.github.mcpaimon.mcagents.tools.ToolAccess;
 
 import java.util.List;
@@ -20,11 +18,9 @@ final class AskGlobalTool implements AgentTool {
             "Tools that look things up outside this server: the network-wide knowledge store and the web.";
 
     private final MCAgentsProvider provider;
-    private final GlobalAgent agent;
 
-    AskGlobalTool(MCAgentsProvider provider, GlobalAgent agent) {
+    AskGlobalTool(MCAgentsProvider provider) {
         this.provider = provider;
-        this.agent = agent;
     }
 
     @Override
@@ -67,10 +63,6 @@ final class AskGlobalTool implements AgentTool {
         if (question.isEmpty()) {
             return CompletableFuture.completedFuture("Error: Provide a 'question'.");
         }
-        String apiUrl = this.provider.settings().isCustomUrl() ? this.provider.settings().url() : null;
-        return this.provider.keys().resolve(caller).thenCompose(key -> key.isBlank()
-                ? CompletableFuture.completedFuture("Error: " + AgentRunner.NO_KEY)
-                : this.provider.accounts().model(caller)
-                        .thenCompose(model -> this.agent.ask(question, key, model, apiUrl)));
+        return this.provider.askGlobalAgent(caller, question);
     }
 }

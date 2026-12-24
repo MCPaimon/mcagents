@@ -1,0 +1,52 @@
+package io.github.mcpaimon.mcagents.common;
+
+import io.github.mcengine.mclibs.api.agent.Modality;
+import io.github.mcpaimon.mcagents.common.account.AccountStore;
+import io.github.mcpaimon.mcagents.common.account.ApiKeyResolver;
+import io.github.mcpaimon.mcagents.common.account.TokenCipher;
+import io.github.mcpaimon.mcagents.common.central.GlobalQuestions;
+import io.github.mcpaimon.mcagents.common.client.OpenRouterClient;
+import io.github.mcpaimon.mcagents.common.prompt.AccountPrompts;
+import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
+import io.github.mcpaimon.mcagents.common.prompt.SavedPrompts;
+import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
+import io.github.mcpaimon.mcagents.common.workflow.AgentRunner;
+
+import java.util.Map;
+import java.util.logging.Logger;
+
+/** Connects the storage and the parts of MCAgents, and puts the {@link MCAgentsProvider} in front of them. */
+public final class MCAgentsProviderFactory {
+
+    private MCAgentsProviderFactory() {
+    }
+
+    /**
+     * Connects the storage and builds the provider.
+     *
+     * @param databaseType    The {@code database.type}; blank for SQLite.
+     * @param databaseOptions The connection options of that type.
+     * @param secret          What stored API keys are encrypted with.
+     * @param settings        How AI calls are made.
+     * @param tools           The registered tools.
+     * @param categories      The registered categories.
+     * @param serverPrompts   The server's prompts.
+     * @param logger          Where problems are reported.
+     * @return The provider.
+     * @throws IllegalArgumentException When the database settings are not valid.
+     */
+    public static MCAgentsProvider create(String databaseType, Map<String, Object> databaseOptions, String secret,
+                                          ProviderSettings settings, ToolRegistry tools, CategoryRegistry categories,
+                                          PromptRegistry serverPrompts, Logger logger) {
+        Storage storage = Storage.open(databaseType, databaseOptions);
+        OpenRouterPlatform platform = new OpenRouterPlatform(storage.database());
+        AccountStore accounts = new AccountStore(storage.database(), new TokenCipher(secret, logger), platform,
+                settings.model(Modality.TEXT));
+        ApiKeyResolver keys = new ApiKeyResolver(settings.serverKey(), accounts::storedKey);
+        return new MCAgentsProvider(settings, tools, categories,
+                new SavedPrompts(serverPrompts, new AccountPrompts(storage.database())), platform, accounts, keys,
+                new AgentRunner(settings, new OpenRouterClient(), accounts, keys, tools, categories),
+                new GlobalQuestions(storage.globalAgent(), settings, accounts, keys), storage.database());
+    }
+}

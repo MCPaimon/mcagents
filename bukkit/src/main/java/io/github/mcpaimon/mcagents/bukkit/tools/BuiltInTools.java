@@ -2,8 +2,6 @@ package io.github.mcpaimon.mcagents.bukkit.tools;
 
 import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
-import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
-import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 
 import java.util.List;
 
@@ -17,23 +15,21 @@ public final class BuiltInTools {
      * Registers every built-in tool. {@code ask_global} only exists with
      * central storage, where there is an agent to ask.
      *
-     * @param provider      The parts the tools work on.
-     * @param serverPrompts The server's prompts.
+     * @param provider What the tools work on, and where they are registered.
      */
-    public static void register(MCAgentsProvider provider, PromptRegistry serverPrompts) {
-        ToolRegistry registry = provider.tools();
+    public static void register(MCAgentsProvider provider) {
         List<AgentTool> tools = List.of(
-                SaveTokenTool.change(provider.accounts()),
-                SaveTokenTool.set(provider.accounts()),
-                new DeleteTokenTool(provider.accounts()),
-                new GetTokenTool(provider.keys()),
-                new CreateModelTool(provider.platform()),
-                new CreatePromptTool(registry, serverPrompts, provider.accountPrompts(), provider.runner()),
-                new AddPromptToolsTool(registry, serverPrompts, provider.accountPrompts()));
-        tools.forEach(registry::register);
-        provider.globalAgent().ifPresent(agent -> {
-            provider.categories().register(AskGlobalTool.CATEGORY, AskGlobalTool.CATEGORY_DESCRIPTION);
-            registry.register(new AskGlobalTool(provider, agent));
-        });
+                SaveTokenTool.change(provider),
+                SaveTokenTool.set(provider),
+                new DeleteTokenTool(provider),
+                new GetTokenTool(provider),
+                new CreateModelTool(provider),
+                new CreatePromptTool(provider),
+                new AddPromptToolsTool(provider));
+        tools.forEach(provider::registerTool);
+        if (provider.hasGlobalAgent()) {
+            provider.registerCategory(AskGlobalTool.CATEGORY, AskGlobalTool.CATEGORY_DESCRIPTION);
+            provider.registerTool(new AskGlobalTool(provider));
+        }
     }
 }

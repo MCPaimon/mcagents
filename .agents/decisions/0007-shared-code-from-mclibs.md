@@ -24,6 +24,10 @@ Other plugins reached MCAgents by reflection on `MCAgentsProvider` and `AITool`,
 - `MCAgentsService` implements `AgentService` and is registered with Bukkit's services manager. It is the only API for other plugins.
 - This supersedes [[0006-provider-facade-boundary]]: `MCAgentsProvider` only connects the parts and hands them out, and its names may change. The part of 0006 that stays is that `bukkit` never names a storage backend or the AI client, which `ArchitectureBoundaryTest` still enforces.
 
+## Update 2026-12-24
+
+[[0008-one-api-file]] replaces the two points above about `MCAgentsService` and `MCAgentsProvider`. The provider implements `AgentService` itself and its names are an API again.
+
 ## Consequences
 
 - A change to the agent contract fails the build of a consumer instead of failing at runtime.
@@ -32,5 +36,5 @@ Other plugins reached MCAgents by reflection on `MCAgentsProvider` and `AITool`,
 
 ## Evidence
 
-- `build.gradle`, `platforms/engine/src/main/resources/plugin.yml`, `bukkit/src/main/java/io/github/mcpaimon/mcagents/bukkit/service/MCAgentsService.java`
+- `build.gradle`, `platforms/engine/src/main/resources/plugin.yml`, `common/src/main/java/io/github/mcpaimon/mcagents/common/MCAgentsProvider.java`
 - [[2026-12-22-optimize-plugin]]

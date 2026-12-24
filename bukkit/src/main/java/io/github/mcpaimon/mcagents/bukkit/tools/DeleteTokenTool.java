@@ -3,7 +3,7 @@ package io.github.mcpaimon.mcagents.bukkit.tools;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.bukkit.event.DeleteTokenEvent;
 import io.github.mcpaimon.mcagents.bukkit.event.TokenActionEvent;
-import io.github.mcpaimon.mcagents.common.account.AccountStore;
+import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
@@ -11,11 +11,11 @@ import java.util.concurrent.CompletableFuture;
 /** Deletes an account's API key by storing a blank one. */
 final class DeleteTokenTool extends TokenTool {
 
-    private final AccountStore accounts;
+    private final MCAgentsProvider provider;
 
-    DeleteTokenTool(AccountStore accounts) {
+    DeleteTokenTool(MCAgentsProvider provider) {
         super("delete");
-        this.accounts = accounts;
+        this.provider = provider;
     }
 
     @Override
@@ -46,7 +46,7 @@ final class DeleteTokenTool extends TokenTool {
 
     @Override
     CompletableFuture<String> run(ToolCaller caller, ToolCaller target, Map<String, Object> arguments) {
-        return this.accounts.saveKey(target, "").thenApply(deleted ->
+        return this.provider.saveKey(target, "").thenApply(deleted ->
                 "Success. The OpenRouter token has been deleted for account type [" + target.accountType() + "].");
     }
 }

@@ -10,7 +10,7 @@ source-paths:
   - wiki/
   - README.md
   - TOOL_CREATOR.md
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Wiki Pages
@@ -28,7 +28,7 @@ The `wiki/` folder holds the human documentation, one page per topic. `README.md
 | `wiki/commands.md` | The `/agents` subcommands and the permission nodes. |
 | `wiki/tools.md` | Built-in AI tools, custom tools, tool permissions, the staged tool workflow, prompt caching. |
 | `wiki/prompts.md` | `categories.json`, `prompts.json` and account prompts. |
-| `wiki/architecture.md` | `MCAgentsProvider` and its parts, the service, the module boundary and layering. |
+| `wiki/architecture.md` | `MCAgentsProvider`, the services it is registered as, the module boundary and layering. |
 | `wiki/extensions.md` | How another plugin uses the `AgentService`: tools, prompts, events, plus migration notes. |
 | `wiki/logs/{Major}/{Minor}/{Patch}/CHANGELOG.md` | Release notes per version. |
 | `TOOL_CREATOR.md` | Rules and template for writing a new `AgentTool` (repository root). |

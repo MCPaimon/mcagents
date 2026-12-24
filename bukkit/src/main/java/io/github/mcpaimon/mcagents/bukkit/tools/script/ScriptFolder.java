@@ -1,6 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.tools.script;
 
-import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
+import io.github.mcengine.mclibs.api.agent.AgentTool;
 
 import java.io.File;
 import java.io.IOException;
@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 import java.util.stream.Stream;
 
@@ -39,7 +40,7 @@ public final class ScriptFolder {
      *
      * @param registry Where the tools go.
      */
-    public void registerInto(ToolRegistry registry) {
+    public void registerInto(Consumer<AgentTool> registry) {
         String[] present = this.folder.list();
         if (present == null || present.length == 0) {
             writeExamples();
@@ -57,7 +58,7 @@ public final class ScriptFolder {
         return System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win");
     }
 
-    private void register(File markdown, ToolRegistry registry) {
+    private void register(File markdown, Consumer<AgentTool> registry) {
         String baseName = markdown.getName().substring(0, markdown.getName().length() - ".md".length());
         Optional<File> script = Stream.of(".py", ".bat", ".sh")
                 .map(extension -> new File(markdown.getParentFile(), baseName + extension)).filter(File::exists).findFirst();
@@ -71,7 +72,7 @@ public final class ScriptFolder {
                 this.logger.warning("Failed to parse required metadata ([NAME], [DESCRIPTION], [SCHEMA]) from " + markdown.getName());
                 return;
             }
-            registry.register(new ScriptTool(definition.get(), script.get()));
+            registry.accept(new ScriptTool(definition.get(), script.get()));
             this.logger.info("Successfully loaded custom tool: " + definition.get().name() + " -> [" + script.get().getName() + "]");
         } catch (IOException e) {
             this.logger.severe("Error reading markdown tool definition " + markdown.getName() + ": " + e.getMessage());

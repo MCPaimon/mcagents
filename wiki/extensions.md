@@ -87,6 +87,26 @@ saves a finished conversation in the `ai_log` table.
 `prompts()` reads the saved prompts of the server and of each account; see
 [Prompts](prompts.md).
 
+## More than the contract
+
+`AgentService` covers asking and adding tools. `MCAgentsProvider` is the same
+object with more functions: store or check an account's key, list, register and
+choose models, save prompts, and ask the central server's agent. Compile against
+it as well:
+
+```gradle
+// repositories: https://maven.pkg.github.com/MCPaimon/mcagents, with the same login
+compileOnly 'io.github.mcpaimon:mcagents-common:8.0.0'
+```
+
+```java
+MCAgentsProvider provider = getServer().getServicesManager().load(MCAgentsProvider.class);
+```
+
+It is null while MCAgents is not enabled. A class that names `MCAgentsProvider`
+must only be loaded when MCAgents is installed. [Architecture](architecture.md)
+lists the functions, and their Javadoc is the reference.
+
 ## The global agents settings
 
 A plugin that uses MCAgents carries its own `agents` block in its own `config.yml`,
@@ -124,6 +144,11 @@ key it is, and `setCancelReason(text)` is what the AI is told. Listening to them
 one reason to compile against `io.github.mcpaimon:mcagents-bukkit`.
 
 ## Migration notes
+
+> **As of 8.0.0 `MCAgentsProvider` is an API again.** It implements `AgentService`
+> and is registered with Bukkit's services manager under its own class too. Plugins
+> that use `AgentService` need no change. The getters of 7.0.0 that handed out its
+> parts, such as `accounts()` and `runner()`, are gone.
 
 > **As of 7.0.0 `AgentService` is the only way in.** Nothing else in the plugin is
 > an API, and binding to it by reflection no longer works.

@@ -4,7 +4,7 @@ description: How to write code in the mcagents bukkit module so it runs unchange
 metadata:
   tags: agents/skill area/bukkit
   related: "module-structure build-and-test"
-  updated: "2026-12-22"
+  updated: "2026-12-24"
 ---
 
 # Bukkit Shared Core Skill
@@ -28,7 +28,7 @@ Produces a change in `bukkit/` that compiles against the Spigot API only and wor
 
 - Spigot API only. No Paper, Folia or Spigot internals, and no `CraftBukkit` or NMS import.
 - Never call `Bukkit.getScheduler()` here: it does not exist on Folia. Persistence and AI calls stay on `CompletableFuture` threads.
-- Reach storage and the AI only through the parts of `MCAgentsProvider` ([[module-structure#^provider-facade]]).
+- Reach storage and the AI only through the functions of `MCAgentsProvider` ([[module-structure#^provider-facade]]).
 - Player messages use `ChatColor`, because SpigotMC does not bundle Adventure.
 - Null check every `getPlayer`, `getEntity` and `getWorld` lookup before use.
 - Follow [[java-code-style]].

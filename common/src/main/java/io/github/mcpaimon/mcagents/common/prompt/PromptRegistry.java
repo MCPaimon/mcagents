@@ -7,32 +7,42 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
-/** The prompts the server owner saved, in memory. */
+/** The prompts the server owner saved, in memory and kept somewhere else. */
 public final class PromptRegistry {
 
     private volatile Map<String, SavedPrompt> prompts = new ConcurrentHashMap<>();
     private final Logger logger;
+    private final Supplier<Optional<List<SavedPrompt>>> read;
     private final Consumer<SavedPrompt> save;
 
     /**
      * Creates an empty registry.
      *
      * @param logger Where a skipped duplicate is reported.
+     * @param read   Reads the prompts that are kept, empty when it cannot.
      * @param save   Keeps a new or changed prompt.
      */
-    public PromptRegistry(Logger logger, Consumer<SavedPrompt> save) {
+    public PromptRegistry(Logger logger, Supplier<Optional<List<SavedPrompt>>> read, Consumer<SavedPrompt> save) {
         this.logger = logger;
+        this.read = read;
         this.save = save;
     }
 
     /**
-     * Replaces every prompt with those that are kept.
+     * Replaces every prompt with those that are kept; the first of an id wins.
      *
-     * @param saved The prompts; the first of an id wins.
+     * @return False when they could not be read, which changes nothing.
      */
-    public void load(List<SavedPrompt> saved) {
+    public boolean reload() {
+        Optional<List<SavedPrompt>> kept = this.read.get();
+        kept.ifPresent(this::replace);
+        return kept.isPresent();
+    }
+
+    private void replace(List<SavedPrompt> saved) {
         Map<String, SavedPrompt> loaded = new ConcurrentHashMap<>();
         saved.forEach(prompt -> loaded.putIfAbsent(prompt.id(), prompt));
         this.prompts = loaded;

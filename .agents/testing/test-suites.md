@@ -11,7 +11,7 @@ source-paths:
   - common/src/test/java/
   - bukkit/src/test/java/
   - tools/src/test/java/
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Test Suites
@@ -22,14 +22,14 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 
 | Path | Tests |
 |---|---|
-| `common/src/test/java/io/github/mcpaimon/mcagents/common/` | `ArchitectureBoundaryTest`, `DatabaseContractTest`, `SQLiteSharedAccountsTest`, `OpenRouterPlatformTest` |
+| `common/src/test/java/io/github/mcpaimon/mcagents/common/` | `ArchitectureBoundaryTest`, `ProviderApiFileTest`, `DatabaseContractTest`, `SQLiteSharedAccountsTest`, `OpenRouterPlatformTest` |
 | `common/.../account/` | `ApiKeyResolverTest`, `AccountStoreTest` |
 | `common/.../central/` | `CentralAgentDatabaseTest`, `GlobalAgentTest` |
 | `common/.../tool/` | `ToolRegistryTest` |
 | `common/.../workflow/` | `AgentManagerTest`, `ToolAccessFilteringTest`, with the fake model client `ScriptedAnswers` |
-| `bukkit/src/test/java/io/github/mcpaimon/mcagents/bukkit/config/` | `ProviderConfigTest`, `ModalityFilesTest`, `TokenSecretTest` |
+| `bukkit/src/test/java/io/github/mcpaimon/mcagents/bukkit/` | `MCAgentsProviderTest` |
+| `bukkit/.../config/` | `ProviderConfigTest`, `ModalityFilesTest`, `TokenSecretTest` |
 | `bukkit/.../command/` | `ModelSubcommandTest` |
-| `bukkit/.../service/` | `MCAgentsServiceTest` |
 | `bukkit/.../storage/` | `PromptFileTest` |
 | `bukkit/.../tools/` | `GetTokenToolTest` |
 | `bukkit/.../tools/script/` | `ScriptFolderTest` |
@@ -39,7 +39,8 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 
 - `ArchitectureBoundaryTest` reads the `bukkit` sources and fails the build when one of them names a `common` internal ([[module-structure#^provider-facade]]). Those sources are declared as inputs of `:common:test`, so a new violation always re-runs the check.
 - `DatabaseContractTest` holds what every storage backend promises and runs on SQLite. MySQL, PostgreSQL and MongoDB need a server and have no test.
-- `MCAgentsServiceTest` runs the whole provider on a temporary SQLite file and a local HTTP server that answers like OpenRouter.
+- `ProviderApiFileTest` reads the source of `MCAgentsProvider` and fails when it holds logic.
+- `MCAgentsProviderTest` runs the whole provider on a temporary SQLite file and a local HTTP server that answers like OpenRouter.
 - `ToolRegistryTest` covers tools that throw, return null or fail, and the permission check at execution.
 - `ApiKeyResolverTest` pins whose key a request spends, `AccountStoreTest` that a key never reaches the database in plain text, `TokenSecretTest` that a public secret is never used and `GetTokenToolTest` that no tool returns a key ([[api-key-safety]]).
 

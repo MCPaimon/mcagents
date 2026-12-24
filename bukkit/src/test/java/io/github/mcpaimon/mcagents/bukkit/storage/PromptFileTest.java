@@ -1,7 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.storage;
 
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
-import io.github.mcpaimon.mcagents.bukkit.service.SavedPrompts;
 import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -36,12 +35,12 @@ class PromptFileTest {
     @Test
     void reloadingAnUnreadableFileKeepsThePrompts() throws IOException {
         PromptFile file = new PromptFile(this.folder, this.logger);
-        SavedPrompts prompts = new SavedPrompts(file, new PromptRegistry(this.logger, file::save), null);
+        PromptRegistry prompts = new PromptRegistry(this.logger, file::load, file::save);
         assertTrue(prompts.reload());
-        List<String> before = prompts.serverPromptIds();
+        List<String> before = prompts.ids();
 
         Files.writeString(this.folder.resolve("prompts.json"), BROKEN);
         assertFalse(prompts.reload());
-        assertEquals(before, prompts.serverPromptIds());
+        assertEquals(before, prompts.ids());
     }
 }

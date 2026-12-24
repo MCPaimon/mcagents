@@ -3,13 +3,14 @@ name: History Index
 description: Reverse-chronological index of all change records for the mcagents repository.
 tags:
   - agents/history
-updated: 2026-12-23
+updated: 2026-12-24
 ---
 
 # History Index
 
 ## 2026
 
+- 2026-12-24: [[2026-12-24-provider-api|Provider API]]
 - 2026-12-23: [[2026-12-23-open-core-license|Open Core License]]
 - 2026-12-22: [[2026-12-22-wait-for-storage-setup|Wait For Storage Setup (7.0.0)]]
 - 2026-12-22: [[2026-12-22-optimize-plugin|Optimize Plugin (7.0.0)]]

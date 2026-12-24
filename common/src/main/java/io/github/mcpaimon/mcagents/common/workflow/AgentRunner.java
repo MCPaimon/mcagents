@@ -4,6 +4,7 @@ import io.github.mcengine.mclibs.api.agent.AgentCredential;
 import io.github.mcengine.mclibs.api.agent.AgentReply;
 import io.github.mcengine.mclibs.api.agent.AgentRequest;
 import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
@@ -86,15 +87,15 @@ public final class AgentRunner {
     }
 
     /**
-     * Asks the AI which of some tools a saved prompt needs.
+     * Asks the AI which registered tools a saved prompt may need besides its own.
      *
      * @param caller Who the prompt is for; only tools it may use are suggested.
      * @param prompt The prompt.
-     * @param tools  The tools to pick from.
      * @return A future holding the tool names, empty when the AI could not be asked.
      */
-    public CompletableFuture<List<String>> suggestTools(ToolCaller caller, String prompt, List<AgentTool> tools) {
-        List<AgentTool> candidates = this.tools.usable(tools, caller);
+    public CompletableFuture<List<String>> suggestTools(ToolCaller caller, SavedPrompt prompt) {
+        List<AgentTool> candidates = this.tools.usable(this.tools.all(), caller).stream()
+                .filter(tool -> !prompt.tools().contains(tool.getName())).toList();
         if (candidates.isEmpty()) {
             return CompletableFuture.completedFuture(List.of());
         }
@@ -102,7 +103,7 @@ public final class AgentRunner {
                         (model, key) -> new ModelAccess(this.settings.url(), model, key))
                 .thenCompose(access -> access.key().isBlank() || access.model().isBlank()
                         ? CompletableFuture.completedFuture(List.<String>of())
-                        : this.client.selectTools(access, prompt, candidates).thenApply(picked -> candidates.stream()
+                        : this.client.selectTools(access, prompt.prompt(), candidates).thenApply(picked -> candidates.stream()
                                 .map(AgentTool::getName).filter(picked.data()::contains).toList()))
                 .exceptionally(error -> List.of());
     }

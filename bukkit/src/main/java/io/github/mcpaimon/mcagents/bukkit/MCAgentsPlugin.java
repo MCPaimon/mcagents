@@ -7,15 +7,13 @@ import io.github.mcpaimon.mcagents.bukkit.config.DatabaseOptions;
 import io.github.mcpaimon.mcagents.bukkit.config.ModalityFiles;
 import io.github.mcpaimon.mcagents.bukkit.config.ProviderConfig;
 import io.github.mcpaimon.mcagents.bukkit.config.TokenSecret;
-import io.github.mcpaimon.mcagents.bukkit.service.MCAgentsService;
-import io.github.mcpaimon.mcagents.bukkit.service.SavedPrompts;
 import io.github.mcpaimon.mcagents.bukkit.storage.CategoryFile;
 import io.github.mcpaimon.mcagents.bukkit.storage.PromptFile;
 import io.github.mcpaimon.mcagents.bukkit.tools.BuiltInTools;
 import io.github.mcpaimon.mcagents.bukkit.tools.BukkitToolAccess;
 import io.github.mcpaimon.mcagents.bukkit.tools.script.ScriptFolder;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
-import io.github.mcpaimon.mcagents.common.OpenRouterPlatform;
+import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
@@ -30,7 +28,7 @@ import java.util.Collection;
 import java.util.List;
 import java.util.stream.Stream;
 
-/** Starts MCAgents, and offers it to other plugins as the {@link AgentService}. */
+/** Starts MCAgents, and offers the {@link MCAgentsProvider} to other plugins, also as the {@link AgentService}. */
 public final class MCAgentsPlugin extends JavaPlugin {
 
     private MCAgentsProvider provider;
@@ -51,8 +49,12 @@ public final class MCAgentsPlugin extends JavaPlugin {
         BukkitToolAccess access = new BukkitToolAccess();
         ToolRegistry tools = new ToolRegistry(getLogger(), access, access::declare);
 
+        PromptFile promptFile = new PromptFile(folder, getLogger());
+        PromptRegistry serverPrompts = new PromptRegistry(getLogger(), promptFile::load, promptFile::save);
+        ProviderSettings settings = ProviderConfig.read(getConfig());
+
         try {
-            this.provider = connect(tools, categories);
+            this.provider = connect(settings, tools, categories, serverPrompts);
         } catch (IllegalArgumentException e) {
             getLogger().severe("The database settings in config.yml are not valid: " + e.getMessage());
             getServer().getPluginManager().disablePlugin(this);
@@ -62,44 +64,40 @@ public final class MCAgentsPlugin extends JavaPlugin {
             getServer().getPluginManager().disablePlugin(this);
             return;
         }
-        registerModels();
-        getCommand("agents").setExecutor(new AgentsCommand(this.provider.accounts(), this.provider.platform()));
+        registerModels(settings);
+        getCommand("agents").setExecutor(new AgentsCommand(this.provider));
 
-        PromptFile promptFile = new PromptFile(folder, getLogger());
-        PromptRegistry serverPrompts = new PromptRegistry(getLogger(), promptFile::save);
-        SavedPrompts prompts = new SavedPrompts(promptFile, serverPrompts, this.provider.accountPrompts());
-        prompts.reload();
-        BuiltInTools.register(this.provider, serverPrompts);
-        new ScriptFolder(new File(getDataFolder(), "tools"), getLogger()).registerInto(tools);
+        serverPrompts.reload();
+        BuiltInTools.register(this.provider);
+        new ScriptFolder(new File(getDataFolder(), "tools"), getLogger()).registerInto(this.provider::registerTool);
 
-        getServer().getServicesManager().register(AgentService.class,
-                new MCAgentsService(this.provider, prompts), this, ServicePriority.Normal);
+        getServer().getServicesManager().register(AgentService.class, this.provider, this, ServicePriority.Normal);
+        getServer().getServicesManager().register(MCAgentsProvider.class, this.provider, this, ServicePriority.Normal);
         getLogger().info("MCAgents Plugin has been successfully enabled!");
     }
 
-    private MCAgentsProvider connect(ToolRegistry tools, CategoryRegistry categories) {
-        ProviderSettings settings = ProviderConfig.read(getConfig());
+    private MCAgentsProvider connect(ProviderSettings settings, ToolRegistry tools, CategoryRegistry categories,
+                                     PromptRegistry serverPrompts) {
         if (settings.serverKey().isBlank()) {
             getLogger().warning("No 'agents.token' is set in config.yml. "
                     + "Anything running as the server (console, admin actions) cannot reach the AI until one is.");
         }
         String type = getConfig().getString("database.type", "sqlite");
         getLogger().info("Using " + type + " storage...");
-        return MCAgentsProvider.create(type, DatabaseOptions.read(getConfig(), type, getDataFolder()),
+        return MCAgentsProviderFactory.create(type, DatabaseOptions.read(getConfig(), type, getDataFolder()),
                 TokenSecret.resolve(getConfig().getString("token.secret"), getDataFolder().toPath(), getLogger()),
-                settings, tools, categories, getLogger());
+                settings, tools, categories, serverPrompts, getLogger());
     }
 
     /** Stores the models the owner named, so accounts can choose them from the first moment. */
-    private void registerModels() {
-        OpenRouterPlatform platform = this.provider.platform();
+    private void registerModels(ProviderSettings settings) {
         try {
-            List<String> existing = platform.models().join();
-            Stream.concat(this.provider.settings().models().values().stream(),
+            List<String> existing = this.provider.models().join();
+            Stream.concat(settings.models().values().stream(),
                             ModalityFiles.load(getDataFolder().toPath(), getLogger()).values().stream().flatMap(Collection::stream))
                     .distinct().filter(model -> existing.stream().noneMatch(model::equalsIgnoreCase))
                     .forEach(model -> {
-                        platform.addModel(model).join();
+                        this.provider.addModel(model).join();
                         getLogger().info("Auto-registered OpenRouter model: " + model);
                     });
         } catch (RuntimeException e) {
@@ -110,6 +108,7 @@ public final class MCAgentsPlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         if (this.provider != null) {
+            getServer().getServicesManager().unregisterAll(this);
             this.provider.close().join();
         }
         getLogger().info("MCAgents Plugin has been disabled!");

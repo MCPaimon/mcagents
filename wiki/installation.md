@@ -22,8 +22,8 @@ shorter, so the published coordinates below are unaffected by the package name.
 |---|---|---|---|
 | api | `api/` | `io.github.mcpaimon:mcagents-api` | The storage contract. |
 | tools | `tools/` | not published | The permission rule for tools, and the types of agent a manager can spawn. |
-| common | `common/` | `io.github.mcpaimon:mcagents-common` | Storage, API keys and the AI workflow, built by `MCAgentsProvider`. |
-| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | The plugin itself: the `/agents` command, the `AgentService`, the events, and the built-in AI tools. |
+| common | `common/` | `io.github.mcpaimon:mcagents-common` | `MCAgentsProvider`, the API, and the storage, API keys and AI workflow behind it. |
+| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | The plugin itself: the `/agents` command, the events, and the built-in AI tools. |
 | engine | `platforms/engine/` | not published | The plugin jar (`MCAgents`) for all three servers. No code of its own. |
 
 ## Build
@@ -44,6 +44,7 @@ and targets the `MCPaimon/mcagents` GitHub Packages repository, requiring
 `GITHUB_ACTOR` and `GITHUB_TOKEN`. The `engine`
 module is distributed as the plugin jar.
 
-A plugin that uses MCAgents does not need these libraries: it compiles against
-MCLibs, see [Extensions](extensions.md). Only a plugin that listens to the events
-of MCAgents needs `mcagents-bukkit`.
+Most plugins that use MCAgents do not need these libraries: they compile against
+MCLibs, see [Extensions](extensions.md). A plugin that calls the other functions of
+`MCAgentsProvider` needs `mcagents-common`, and one that listens to the events
+needs `mcagents-bukkit`.

@@ -16,7 +16,7 @@ source-paths:
   - common/
   - bukkit/
   - platforms/
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Module Structure and Boundaries
@@ -29,30 +29,32 @@ updated: 2026-12-22
 |---|---|---|---|
 | api | `api/` | `mcagents-api` | `api.database.AgentDatabase`, the asynchronous storage contract. |
 | tools | `tools/` | no | `ToolAccess`, the permission rule of a tool, and `tools.agent`: the agent types and the `spawn_agent` and `finish_task` tools. |
-| common | `common/` | `mcagents-common` | Storage, accounts and keys, prompts, the tool and category registries, the AI client and the agent workflow. Depends on `api` and `tools`. |
-| bukkit | `bukkit/` | `mcagents-bukkit` | `MCAgentsPlugin` (the main class), `bukkit.service` (the `AgentService`), `bukkit.config`, `bukkit.storage` (JSON files), the `/agents` command, events and the built-in AI tools. |
+| common | `common/` | `mcagents-common` | `MCAgentsProvider` (the API) and the parts it hands over to: storage, accounts and keys, prompts, the tool and category registries, the AI client and the agent workflow. Depends on `api` and `tools`. |
+| bukkit | `bukkit/` | `mcagents-bukkit` | `MCAgentsPlugin` (the main class), `bukkit.config`, `bukkit.storage` (JSON files), the `/agents` command, events and the built-in AI tools. |
 | engine | `platforms/engine/` | no | `plugin.yml` and `config.yml`, no Java. Bundles the other modules into the `MCAgents` jar, which runs on SpigotMC, PaperMC and Folia. |
 
-`common` packages: `account` (`AccountStore`, `ApiKeyResolver`, `TokenCipher`), `prompt`, `tool`, `client` (OpenRouter), `workflow` (`AgentRunner`, `AgentManager`, `AgentWorkflow`), `central` (central server backend and `GlobalAgent`) and `database` (`JdbcAgentDatabase` with `SqlDialect`, `MongoAgentDatabase`).
+`common` packages: `account` (`AccountStore`, `ApiKeyResolver`, `TokenCipher`), `prompt`, `tool`, `client` (OpenRouter), `workflow` (`AgentRunner`, `AgentManager`, `AgentWorkflow`), `central` (central server backend, `GlobalAgent` and `GlobalQuestions`) and `database` (`JdbcAgentDatabase` with `SqlDialect`, `MongoAgentDatabase`).
 
 ## Rules and Invariants
 
 - Shared code comes from MCLibs as `compileOnly` and is never copied or shaded: the agent contract, the account key, the shared `accounts` table, the central HTTP client, tool arguments and error texts ([[0007-shared-code-from-mclibs]]).
 - `api`, `tools` and `common` stay pure Java. No Bukkit, Paper, Spigot or Folia type. A tool that needs the Spigot API lives in `bukkit`.
-- `MCAgentsProvider` connects the parts of `common` and hands them out. It has no logic of its own. `bukkit` uses those parts, and never names `AgentDatabase`, `TokenCipher`, `common.database` or `common.client`. ^provider-facade
+- `MCAgentsProvider` is the API file and the only place where an API function is declared and documented. Each function calls one part and returns the answer. It has no loop, stream, cache, lock, log or storage call, and no getter for a part; `ProviderApiFileTest` enforces it ([[0008-one-api-file]]). ^provider-facade
+- `MCAgentsProviderFactory` connects the parts. `bukkit` calls only it and the provider, and gives it what it reads from files: `ProviderSettings`, `ToolRegistry`, `CategoryRegistry` and `PromptRegistry`.
+- `bukkit` never names `AgentDatabase`, `OpenRouterPlatform`, `SavedPrompts`, `AccountPrompts` or anything in `common.account`, `common.central`, `common.client`, `common.database` or `common.workflow`.
 - `ArchitectureBoundaryTest` fails the build when `bukkit` names one of them (see [[test-suites]]).
 - The package-private `Storage` is the only place that names a concrete backend.
 - SQLite, MySQL and PostgreSQL share `JdbcAgentDatabase`. What differs between them belongs in `SqlDialect` and the `schema/mcagents/*.sql` resources.
 - One tool contract: MCLibs `AgentTool`. `ToolRegistry#execute` is the only place a tool runs, and it turns every failure into an error text.
 - Threads and Folia rules are in [[server-threading]].
-- The published API of this repository is only the events in `bukkit.event`. Everything else may change in any version ([[provider-scope]]).
+- The published API of this repository is `MCAgentsProvider` in `mcagents-common` and the events in `bukkit.event`. Everything else may change in any version ([[provider-scope]]).
 
 ## Build and Publishing
 
 - The root `build.gradle` applies `io.github.mcengine.build-logic` 0.3.0 from the Gradle Plugin Portal and sets only `pluginName` ([[0002-adopt-mcengine-convention-plugin]]). The plugin supplies the repositories, the server APIs, JUnit, the module dependencies of `bukkit` and `engine`, the `plugin.yml` values and the shaded jar, so `api` and `platforms/engine` have no build file.
 - `api`, `common` and `bukkit` publish to the `MCPaimon/mcagents` GitHub Packages repository as `mcagents-{module}`. `tools` and `engine` do not publish.
 - `./gradlew build` leaves the plugin at `platforms/engine/build/libs/MCAgents-{version}.jar`.
-- `tools` does not publish because nothing outside this repository uses it. `api` and `common` publish only because the POM of `bukkit` names them.
+- `tools` does not publish because nothing outside this repository uses it. `common` publishes for the provider, and `api` because the POM of `common` names it.
 - `TOOL_CREATOR.md` at the repository root holds the rules and template for writing a new `AgentTool`. `README.md` and `wiki/` link to it; keep it at the root.
 
 ## Related
