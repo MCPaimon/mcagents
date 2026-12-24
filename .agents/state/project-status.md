@@ -35,10 +35,10 @@ updated: 2026-12-24
 - Gradle 9.9.4: `gradle/wrapper/gradle-wrapper.properties`.
 - Java 25 toolchain from `io.github.mcengine.build-logic` `0.4.1`: `build.gradle`.
 - foojay resolver `1.0.0`: `settings.gradle`.
-- MCLibs `plugin-libs-*` `0.4.0` (compileOnly): the module `build.gradle` files.
+- MCLibs `plugin-libs-*` `0.5.0` (compileOnly): the module `build.gradle` files.
 - Spigot API `26.4-R0.1-SNAPSHOT` (compileOnly), HikariCP `7.1.0`, MongoDB driver `5.17.0`: `common/build.gradle`.
 - `api-version: '1.20'` in `platforms/engine/src/main/resources/plugin.yml`.
 
 ## Last Change
 
-- [[2026-12-24-minecraft-26-4|Minecraft 26.4]]
+- [[2026-12-24-version-check|Plugin Class and Version Check]]

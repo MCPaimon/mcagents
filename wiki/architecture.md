@@ -23,7 +23,7 @@ server have one each.
 
 ## The service
 
-`MCAgentsPlugin` registers the provider with Bukkit's services manager once it is
+`MCAgentsLifecycle` registers the provider with Bukkit's services manager once it is
 enabled: as the `AgentService` of MCLibs, which is all most plugins need, and as
 `MCAgentsProvider`. The `/agents` command and the built-in tools call the same
 functions. See [Extensions](extensions.md).
