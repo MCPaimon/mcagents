@@ -10,7 +10,7 @@ related:
 source-paths:
   - .github/workflows/publish.yml
   - .github/workflows/release.yml
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # Release Workflows
@@ -22,7 +22,7 @@ Both workflows delegate their steps to the shared `MCEngine/actions` reusable wo
 | File | Name | Trigger | Effect |
 |---|---|---|---|
 | `.github/workflows/publish.yml` | Publish | A pull request into `master` closes merged from a `release/` branch, or `workflow_dispatch` | Reads `project-version`, stops if tag `v{version}` exists, otherwise builds, tests, publishes the library modules to GitHub Packages, then tags. |
-| `.github/workflows/release.yml` | Release | `workflow_run` of Publish completed successfully (`release/**` or `master`), or `workflow_dispatch` with an optional `tag` input | Builds `MCAgents-{version}.jar` from `platforms/engine` and attaches it to the GitHub release for `v{version}`, with `wiki/logs/{Major}/{Minor}/{Patch}/CHANGELOG.md` as the notes. |
+| `.github/workflows/release.yml` | Release | `workflow_run` of Publish completed successfully (`release/**` or `master`), or `workflow_dispatch` with an optional `tag` input | Builds `MCAgents-{version}.jar` from `build/libs/` and attaches it to the GitHub release for `v{version}`, with `wiki/logs/{Major}/{Minor}/{Patch}/CHANGELOG.md` as the notes. |
 
 ## Rules and Invariants
 

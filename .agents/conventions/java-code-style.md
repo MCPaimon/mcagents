@@ -9,8 +9,7 @@ source-paths:
   - tools/
   - common/
   - bukkit/
-  - platforms/
-updated: 2026-12-04
+updated: 2026-12-24
 ---
 
 # Java Code Style

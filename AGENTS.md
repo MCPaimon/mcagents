@@ -15,7 +15,7 @@ updated: 2026-12-24
 
 ## Tech Stack
 
-- Java 25 toolchain, Gradle 9.9.4 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.4.1 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
+- Java 25 toolchain, Gradle 9.9.4 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.5.0 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
 - MCLibs 0.5.0 (`plugin-libs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
 - Spigot API (compileOnly), HikariCP, SQLite, MySQL, PostgreSQL and MongoDB storage backends (`common/`).
 - JUnit tests per module, run with `./gradlew test`.
@@ -28,8 +28,7 @@ updated: 2026-12-24
 | `api/` | The storage contract. |
 | `tools/` | Tool permission rule and the agent roster. |
 | `common/` | Pure Java: `MCAgentsProvider`, the one API file, and the storage, keys and AI workflow behind it. |
-| `bukkit/` | The plugin on the Spigot API: lifecycle, command, events, built-in tools. |
-| `platforms/engine/` | `plugin.yml`, `config.yml` and the shipped `MCAgents` jar. No Java. |
+| `bukkit/` | The plugin on the Spigot API: lifecycle, command, events, built-in tools. Holds `plugin.yml` and `config.yml`, and builds the server jar. |
 | `skills/` | Published skills for developers of other plugins, one job per file. |
 | `wiki/` | Human documentation, not agent docs. |
 | `.github/workflows/` | `publish.yml` and `release.yml`. |
@@ -52,7 +51,7 @@ updated: 2026-12-24
 
 ### Architecture
 
-- [Module Structure and Boundaries](.agents/architecture/module-structure.md): the five modules and their rules
+- [Module Structure and Boundaries](.agents/architecture/module-structure.md): the four modules and their rules
 - [Provider Scope](.agents/architecture/provider-scope.md): what the provider owns
 
 ### Build, CI and Conventions

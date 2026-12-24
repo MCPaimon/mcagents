@@ -30,7 +30,7 @@ Adds a tool to the ones MCAgents registers itself.
    - A tool about keys extends `TokenTool`, and one about prompts extends `PromptTool`.
 2. When the tool reaches past the caller's own account, start with `AdminAccess.denial(caller, node, action)` and return the denial when there is one.
 3. Add it to the list in `BuiltInTools#register`.
-4. Declare the node in `platforms/engine/src/main/resources/plugin.yml`: the entry itself, with `default: true` or `default: op`, and as a child of `mcpaimon.mcagents.tool.*` or `mcpaimon.mcagents.admin`.
+4. Declare the node in `bukkit/src/main/resources/plugin.yml`: the entry itself, with `default: true` or `default: op`, and as a child of `mcpaimon.mcagents.tool.*` or `mcpaimon.mcagents.admin`.
 5. Add a test in `bukkit/src/test/java/io/github/mcpaimon/mcagents/bukkit/tools/` when the tool has logic. `GetTokenToolTest` shows how to build a provider on SQLite.
 6. List the tool in `wiki/tools.md`, and an admin node in `wiki/commands.md`.
 7. Run `./gradlew build`.

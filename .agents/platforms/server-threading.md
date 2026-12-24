@@ -9,8 +9,7 @@ related:
   - "[[module-structure]]"
 source-paths:
   - bukkit/
-  - platforms/engine/
-updated: 2026-12-22
+updated: 2026-12-24
 ---
 
 # Server Threading
@@ -25,4 +24,4 @@ updated: 2026-12-22
 
 - Never call `Bukkit.getScheduler()`: Folia has no such scheduler and throws.
 - Never block a server thread on a future. The two exceptions are enable, which waits for storage, and disable, which waits for it to close.
-- `folia-supported: true` stays in `platforms/engine/src/main/resources/plugin.yml`, or the plugin does not load on Folia.
+- `folia-supported: true` stays in `bukkit/src/main/resources/plugin.yml`, or the plugin does not load on Folia.

@@ -23,8 +23,7 @@ shorter, so the published coordinates below are unaffected by the package name.
 | api | `api/` | `io.github.mcpaimon:mcagents-api` | The storage contract. |
 | tools | `tools/` | not published | The permission rule for tools, and the types of agent a manager can spawn. |
 | common | `common/` | `io.github.mcpaimon:mcagents-common` | `MCAgentsProvider`, the API, and the storage, API keys and AI workflow behind it. |
-| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | The plugin itself: the `/agents` command, the events, and the built-in AI tools. |
-| engine | `platforms/engine/` | not published | The plugin jar (`MCAgents`) for all three servers. No code of its own. |
+| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | The plugin itself: the `/agents` command, the events, and the built-in AI tools. Holds `plugin.yml` and `config.yml`, and builds the server jar. |
 
 ## Build
 
@@ -34,15 +33,15 @@ export GITHUB_TOKEN=<a token with read:packages>
 ./gradlew build
 ```
 
-The plugin jar is `platforms/engine/build/libs/MCAgents-{version}.jar`. The
+The plugin jar is `build/libs/MCAgents-{version}.jar`. The
 login is for the MCLibs libraries, which come from GitHub Packages.
 
 ## Publishing
 
 Publishing covers the library modules (`api`, `common`, `bukkit`)
 and targets the `MCPaimon/mcagents` GitHub Packages repository, requiring
-`GITHUB_ACTOR` and `GITHUB_TOKEN`. The `engine`
-module is distributed as the plugin jar.
+`GITHUB_ACTOR` and `GITHUB_TOKEN`. The server
+jar is attached to the GitHub release instead.
 
 Most plugins that use MCAgents do not need these libraries: they compile against
 MCLibs, see [Extensions](extensions.md). A plugin that calls the other functions of

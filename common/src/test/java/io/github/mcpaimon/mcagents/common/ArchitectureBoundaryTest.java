@@ -20,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * <p>The provider is the single source of truth for everything the platform
  * layer may reach: storage and the AI workflow alike. Java cannot express
  * "public within this Gradle project", so the boundary is enforced here
- * instead — this test reads the {@code bukkit} and {@code platforms:*} sources
+ * instead — this test reads the {@code bukkit} sources
  * and fails the build when one of them names a storage backend, the
  * persistence contract, or the workflow client.</p>
  *
