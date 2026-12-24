@@ -6,10 +6,6 @@
 #  not talk to players itself, so nothing here configures a conversation.
 # =============================================================================
 
-# Master switch. The plugin ships disabled: dropping the jar into a server
-# changes nothing until an operator sets this to true and restarts.
-enable: false
-
 license: "free"
 
 token:

@@ -101,7 +101,7 @@ public final class AgentModels {
 
 2. Offer only what `all()` returned, and pass the chosen text on unchanged.
 
-The provider exists only while MCAgents is enabled, so look it up on each use and do not keep it. MCAgents ships with `enable: false` in its `config.yml`, and then there is no provider either. The class `AgentModels` is the only one that names `MCAgentsProvider`. The check for the plugin comes first, so nothing fails on a server without MCAgents. Do not name `MCAgentsProvider` in your main class.
+The provider exists only while MCAgents is enabled, so look it up on each use and do not keep it. The class `AgentModels` is the only one that names `MCAgentsProvider`. The check for the plugin comes first, so nothing fails on a server without MCAgents. Do not name `MCAgentsProvider` in your main class.
 
 ## What You Call
 

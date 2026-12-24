@@ -93,7 +93,7 @@ public final class AgentKeys {
 
 2. Show the result when the future completes. Tell the player when it failed; the key is not stored then.
 
-The provider exists only while MCAgents is enabled, so look it up on each use and do not keep it. MCAgents ships with `enable: false` in its `config.yml`, and then there is no provider either. The class `AgentKeys` is the only one that names `MCAgentsProvider`. The check for the plugin comes first, so nothing fails on a server without MCAgents. Do not name `MCAgentsProvider` in your main class.
+The provider exists only while MCAgents is enabled, so look it up on each use and do not keep it. The class `AgentKeys` is the only one that names `MCAgentsProvider`. The check for the plugin comes first, so nothing fails on a server without MCAgents. Do not name `MCAgentsProvider` in your main class.
 
 ## What You Call
 

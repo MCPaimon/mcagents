@@ -35,7 +35,7 @@ universal `MCAgents.jar`.
 
 1. Install [MCLibs](https://github.com/MCEngine/plugin-libs/releases) and
    `MCAgents.jar` into `plugins/` and start the server once.
-2. In `plugins/MCAgents/config.yml`, set `enable: true`, pick the server default
+2. In `plugins/MCAgents/config.yml`, pick the server default
    model under `agents.text` (`openrouter/free` out of the box), and set
    `agents.token` if anything on the server side will use the AI.
 3. Store your own key with `/agents token set <openrouter api key>`.
