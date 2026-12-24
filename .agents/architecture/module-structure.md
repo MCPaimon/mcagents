@@ -30,7 +30,7 @@ updated: 2026-12-24
 | api | `api/` | `mcagents-api` | `api.database.AgentDatabase`, the asynchronous storage contract. |
 | tools | `tools/` | no | `ToolAccess`, the permission rule of a tool, and `tools.agent`: the agent types and the `spawn_agent` and `finish_task` tools. |
 | common | `common/` | `mcagents-common` | `MCAgentsProvider` (the API) and the parts it hands over to: storage, accounts and keys, prompts, the tool and category registries, the AI client and the agent workflow. Depends on `api` and `tools`. |
-| bukkit | `bukkit/` | `mcagents-bukkit` | `MCAgentsPlugin` (the main class), `bukkit.config`, `bukkit.storage` (JSON files), the `/agents` command, events and the built-in AI tools. |
+| bukkit | `bukkit/` | `mcagents-bukkit` | `MCAgentsLifecycle` (started by the main class), `bukkit.config`, `bukkit.storage` (JSON files), the `/agents` command, events and the built-in AI tools. |
 | engine | `platforms/engine/` | no | `plugin.yml` and `config.yml`, no Java. Bundles the other modules into the `MCAgents` jar, which runs on SpigotMC, PaperMC and Folia. |
 
 `common` packages: `account` (`AccountStore`, `ApiKeyResolver`, `TokenCipher`), `prompt`, `tool`, `client` (OpenRouter), `workflow` (`AgentRunner`, `AgentManager`, `AgentWorkflow`), `central` (central server backend, `GlobalAgent` and `GlobalQuestions`) and `database` (`JdbcAgentDatabase` with `SqlDialect`, `MongoAgentDatabase`).

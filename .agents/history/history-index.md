@@ -10,6 +10,7 @@ updated: 2026-12-24
 
 ## 2026
 
+- 2026-12-24: [[2026-12-24-version-check|Plugin Class and Version Check]]
 - 2026-12-24: [[2026-12-24-minecraft-26-4|Minecraft 26.4]]
 - 2026-12-24: [[2026-12-24-provider-api|Provider API]]
 - 2026-12-23: [[2026-12-23-open-core-license|Open Core License]]
