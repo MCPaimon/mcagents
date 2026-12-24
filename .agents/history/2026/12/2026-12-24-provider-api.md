@@ -26,6 +26,15 @@ One class holds the whole API of the plugin, and an agent can use or change it w
 - The command, the built-in tools and the script folder work on the provider only. `ArchitectureBoundaryTest` covers more names.
 - Tables, commands, permission nodes, configuration keys and tool names are unchanged.
 
+### docs/agent-skill
+
+- `skills/` holds ten skills for developers of other plugins, one job each. They cover every function of the provider that another plugin may call, and the events. The website publishes them.
+- New skills for this repository: [Add a Provider Function](../../../skills/add-provider-function/SKILL.md) and [Add a Built-In Tool](../../../skills/add-built-in-tool/SKILL.md), which was a step of the Bukkit skill.
+- Every skill stands alone: the facts that were behind links are in it.
+- The duplicate name check of [Maintain Agent Docs](../../../skills/maintain-agent-docs/SKILL.md) leaves `SKILL.md` out.
+
 ## Verification
+
+- The Java examples in `skills/` compile against the built jars and MCLibs 0.2.0. MCLibs 0.3.0, which they name, was not released yet.
 
 - `./gradlew build` passes with 104 tests.

@@ -19,7 +19,7 @@ Builds every module with the Gradle wrapper, runs the tests and produces the uni
 
 - JDK 25: the MCEngine convention plugin sets a Java 25 toolchain; `settings.gradle` applies the foojay resolver to download it.
 - The Gradle wrapper (`gradlew`, Gradle 9.5.0 in `gradle/wrapper/gradle-wrapper.properties`).
-- `GITHUB_ACTOR` and `GITHUB_TOKEN` with `read:packages`, for the MCLibs libraries ([[github-packages-credentials]]).
+- `GITHUB_ACTOR` and `GITHUB_TOKEN` with `read:packages`, for the MCLibs libraries on GitHub Packages. Export both yourself and never write their values into a file.
 
 ## Steps
 
@@ -35,12 +35,18 @@ Builds every module with the Gradle wrapper, runs the tests and produces the uni
 ## Verification
 
 - `./gradlew build` ends with `BUILD SUCCESSFUL` and `platforms/engine/build/libs/MCAgents-{version}.jar` exists.
-- Record the result in Build and Test Health of [[project-status]].
+- Record the result and the date in the Build and Test Health table of `.agents/state/project-status.md`.
 
 ## Troubleshooting
 
 > [!failure] `ArchitectureBoundaryTest` fails
-> `bukkit` names a `common` internal. Use a function of `MCAgentsProvider`, or add one ([[module-structure#^provider-facade]]).
+> `bukkit` names a `common` internal. `bukkit` may use only `MCAgentsProvider` and what it gives to `MCAgentsProviderFactory`. Use a function of the provider, or add one.
+
+> [!failure] `ProviderApiFileTest` fails
+> `MCAgentsProvider` holds logic. Each function only calls one class in `common` and returns the answer. Move the rest into that class.
+
+> [!failure] `401 Unauthorized` for `plugin-libs`
+> `GITHUB_ACTOR` or `GITHUB_TOKEN` is not set, or the token has no `read:packages`.
 
 ## Related
 

@@ -59,6 +59,22 @@ Everything else lives in the [`wiki/`](wiki/) folder:
 | [Architecture](wiki/architecture.md) | The modules, `MCAgentsProvider`, and the test that enforces the boundary. |
 | [Extensions](wiki/extensions.md) | How another plugin adds its own tools and sends its own prompts through `AgentService`, plus the migration notes. |
 
+## Skills
+
+[`skills/`](skills/) holds one file for each job another plugin has with MCAgents.
+Give the file to your AI agent, or follow it yourself; it needs nothing else.
+
+- [`mcagents-add-tool`](skills/mcagents-add-tool/SKILL.md): give the AI agents a tool, with its permission node
+- [`mcagents-ask-agent`](skills/mcagents-ask-agent/SKILL.md): send a prompt or a conversation and show the answer
+- [`mcagents-ask-central-agent`](skills/mcagents-ask-central-agent/SKILL.md): ask the agent of the central server
+- [`mcagents-choose-model`](skills/mcagents-choose-model/SKILL.md): list, register and choose models
+- [`mcagents-guard-key-tools`](skills/mcagents-guard-key-tools/SKILL.md): watch or stop the key and model tools with events
+- [`mcagents-read-prompts`](skills/mcagents-read-prompts/SKILL.md): read the saved prompts
+- [`mcagents-read-settings`](skills/mcagents-read-settings/SKILL.md): use the models, address and key of the server
+- [`mcagents-resolve-credential`](skills/mcagents-resolve-credential/SKILL.md): check the model and key of a player
+- [`mcagents-save-prompt`](skills/mcagents-save-prompt/SKILL.md): save a prompt and limit its tools
+- [`mcagents-store-key`](skills/mcagents-store-key/SKILL.md): store, remove and check a key
+
 ## Contributing
 
 Read [`AGENTS.md`](AGENTS.md)
