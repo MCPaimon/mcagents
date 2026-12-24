@@ -18,7 +18,7 @@ Builds every module with the Gradle wrapper, runs the tests and produces the uni
 ## Prerequisites
 
 - JDK 25: the MCEngine convention plugin sets a Java 25 toolchain; `settings.gradle` applies the foojay resolver to download it.
-- The Gradle wrapper (`gradlew`, Gradle 9.5.0 in `gradle/wrapper/gradle-wrapper.properties`).
+- The Gradle wrapper (`gradlew`, Gradle 9.9.4 in `gradle/wrapper/gradle-wrapper.properties`).
 - `GITHUB_ACTOR` and `GITHUB_TOKEN` with `read:packages`, for the MCLibs libraries on GitHub Packages. Export both yourself and never write their values into a file.
 
 ## Steps

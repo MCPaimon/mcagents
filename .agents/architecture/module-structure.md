@@ -51,7 +51,7 @@ updated: 2026-12-24
 
 ## Build and Publishing
 
-- The root `build.gradle` applies `io.github.mcengine.build-logic` 0.3.0 from the Gradle Plugin Portal and sets only `pluginName` ([[0002-adopt-mcengine-convention-plugin]]). The plugin supplies the repositories, the server APIs, JUnit, the module dependencies of `bukkit` and `engine`, the `plugin.yml` values and the shaded jar, so `api` and `platforms/engine` have no build file.
+- The root `build.gradle` applies `io.github.mcengine.build-logic` 0.4.1 from the Gradle Plugin Portal and sets only `pluginName` ([[0002-adopt-mcengine-convention-plugin]]). The plugin supplies the repositories, the server APIs, JUnit, the module dependencies of `bukkit` and `engine`, the `plugin.yml` values and the shaded jar, so `api` and `platforms/engine` have no build file.
 - `api`, `common` and `bukkit` publish to the `MCPaimon/mcagents` GitHub Packages repository as `mcagents-{module}`. `tools` and `engine` do not publish.
 - `./gradlew build` leaves the plugin at `platforms/engine/build/libs/MCAgents-{version}.jar`.
 - `tools` does not publish because nothing outside this repository uses it. `common` publishes for the provider, and `api` because the POM of `common` names it.

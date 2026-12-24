@@ -1,14 +1,14 @@
-// Pure Java. The server provides Gson and SQLite, plugin.yml's libraries the
-// other drivers and MCLibs the shared code, so nothing is shaded.
+// Pure Java. The server provides Gson, and MCLibs the drivers and the shared code,
+// so nothing is shaded.
 dependencies {
     api project(':api')
     compileOnly project(':tools')
-    compileOnly 'io.github.mcengine:plugin-libs-common:0.1.0'
-    compileOnly 'com.google.code.gson:gson:2.14.0'
-    compileOnly 'com.zaxxer:HikariCP:7.0.2'
-    compileOnly 'org.mongodb:mongodb-driver-sync:5.7.0'
+    compileOnly 'io.github.mcengine:plugin-libs-common:0.4.0'
+    compileOnly 'com.google.code.gson:gson:2.15.0'
+    compileOnly 'com.zaxxer:HikariCP:7.1.0'
+    compileOnly 'org.mongodb:mongodb-driver-sync:5.17.0'
 
-    testRuntimeOnly 'org.xerial:sqlite-jdbc:3.53.0.0'
+    testRuntimeOnly 'org.xerial:sqlite-jdbc:3.55.0.0'
 }
 
 test {

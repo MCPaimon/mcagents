@@ -142,13 +142,13 @@ database:
     uri: "mongodb://localhost:27017"
     database: "mcagents"
 
-# Central server (MCEngine/server-expressjs), used when database.type is
+# Central server (MCEngine/server-axum), used when database.type is
 # "central". Every game server on the network, and every plugin on it, points
 # at the same deployment.
 central_server:
   # Base URL of the central server (no trailing slash)
   url: "https://api.server.com"
-  # Bearer token matching the central server SERVER_API_TOKEN value
+  # Bearer token matching the central server MCCENTRAL_SERVER_API_KEY value
   token: ""
   # HTTP request timeout in seconds. ask_global waits on the central server's
   # own agent, so keep this generous.
