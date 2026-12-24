@@ -98,7 +98,7 @@ it as well:
 
 ```gradle
 // repositories: https://maven.pkg.github.com/MCPaimon/mcagents, with the same login
-compileOnly 'io.github.mcpaimon:mcagents-common:8.1.0'
+compileOnly 'io.github.mcpaimon:mcagents-common:8.2.0'
 ```
 
 ```java
