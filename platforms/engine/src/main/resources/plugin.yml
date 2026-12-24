@@ -82,7 +82,3 @@ permissions:
   mcpaimon.mcagents.tool.ask_global:
     description: Let the AI ask the central server's agent (database.type central only).
     default: true
-
-libraries:
-  - com.zaxxer:HikariCP:7.0.2
-  - org.mongodb:mongodb-driver-sync:5.7.0

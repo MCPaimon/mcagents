@@ -25,8 +25,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.1.0'
-    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.1.0'
+    compileOnly 'io.github.mcengine:plugin-libs-api:0.4.0'
+    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.4.0'
 }
 ```
 
@@ -98,7 +98,7 @@ it as well:
 
 ```gradle
 // repositories: https://maven.pkg.github.com/MCPaimon/mcagents, with the same login
-compileOnly 'io.github.mcpaimon:mcagents-common:8.0.0'
+compileOnly 'io.github.mcpaimon:mcagents-common:8.1.0'
 ```
 
 ```java

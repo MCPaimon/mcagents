@@ -208,7 +208,7 @@ when it is missing (`_id` `{type}_{uuid}`, with `account_type`, `account_uuid`, 
 ## Central server
 
 MCAgents is the core plugin of the MCPaimon ecosystem and can store its data on
-the central server ([`MCEngine/server-expressjs`](https://github.com/MCEngine/server-expressjs))
+the central server ([`MCEngine/server-axum`](https://github.com/MCEngine/server-axum))
 so that multiple Minecraft servers share one platform, account, session, prompt,
 and log store. Set the database type to `central` and fill in the top-level
 `central_server` block, which has the same shape in every plugin on the network:
@@ -219,7 +219,7 @@ database:
 
 central_server:
   url: "https://api.server.com"
-  token: ""            # the central server's SERVER_API_TOKEN
+  token: ""            # the central server's MCCENTRAL_SERVER_API_KEY
   timeout_seconds: 120
 ```
 

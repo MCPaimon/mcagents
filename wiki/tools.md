@@ -50,7 +50,7 @@ refused with `Error: Access Denied`.
 
 With `database.type: central`, MCAgents runs two brains. Its own manager and
 workers answer every prompt on the game server, as always. The central server
-([`MCEngine/server-expressjs`](https://github.com/MCEngine/server-expressjs))
+([`MCEngine/server-axum`](https://github.com/MCEngine/server-axum))
 runs a second agent with two tools of its own: a search over the network-wide
 knowledge store (MCLog's log from every server, plus knowledge pages added on
 the central server) and a web search.
