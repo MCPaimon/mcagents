@@ -40,7 +40,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.3.0'
+    compileOnly 'io.github.mcengine:plugin-libs-api:0.2.0'
     compileOnly 'io.github.mcpaimon:mcagents-bukkit:8.0.0'
 }
 ```

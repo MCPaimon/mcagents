@@ -33,8 +33,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.3.0'
-    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.3.0'
+    compileOnly 'io.github.mcengine:plugin-libs-api:0.2.0'
+    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.2.0'
 }
 ```
 
