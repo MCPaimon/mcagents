@@ -8,7 +8,7 @@ metadata:
 
 # Guard the Key Tools of MCAgents
 
-MCAgents fires an event before one of its own AI tools touches a key or adds a model. Your listener can cancel it and tell the AI why.
+MCAgents fires an event before one of its own AI tools touches a key or adds a model. The person has already confirmed the call then, except for `get_token`. Your listener can cancel it and tell them why.
 
 ## When to Use
 

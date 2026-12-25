@@ -84,7 +84,7 @@ public final class AiReadiness {
             return Optional.of("Choose a model first: /agents model set <model>");
         }
         return found.get().hasKey() ? Optional.empty()
-                : Optional.of("Store your key first: /agents token set <key>");
+                : Optional.of("Store your key first: /agents token set");
     }
 }
 ```
@@ -112,4 +112,4 @@ public final class AiReadiness {
 
 1. Without MCAgents, the text is `This server has no AI.`
 2. With MCAgents and no key, it asks for a key.
-3. After `/agents token set <key>`, nothing is missing.
+3. After `/agents token set`, nothing is missing.

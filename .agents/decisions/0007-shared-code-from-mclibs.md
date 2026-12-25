@@ -31,7 +31,7 @@ Other plugins reached MCAgents by reflection on `MCAgentsProvider` and `AITool`,
 ## Consequences
 
 - A change to the agent contract fails the build of a consumer instead of failing at runtime.
-- MCAgents needs MCLibs 0.1.0 or newer on the server, and a consumer built for MCAgents 6 does not work with 7.0.0.
+- MCAgents needs MCLibs 0.7.0 or newer on the server, and a consumer built for MCAgents 6 does not work with 7.0.0.
 - A build needs `GITHUB_ACTOR` and `GITHUB_TOKEN` ([[github-packages-credentials]]).
 
 ## Evidence

@@ -17,3 +17,4 @@ updated: 2026-12-24
 - [[0007-shared-code-from-mclibs|0007 Shared Code from MCLibs and AgentService as the Only API]]: accepted, partly replaced by 0008
 - [[0008-one-api-file|0008 MCAgentsProvider as the One API File]]: accepted
 - [[0009-server-jar-in-bukkit|0009 Server Jar in bukkit]]: accepted
+- [[0010-a-person-confirms-tool-calls|0010 A Person Confirms Tool Calls That Matter]]: accepted

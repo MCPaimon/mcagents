@@ -1,7 +1,7 @@
 # Commands and permissions
 
 `/agents` (alias `/mcagents`) is the plugin's only command, and it has
-three subcommands: two for your own requests, and one for the version check.
+four subcommands: two for your own requests, one that confirms a tool call, and one for the version check.
 
 MCAgents is the provider the ecosystem is built on — AI connectivity, tool
 registration, and prompt caching — so the only things a caller sets here are the
@@ -12,8 +12,9 @@ it calls.
 
 ## Subcommands
 
-- `/agents token set <openrouter api key>`: Store your own OpenRouter API key. It is encrypted before it reaches the database, and every request you make spends it. Get one at <https://openrouter.ai/keys>.
+- `/agents token set`: Store your own OpenRouter API key. MCAgents asks for it, and your next chat message is taken as the key: it reaches no other player and no log. Type `cancel` to stop. The key is encrypted before it reaches the database, and every request you make spends it. Get one at <https://openrouter.ai/keys>. A key typed behind the command is refused, because the server writes every command to its log: delete such a key and make a new one.
 - `/agents model set <openrouter model>`: Choose which of the server's registered OpenRouter models answers you. Run it with no model to list what is on offer. Without a selection you run on the server default, `agents.text`.
+- `/agents confirm <code>`: Run a tool call the AI made for you, see [Tools that wait for you](tools.md#tools-that-wait-for-you).
 - `/agents version check`: Check for a newer version, see [Version check](#version-check).
 
 The server does not store a key with this command. Anything running as the
@@ -24,14 +25,15 @@ server spends `agents.token` from `config.yml` — see
 
 Every node is declared in `plugin.yml` and named once in the `Permissions`
 class, so a server can hand out or withhold each subcommand individually. The
-first three default to `true`: setting a key and choosing a model only ever affect the
-caller's own account, and a request costs the caller's own key.
+first four default to `true`: setting a key and choosing a model only ever affect the
+caller's own account, and a confirmed tool call still needs the permission of the tool.
 
 | Node | Grants | Default |
 |---|---|---|
 | `mcpaimon.mcagents.command` | Use `/agents` at all; required alongside each node below. | `true` |
 | `mcpaimon.mcagents.command.token` | `/agents token set` | `true` |
 | `mcpaimon.mcagents.command.model` | `/agents model set` | `true` |
+| `mcpaimon.mcagents.command.confirm` | `/agents confirm` | `true` |
 | `mcpaimon.mcagents.command.version` | `/agents version check` | `op` |
 
 ### Admin nodes
@@ -58,7 +60,7 @@ The two settings MCAgents still owns were renamed:
 
 | Before | Now |
 |---|---|
-| `/ai token set <token>` | `/agents token set <openrouter api key>` |
+| `/ai token set <token>` | `/agents token set` |
 | `/ai active set <model>` | `/agents model set <openrouter model>` |
 | `/ai help` | `/agents` with no arguments, which lists what you may run |
 

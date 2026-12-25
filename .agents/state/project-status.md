@@ -3,7 +3,7 @@ name: Project Status
 description: Current state of the mcagents repository, including implemented capabilities, build and test health, and versions, as last verified.
 tags:
   - agents/state
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Project Status
@@ -15,8 +15,9 @@ updated: 2026-12-24
 
 - OpenRouter connectivity, the tool registry, the staged tool workflow and prompt caching, offered as `AgentService`: complete, see [[provider-scope]].
 - Storage backends SQLite, MySQL, PostgreSQL, MongoDB and the central API server: complete, see [[module-structure]].
-- Encrypted API keys with a generated secret: complete, see [[api-key-safety]].
-- `/agents token` and `/agents model` with permission nodes: complete, see [[0003-gate-admin-actions-by-op-or-node]].
+- API keys encrypted with AES-256-GCM and a generated secret: complete, see [[api-key-safety]].
+- `/agents token`, `/agents model` and `/agents confirm` with permission nodes: complete, see [[0003-gate-admin-actions-by-op-or-node]].
+- Tool calls that wait for a person: complete, see [[0010-a-person-confirms-tool-calls]].
 - Per-tool permission nodes and per-player tool filtering: complete, see [[0004-default-true-for-undeclared-tool-nodes]].
 - Shared `accounts` table on every backend: complete, see [[0005-key-accounts-to-shared-accounts-table]].
 - Universal `MCAgents` jar for SpigotMC, PaperMC and FoliaMC: complete, see [[module-structure]].
@@ -27,8 +28,8 @@ updated: 2026-12-24
 
 | Check | Command | Last Result | Verified |
 |-------|---------|-------------|----------|
-| Tests | `./gradlew test` | pass, 104 tests | 2026-12-24 |
-| Build | `./gradlew build` | pass | 2026-12-24 |
+| Tests | `./gradlew test` | pass, 123 tests | 2026-12-25 |
+| Build | `./gradlew build` | pass | 2026-12-25 |
 
 ## Versions and Environment
 
@@ -42,4 +43,4 @@ updated: 2026-12-24
 
 ## Last Change
 
-- [[2026-12-24-run-by-default|Run by Default]]
+- [[2026-12-25-security-audit|Security Audit]]

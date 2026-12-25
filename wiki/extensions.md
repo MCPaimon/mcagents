@@ -183,7 +183,7 @@ one reason to compile against `io.github.mcpaimon:mcagents-bukkit`.
 > entry of `openrouter.models`. Since 7.0.0 the old keys are no longer read.
 
 > **As of 6.0.0 MCAgents is a provider only.** `/ai` is gone: the two settings
-> it still owns are `/agents token set <openrouter api key>` and
+> it still owns are `/agents token set` and
 > `/agents model set <openrouter model>`. Ask mode, chat mode, conversation
 > memory, saved-prompt running, and the automated tester are no longer part of
 > this plugin — a feature that sends a prompt belongs to the plugin that owns

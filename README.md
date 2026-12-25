@@ -17,9 +17,9 @@ MCAgents is assembled as a single Gradle multi project build under the group
 on **SpigotMC**, **PaperMC**, and **FoliaMC** with one
 universal `MCAgents.jar`.
 
-- **Two settings, one command.** `/agents token set <openrouter api key>` and
-  `/agents model set <openrouter model>`, each behind its own permission node. That
-  is the entire player-facing surface.
+- **One command.** `/agents token set` and
+  `/agents model set <openrouter model>`, each behind its own permission node, and
+  `/agents confirm <code>` for a tool call that waits for you.
 - **One AI provider.** OpenRouter, built in. Models stay configurable because
   OpenRouter serves many of them behind a single endpoint.
 - **Keys resolved by caller type.** A player spends their own key, a guild the
@@ -28,6 +28,8 @@ universal `MCAgents.jar`.
 - **Tools, not just answers.** Built-in tools, external scripts, and tools
   registered by other plugins, resolved through a staged workflow with prompt
   caching.
+- **A person decides.** An AI that wants to change a key, a model or a saved prompt has to wait
+  until you confirm the call yourself.
 - **Your choice of storage.** SQLite, MySQL, PostgreSQL, MongoDB, or a central
   API server shared by a whole network of Minecraft servers.
 
@@ -38,7 +40,7 @@ universal `MCAgents.jar`.
 2. In `plugins/MCAgents/config.yml`, pick the server default
    model under `agents.text` (`openrouter/free` out of the box), and set
    `agents.token` if anything on the server side will use the AI.
-3. Store your own key with `/agents token set <openrouter api key>`.
+3. Store your own key with `/agents token set`.
 4. Install a plugin that uses it — MCAgentsChat for `/chat`.
 
 Build from source with `./gradlew build`; see
@@ -53,7 +55,7 @@ Everything else lives in the [`wiki/`](wiki/) folder:
 | [Installation](wiki/installation.md) | The module map, which jar to install, and building from source. |
 | [Configuration](wiki/configuration.md) | `config.yml` in full — models, the server API key, key encryption, and every database backend. |
 | [API key resolution](wiki/keys.md) | Which key a request spends, and how to store a key for an owner of your own. |
-| [Commands](wiki/commands.md) | Both `/agents` subcommands, the permission node that guards each, and the admin nodes for the AI tools. |
+| [Commands](wiki/commands.md) | The `/agents` subcommands, the permission node that guards each, and the admin nodes for the AI tools. |
 | [Tools](wiki/tools.md) | The built-in AI tools, the staged tool workflow, and prompt caching. |
 | [Prompts](wiki/prompts.md) | The data files in `plugins/MCAgents/`, server prompts, account prompts, and tool suggestions. |
 | [Architecture](wiki/architecture.md) | The modules, `MCAgentsProvider`, and the test that enforces the boundary. |

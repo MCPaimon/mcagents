@@ -78,7 +78,7 @@ public final class FactFinder {
         if (provider == null || !provider.hasGlobalAgent()) {
             return CompletableFuture.completedFuture("Error: This server cannot look facts up.");
         }
-        return provider.askGlobalAgent(ToolCaller.player(player), question);
+        return provider.askGlobalAgent(ToolCaller.player(player), question, false);
     }
 
     private static MCAgentsProvider provider() {
@@ -97,7 +97,7 @@ The provider exists only while MCAgents is enabled, so look it up on each use an
 On `io.github.mcpaimon.mcagents.common.MCAgentsProvider`:
 
 - `boolean hasGlobalAgent()`: true only with `database.type: central`. It answers from memory.
-- `CompletableFuture<String> askGlobalAgent(ToolCaller caller, String question)`: the answer, followed by a list that starts with `Sources:` when there are any.
+- `CompletableFuture<String> askGlobalAgent(ToolCaller caller, String question, boolean includeLogs)`: the answer, followed by a list that starts with `Sources:` when there are any. `includeLogs` lets the agent search the MCLog log of the whole network, which holds what every player wrote. Pass `true` only for someone who may read it, for example a player with the permission `mcvassago.mclog.search`.
 
 `ToolCaller(String accountType, String accountUuid)` names the account. Use `ToolCaller.player(UUID playerUuid)` for something a player asked for and `ToolCaller.SERVER` for what the server does by itself. Another kind of owner, such as a town, is `new ToolCaller("town", townUuid.toString())`; the identifier must be a UUID.
 

@@ -13,6 +13,7 @@ the work.
 | `prompts`, `savedPrompt`, `createPrompt`, `updatePromptTools`, `suggestTools` | The saved prompts of the server and of each account. |
 | `saveKey`, `hasKey` | The API key an account stored. It is never handed out. |
 | `models`, `addModel`, `selectModel` | The models accounts can choose. |
+| `confirmTool` | A tool call that waits for a person. |
 | `hasGlobalAgent`, `askGlobalAgent` | The central server's own agent, with `database.type: central` only. |
 | `model`, `token`, `url` | What `config.yml` says. |
 

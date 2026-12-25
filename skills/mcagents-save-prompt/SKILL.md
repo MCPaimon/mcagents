@@ -126,6 +126,7 @@ On `io.github.mcpaimon.mcagents.common.MCAgentsProvider`:
 
 ## Failures and Threads
 
+- `createPrompt` fails for an account that has 50 prompts, for an id that is not 1 to 64 lower case letters, digits, `_` or `-`, and for a text over 4000 characters.
 - The futures of an account fail when the database cannot be reached or the identifier is not a UUID.
 - With `ToolCaller.SERVER` a small file is written before the function returns. For an account nothing blocks.
 - The function returns at once and may be called on a game thread. The future completes on another thread, so go back through the scheduler before you touch a player, a world or an inventory. This also holds on Folia. Never call `join()` or `get()` on a game thread. The scheduler is `PlatformSchedulers.create(plugin)` in `io.github.mcengine.mclibs.bukkit.scheduler`: `runForEntity(player, task)`.

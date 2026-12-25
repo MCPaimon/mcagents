@@ -31,7 +31,7 @@ Produces a change in `bukkit/` that compiles against the Spigot API only and wor
 - Do not touch a world, an entity or an inventory from such a thread. Sending a message is fine.
 - Player messages use `ChatColor`, because SpigotMC does not bundle Adventure.
 - Null check every `getPlayer`, `getEntity` and `getWorld` lookup.
-- `/agents` has only `token` and `model`. A command that sends a prompt belongs to another plugin.
+- `/agents` has only `token`, `model` and `confirm`. A command that sends a prompt belongs to another plugin.
 - Import classes instead of writing full names in code. Comments are in English and say why.
 
 ## Verification

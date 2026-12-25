@@ -24,6 +24,7 @@ Players paid tokens for tool definitions they could not use, and add-on tools re
 - Hiding applies to tools a player is not allowed, not to tools a plugin forgot to declare.
 - `plugin.yml` declares `mcpaimon.mcagents.tool.*` and the built-in tool nodes.
 - Since 7.0.0 the contract is `AgentTool` of MCLibs, whose `getPermission()` has no default; `ToolAccess.permissionOf` derives the node when it is blank, and `BukkitToolAccess#declare` registers undeclared nodes ([[0007-shared-code-from-mclibs]]).
+- Changed on 2026-12-25 by [[0010-a-person-confirms-tool-calls]]: only the default node of a tool is declared with `default: true`. A node the tool names itself is declared with `default: op`.
 
 ## Evidence
 

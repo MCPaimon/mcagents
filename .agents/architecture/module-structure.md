@@ -15,7 +15,7 @@ source-paths:
   - tools/
   - common/
   - bukkit/
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Module Structure and Boundaries
@@ -43,7 +43,9 @@ updated: 2026-12-24
 - `ArchitectureBoundaryTest` fails the build when `bukkit` names one of them (see [[test-suites]]).
 - The package-private `Storage` is the only place that names a concrete backend.
 - SQLite, MySQL and PostgreSQL share `JdbcAgentDatabase`. What differs between them belongs in `SqlDialect` and the `schema/mcagents/*.sql` resources.
-- One tool contract: MCLibs `AgentTool`. `ToolRegistry#execute` is the only place a tool runs, and it turns every failure into an error text.
+- One tool contract: MCLibs `AgentTool`. `ToolRegistry#execute` is the only place a tool runs, and it turns every failure into an error text. A tool whose `needsConfirmation` is true waits in `ToolConfirmations` until its caller confirms it ([[0010-a-person-confirms-tool-calls]]).
+- `AgentManager` runs at most 5 agents a turn and 10 in a session. An `AgentTask` is stopped when it timed out or when the future of the request is done; `AgentWorkflow` checks that before each AI call and tool.
+- `Setup` creates the tables. It runs again on the next use when it failed.
 - Threads and Folia rules are in [[server-threading]].
 - The published API of this repository is `MCAgentsProvider` in `mcagents-common` and the events in `bukkit.event`. Everything else may change in any version ([[provider-scope]]).
 

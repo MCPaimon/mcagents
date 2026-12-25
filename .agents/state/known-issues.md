@@ -3,7 +3,7 @@ name: Known Issues
 description: Known bugs, limitations, and technical debt currently present in the mcagents repository.
 tags:
   - agents/state
-updated: 2026-12-22
+updated: 2026-12-25
 ---
 
 # Known Issues
@@ -28,3 +28,10 @@ updated: 2026-12-22
 - **Symptom:** `/agents model set` does not offer a model that `create_model` just registered, because the list is only read when the plugin enables and after a successful selection.
 - **Workaround:** Restart the server.
 - **Evidence:** `bukkit/src/main/java/io/github/mcpaimon/mcagents/bukkit/command/ModelSubcommand.java`.
+
+## A Key Given to the AI Reaches the AI Service ^key-in-a-prompt
+
+- **Where:** the `set_token` and `change_token` tools
+- **Symptom:** A player who writes a key into a conversation sends it to the AI service. It is masked in `ai_log`, and the tool tells the AI to send people to `/agents token set`.
+- **Workaround:** Deny `mcpaimon.mcagents.tool.set_token` and `mcpaimon.mcagents.tool.change_token`.
+- **Evidence:** `bukkit/src/main/java/io/github/mcpaimon/mcagents/bukkit/tools/SaveTokenTool.java`.

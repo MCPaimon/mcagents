@@ -39,7 +39,8 @@ updated: 2026-12-24
 - Other plugins reach MCAgents through `MCAgentsProvider`, which it registers as the MCLibs `AgentService` and under its own class. See [Provider Scope](.agents/architecture/provider-scope.md).
 - `MCAgentsPlugin` holds only what the server calls and hands it to `MCAgentsLifecycle`. Put API in `MCAgentsProvider`, never in the plugin class.
 - `common/src/main/java/io/github/mcpaimon/mcagents/common/MCAgentsProvider.java` declares the whole API and holds no logic. `bukkit` reaches storage and the AI only through it. Tests enforce both. See [Module Structure](.agents/architecture/module-structure.md).
-- `/agents` has only `token` and `model`. No command here sends a prompt. See [Provider Scope](.agents/architecture/provider-scope.md).
+- `/agents` has only `token`, `model` and `confirm`. No command here sends a prompt. See [Provider Scope](.agents/architecture/provider-scope.md).
+- A tool that changes something that matters runs only after its caller confirmed it: [Decision 0010](.agents/decisions/0010-a-person-confirms-tool-calls.md).
 - `api`, `tools` and `common` stay pure Java with no Bukkit types.
 
 ## External Integrations
