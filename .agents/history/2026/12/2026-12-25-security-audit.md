@@ -19,5 +19,6 @@ date: 2026-12-25
 - MySQL ran without TLS. Both SQL servers are encrypted when they can, and `ssl: true` checks the certificate.
 - A database that was down at the start stayed unusable until a restart, and looked like a missing key. The setup now runs again.
 - An account could store prompts without end. It now has 50, with limits for id and text. `chat_history` on MySQL holds 16 MB instead of 64 KB.
-- MCLibs is 0.7.0: an issued central key signs each request, and `http` is refused except to this machine.
+- MCLibs is 0.8.0: an issued central key signs each request, and `http` is refused except to this machine.
 - Checked: `./gradlew build` passes. MySQL, PostgreSQL, MongoDB and Windows scripts were not run.
+- The MCLibs libraries are named `mclibs-*` from 0.8.0 on, because the owner renames the repository to `mclibs`.

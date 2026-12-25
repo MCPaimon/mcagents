@@ -7,7 +7,7 @@ and one staged workflow that keeps token usage low.
 MCAgents does not talk to players. Chatting is
 [MCAgentsChat](https://github.com/MCPaimon/mcagents-chat); NPCs are
 MCAgentsNPC; anything else is your own plugin. A plugin reaches MCAgents through
-the `AgentService` of [MCLibs](https://github.com/MCEngine/plugin-libs), so it
+the `AgentService` of [MCLibs](https://github.com/MCEngine/mclibs), so it
 needs no dependency on MCAgents itself.
 
 ## What it is
@@ -35,7 +35,7 @@ universal `MCAgents.jar`.
 
 ## Getting started
 
-1. Install [MCLibs](https://github.com/MCEngine/plugin-libs/releases) and
+1. Install [MCLibs](https://github.com/MCEngine/mclibs/releases) and
    `MCAgents.jar` into `plugins/` and start the server once.
 2. In `plugins/MCAgents/config.yml`, pick the server default
    model under `agents.text` (`openrouter/free` out of the box), and set

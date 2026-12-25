@@ -1,10 +1,10 @@
 // Everything the modules share comes from the MCEngine convention plugin:
 // https://github.com/MCEngine/gradle-plugin
 plugins {
-    id 'io.github.mcengine.build-logic' version '0.5.0'
+    id 'io.github.mcengine.build-logic' version '0.5.1'
 }
 
 mcengineBuild {
     pluginName = 'MCAgents'
-    packageRepositories = ['MCEngine/plugin-libs']
+    packageRepositories = ['MCEngine/mclibs']
 }

@@ -15,8 +15,8 @@ updated: 2026-12-24
 
 ## Tech Stack
 
-- Java 25 toolchain, Gradle 9.9.4 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.5.0 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
-- MCLibs 0.7.0 (`plugin-libs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
+- Java 25 toolchain, Gradle 9.9.4 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.5.1 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
+- MCLibs 0.8.0 (`mclibs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
 - Spigot API (compileOnly), HikariCP, SQLite, MySQL, PostgreSQL and MongoDB storage backends (`common/`).
 - JUnit tests per module, run with `./gradlew test`.
 - Single version carrier: `project-version` in `gradle.properties`.
@@ -45,7 +45,7 @@ updated: 2026-12-24
 
 ## External Integrations
 
-- MCLibs (`MCEngine/plugin-libs`) holds the agent contract that MCAgents implements and every consumer, such as MCAgentsChat, calls: [Provider Scope](.agents/architecture/provider-scope.md).
+- MCLibs (`MCEngine/mclibs`) holds the agent contract that MCAgents implements and every consumer, such as MCAgentsChat, calls: [Provider Scope](.agents/architecture/provider-scope.md).
 - The MCEngine convention plugin and GitHub Actions supply the build and release pipeline: [Release Workflows](.agents/ci/release-workflows.md), [GitHub Packages Credentials](.agents/build/github-packages-credentials.md).
 
 ## Documentation

@@ -2,7 +2,7 @@
 
 Any server plugin can add its own AI tools and send its own prompts. It reaches
 MCAgents through `AgentService`, an interface in
-[MCLibs](https://github.com/MCEngine/plugin-libs) that MCAgents implements and
+[MCLibs](https://github.com/MCEngine/mclibs) that MCAgents implements and
 registers with Bukkit's services manager. A plugin compiles against MCLibs only
 and keeps working when MCAgents is missing.
 
@@ -16,7 +16,7 @@ MCAgents resolves the key from that caller — see [API key resolution](keys.md)
 ```gradle
 repositories {
     maven {
-        url = 'https://maven.pkg.github.com/MCEngine/plugin-libs'
+        url = 'https://maven.pkg.github.com/MCEngine/mclibs'
         credentials {
             username = System.getenv('GITHUB_ACTOR')
             password = System.getenv('GITHUB_TOKEN')
@@ -25,8 +25,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.7.0'
-    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.7.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
 }
 ```
 
