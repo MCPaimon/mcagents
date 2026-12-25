@@ -149,7 +149,8 @@ public final class MCAgentsProvider implements AgentService {
      *
      * @param request The request.
      * @return A future holding the answer. It fails with a message to show when
-     *         no key pays for the request or the AI could not answer.
+     *         no key pays for the request or the AI could not answer. Cancel it,
+     *         or give it a timeout, to stop the agents.
      */
     @Override
     public CompletableFuture<AgentReply> send(AgentRequest request) {

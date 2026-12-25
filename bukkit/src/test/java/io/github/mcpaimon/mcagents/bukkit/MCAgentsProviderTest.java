@@ -106,7 +106,7 @@ class MCAgentsProviderTest {
         JsonArray messages = request.getAsJsonArray("messages");
         String user = messages.get(1).getAsJsonObject().get("content").getAsString();
         JsonObject message = new JsonObject();
-        message.addProperty("content", messages.get(0).getAsJsonObject().get("content").getAsString());
+        message.addProperty("content", user);
         JsonArray calls = new JsonArray();
         List<String> offered = toolNames(request);
         boolean manager = offered.contains("spawn_agent");
@@ -235,6 +235,11 @@ class MCAgentsProviderTest {
         String refused = failure(AgentRequest.of(this.player, "m", "Hi").withToken("bad-key"));
         assertTrue(refused.contains("Authentication failed (HTTP 401)") && refused.contains("No such key"), refused);
         assertFalse(refused.contains("bad-key"));
+        assertEquals(1, this.requests.size());
+
+        String unusable = failure(AgentRequest.of(this.player, "m", "Hi").withToken("sk-or-\u200Bkey"));
+        assertTrue(unusable.contains("The API key holds"), unusable);
+        assertFalse(unusable.contains("sk-or"));
         assertEquals(1, this.requests.size());
     }
 

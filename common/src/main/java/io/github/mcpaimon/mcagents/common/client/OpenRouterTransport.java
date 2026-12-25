@@ -4,13 +4,22 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParseException;
 import com.google.gson.JsonParser;
+import io.github.mcengine.mclibs.common.http.HttpDeadline;
+import io.github.mcpaimon.mcagents.common.Workers;
+import io.github.mcpaimon.mcagents.common.account.ApiKeys;
 
-import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** Sends chat completions calls, tries again when the API is unavailable and explains a refusal. */
 final class OpenRouterTransport {
@@ -19,7 +28,11 @@ final class OpenRouterTransport {
     private static final long BACKOFF_MILLIS = 300L;
     private static final int MAX_ERROR_LENGTH = 300;
 
-    private final HttpClient client = HttpClient.newHttpClient();
+    private static final Duration ANSWER_LIMIT = Duration.ofSeconds(120);
+    /** The largest answer read into memory. */
+    private static final long MAX_ANSWER_BYTES = 16L * 1024 * 1024;
+
+    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     /** A refusal that trying again would not change. Its message is written for the user. */
     private static final class RefusedException extends RuntimeException {
@@ -32,42 +45,58 @@ final class OpenRouterTransport {
     }
 
     /**
-     * Sends one call and reads its reply, up to three times.
+     * Sends one call and reads its reply, up to three times. It returns at once and waits on no thread.
      *
      * @param access  Where the call goes and the key it spends.
-     * @param body    The JSON body.
+     * @param body    Writes the JSON body.
      * @param failure What failed, for the error after the last attempt.
      * @param reader  Reads the reply; an exception from it counts as a failed attempt.
      * @param <T>     The result type.
-     * @return The result.
+     * @return A future holding the result, completed on a thread of MCAgents.
      */
-    <T> T send(ModelAccess access, String body, String failure, Function<ChatResponse, T> reader) {
-        HttpRequest request = HttpRequest.newBuilder(URI.create(access.url() + "/chat/completions"))
+    <T> CompletableFuture<T> send(ModelAccess access, Supplier<String> body, String failure, Function<ChatResponse, T> reader) {
+        return CompletableFuture.supplyAsync(() -> attempt(request(access, body.get()), failure, reader, 1), Workers.POOL)
+                .thenCompose(Function.identity());
+    }
+
+    private static HttpRequest request(ModelAccess access, String body) {
+        if (!ApiKeys.isUsable(access.key())) {
+            throw new RefusedException("The API key holds a space or a character that no key has. Set it again.");
+        }
+        return HttpRequest.newBuilder(URI.create(access.url() + "/chat/completions"))
+                .timeout(ANSWER_LIMIT)
                 .header("Content-Type", "application/json")
                 .header("Authorization", "Bearer " + access.key())
                 .header("HTTP-Referer", "https://github.com/MCPaimon")
                 .header("X-Title", "MCAgents")
                 .POST(HttpRequest.BodyPublishers.ofString(body))
                 .build();
-        for (int attempt = 1; ; attempt++) {
-            try {
-                return reader.apply(attempt(request));
-            } catch (RefusedException e) {
-                throw e;
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                throw new IllegalStateException(failure + ": interrupted", e);
-            } catch (IOException | RuntimeException e) {
-                if (attempt == MAX_ATTEMPTS) {
-                    throw new IllegalStateException(failure + " after " + MAX_ATTEMPTS + " attempts: " + e.getMessage());
-                }
-                pause(attempt);
-            }
-        }
     }
 
-    private ChatResponse attempt(HttpRequest request) throws IOException, InterruptedException {
-        HttpResponse<String> response = this.client.send(request, HttpResponse.BodyHandlers.ofString());
+    private <T> CompletableFuture<T> attempt(HttpRequest request, String failure, Function<ChatResponse, T> reader, int attempt) {
+        return HttpDeadline.within(this.client.sendAsync(request, HttpResponse.BodyHandlers.limiting(
+                        HttpResponse.BodyHandlers.ofString(), MAX_ANSWER_BYTES)), ANSWER_LIMIT)
+                .thenApplyAsync(response -> reader.apply(read(response)), Workers.POOL)
+                .exceptionallyComposeAsync(error -> {
+                    Throwable cause = error instanceof CompletionException ? error.getCause() : error;
+                    if (cause instanceof RefusedException) {
+                        return CompletableFuture.failedFuture(cause);
+                    }
+                    if (cause instanceof TimeoutException || cause instanceof HttpTimeoutException) {
+                        return CompletableFuture.failedFuture(new IllegalStateException(failure
+                                + ": the AI provider did not answer within " + ANSWER_LIMIT.toSeconds() + " seconds."));
+                    }
+                    if (attempt == MAX_ATTEMPTS) {
+                        return CompletableFuture.failedFuture(new IllegalStateException(
+                                failure + " after " + MAX_ATTEMPTS + " attempts: " + cause.getMessage()));
+                    }
+                    return CompletableFuture.supplyAsync(() -> attempt(request, failure, reader, attempt + 1),
+                            CompletableFuture.delayedExecutor(BACKOFF_MILLIS * attempt, TimeUnit.MILLISECONDS, Workers.POOL))
+                            .thenCompose(Function.identity());
+                }, Workers.POOL);
+    }
+
+    private static ChatResponse read(HttpResponse<String> response) {
         int status = response.statusCode();
         String body = response.body();
         if (status == 401 || status == 403) {
@@ -81,7 +110,7 @@ final class OpenRouterTransport {
         }
         JsonElement reply = JsonParser.parseString(jsonPart(body));
         if (!reply.isJsonObject()) {
-            throw new IllegalStateException("Invalid response format (not JSON object) | Raw Response: " + body);
+            throw new IllegalStateException("Invalid response format (not JSON object) | Raw Response: " + providerError(body));
         }
         if (reply.getAsJsonObject().has("error")) {
             throw new IllegalStateException("The AI provider reported an error: " + providerError(body));
@@ -89,20 +118,12 @@ final class OpenRouterTransport {
         return new ChatResponse(reply.getAsJsonObject());
     }
 
-    private static void pause(int attempt) {
-        try {
-            Thread.sleep(BACKOFF_MILLIS * attempt);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-        }
-    }
-
     private static String authError(int status, String body) {
         String detail = providerError(body);
         return "Authentication failed (HTTP " + status + "): the AI provider rejected the API token"
                 + (detail.isBlank() ? "" : " (\"" + detail + "\")")
                 + ". The key is missing, invalid, or expired. Set a valid one with"
-                + " '/agents token set <openrouter api key>', or update 'agents.token' in config.yml"
+                + " '/agents token set', or update 'agents.token' in config.yml"
                 + " for anything running as the server.";
     }
 
