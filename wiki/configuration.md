@@ -87,7 +87,7 @@ alternatives until it is fixed.
 
 Every caller authenticates with its own OpenRouter API key, and which key that
 is follows from the caller's type. Players store theirs with
-`/agents token set <openrouter api key>`; anything running as the server uses the
+`/agents token set`; anything running as the server uses the
 one configured here:
 
 ```yaml
@@ -129,9 +129,14 @@ backend never holds a key in plain text. A key that cannot be encrypted is not s
 - **Your own value**: used as written. Set a long random one when several servers share
   one database or the central server, because all of them need the same secret.
 
+Keys are encrypted with AES-256-GCM and bound to their account, so a value that is changed or
+copied to another account in the database does not work. A secret of your own is run through
+PBKDF2 (600,000 rounds) once at the start; `secret.key` and any other 32 random bytes in Base64
+are used as they are.
+
 Changing the secret, or losing `secret.key`, makes every stored key unreadable. Such a
 key counts as not set, the log says so, and its owner runs
-`/agents token set <openrouter api key>` again.
+`/agents token set` again.
 
 ## The workflow
 
@@ -155,6 +160,7 @@ runs out of time sends its manager `Timeout: worker '{id}' did not finish its
 task within {n}s, so it has no answer.` instead of an answer, so the final
 answer can combine real answers with timeouts; the manager may also retry that
 work with a new agent. A negative value is read as `0`, which waits for ever.
+One call to the AI service ends after 120 seconds in any case, and is not repeated then.
 
 Agents run on the model of their modality: text agents on the caller's own
 model, and decisions, embeddings and rerank agents on `agents.decisions`,
@@ -172,6 +178,11 @@ logs in the backend selected by `database.type`:
 | `postgresql` | PostgreSQL server (`database.postgresql.*`). |
 | `mongodb` | MongoDB server (`database.mongodb.uri`, `database.mongodb.database`). |
 | `central` | The central server (see below). |
+
+With `mysql` and `postgresql` the connection is encrypted when the database server can. Set `ssl: true` in
+the same block to also check the certificate of the server: do that when it is on another machine.
+
+MCAgents starts while the database is down. It creates its tables on the first use that reaches it.
 
 Any other type, or an address that is not valid, is reported as an error and MCAgents
 disables itself.
@@ -194,8 +205,7 @@ The statement comes from MCLibs. MCAgents never creates `account_property`, whic
 | `ai_prompts` | `(account_type, account_uuid, prompt_id)` | `accounts` (`ON DELETE CASCADE`). |
 
 The account columns have the shared table's types everywhere: `TEXT` on SQLite,
-`VARCHAR(50)` and `VARCHAR(36)` on MySQL, and `VARCHAR(50)` and `UUID` on PostgreSQL, whose
-connection sets `stringtype=unspecified` so the text identifiers bind to `UUID`. Before every
+`VARCHAR(50)` and `VARCHAR(36)` on MySQL, and `VARCHAR(50)` and `UUID` on PostgreSQL. Before every
 key, session, log or prompt write the backend inserts the account's `accounts` row unless it
 exists.
 
@@ -219,11 +229,16 @@ database:
 
 central_server:
   url: "https://api.server.com"
-  token: ""            # the central server's MCCENTRAL_SERVER_API_KEY
+  token: ""            # an issued key (mcc_...), or the master key
   timeout_seconds: 120
 ```
 
-MCAgents talks to the server under `/api/mcagents` with the token as a Bearer
-token. `central` also registers the `ask_global` tool, which asks the central
+Use an issued key of the central server: one for each game server, with the scope `mcagents`,
+and `mclog` too when `ask_global` may search the log for administrators. It signs each request with
+ML-DSA-65 and is never sent. The master key (`MCCENTRAL_SERVER_API_KEY`) works too, but it travels as
+a Bearer token and gives this server every right. The address has to be `https`, unless the central
+server runs on the same machine; MCAgents disables itself otherwise.
+
+MCAgents talks to the server under `/api/mcagents`. `central` also registers the `ask_global` tool, which asks the central
 server's own agent (see [Tools](tools.md#two-brains-ask_global)). A plugin that
 uses MCAgents does not need a route of its own on the central server.

@@ -36,10 +36,10 @@ record Storage(AgentDatabase database, GlobalAgent globalAgent) {
             case "", "sqlite" -> local(JdbcAgentDatabase.sqlite(new File(read.text("file", "mcagents.db"))));
             case "mysql", "mariadb" -> local(JdbcAgentDatabase.mysql(read.text("host", "localhost"),
                     read.number("port", 3306), read.text("database", "mcagents"),
-                    read.text("username", "root"), read.text("password", "")));
+                    read.text("username", "root"), read.text("password", ""), read.flag("ssl")));
             case "postgresql", "postgres" -> local(JdbcAgentDatabase.postgresql(read.text("host", "localhost"),
                     read.number("port", 5432), read.text("database", "mcagents"),
-                    read.text("username", "postgres"), read.text("password", "")));
+                    read.text("username", "postgres"), read.text("password", ""), read.flag("ssl")));
             case "mongodb", "mongo" -> local(new MongoAgentDatabase(
                     read.text("uri", "mongodb://localhost:27017"), read.text("database", "mcagents")));
             case "central" -> central(read);
@@ -64,6 +64,10 @@ record Storage(AgentDatabase database, GlobalAgent globalAgent) {
         String text(String key, String fallback) {
             Object value = this.values.get(key);
             return value == null ? fallback : value.toString();
+        }
+
+        boolean flag(String key) {
+            return Boolean.parseBoolean(text(key, "").trim());
         }
 
         int number(String key, int fallback) {

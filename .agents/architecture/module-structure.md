@@ -15,7 +15,7 @@ source-paths:
   - tools/
   - common/
   - bukkit/
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Module Structure and Boundaries
@@ -43,13 +43,15 @@ updated: 2026-12-24
 - `ArchitectureBoundaryTest` fails the build when `bukkit` names one of them (see [[test-suites]]).
 - The package-private `Storage` is the only place that names a concrete backend.
 - SQLite, MySQL and PostgreSQL share `JdbcAgentDatabase`. What differs between them belongs in `SqlDialect` and the `schema/mcagents/*.sql` resources.
-- One tool contract: MCLibs `AgentTool`. `ToolRegistry#execute` is the only place a tool runs, and it turns every failure into an error text.
+- One tool contract: MCLibs `AgentTool`. `ToolRegistry#execute` is the only place a tool runs, and it turns every failure into an error text. A tool whose `needsConfirmation` is true waits in `ToolConfirmations` until its caller confirms it ([[0010-a-person-confirms-tool-calls]]).
+- `AgentManager` runs at most 5 agents a turn and 10 in a session. An `AgentTask` is stopped when it timed out or when the future of the request is done; `AgentWorkflow` checks that before each AI call and tool.
+- `Setup` creates the tables. It runs again on the next use when it failed.
 - Threads and Folia rules are in [[server-threading]].
 - The published API of this repository is `MCAgentsProvider` in `mcagents-common` and the events in `bukkit.event`. Everything else may change in any version ([[provider-scope]]).
 
 ## Build and Publishing
 
-- The root `build.gradle` applies `io.github.mcengine.build-logic` 0.5.0 from the Gradle Plugin Portal and sets only `pluginName` ([[0002-adopt-mcengine-convention-plugin]]). The plugin supplies the repositories, the server APIs, JUnit, the module dependencies of `bukkit`, the `plugin.yml` values and the shaded jar, so `api` has no build file.
+- The root `build.gradle` applies `io.github.mcengine.build-logic` 0.5.1 from the Gradle Plugin Portal and sets only `pluginName` ([[0002-adopt-mcengine-convention-plugin]]). The plugin supplies the repositories, the server APIs, JUnit, the module dependencies of `bukkit`, the `plugin.yml` values and the shaded jar, so `api` has no build file.
 - `api`, `common` and `bukkit` publish to the `MCPaimon/mcagents` GitHub Packages repository as `mcagents-{module}`. `tools` does not publish.
 - `./gradlew build` leaves the plugin at `build/libs/MCAgents-{version}.jar`.
 - `tools` does not publish because nothing outside this repository uses it. `common` publishes for the provider, and `api` because the POM of `common` names it.

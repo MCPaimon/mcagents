@@ -71,5 +71,5 @@ Whenever a prompt is saved with `create_prompt`, the plugin looks for
 registered tools that might fit it using a single AI call that sends only the
 candidate tool names and descriptions — one cheap request regardless of how
 many tools match. Every match is returned to the owner in one batched
-suggestion. Nothing is added automatically: the owner is asked first, and only
-the tools they confirm are applied via `add_prompt_tools`.
+suggestion. Nothing is added automatically: the owner asks the AI to add the
+ones they want, and confirms the `add_prompt_tools` call.

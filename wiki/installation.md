@@ -5,8 +5,8 @@
 There is one jar, `MCAgents-{version}.jar`, and it runs on SpigotMC, PaperMC and Folia.
 Download it from the GitHub release.
 
-MCAgents needs the [MCLibs](https://github.com/MCEngine/plugin-libs/releases)
-plugin, version 0.1.0 or newer. Without it the server does not load MCAgents.
+MCAgents needs the [MCLibs](https://github.com/MCEngine/mclibs/releases)
+plugin, version 0.7.0 or newer. Without it the server does not load MCAgents.
 
 Drop both jars into `plugins/`, start the server once so `plugins/MCAgents/` is
 created, then work through [Configuration](configuration.md).

@@ -13,26 +13,30 @@ import org.jetbrains.annotations.NotNull;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 
-/** Routes {@code /agents} to its two subcommands and completes it. */
+/** Routes {@code /agents} to its subcommands and completes it. */
 public final class AgentsCommand implements TabExecutor {
 
     private final TokenSubcommand token;
     private final ModelSubcommand model;
+    private final ConfirmSubcommand confirm;
 
     /**
      * Creates the command.
      *
-     * @param provider Keeps the keys and models.
+     * @param provider Keeps the models and the waiting tool calls.
+     * @param question Asks a player for a key.
      */
-    public AgentsCommand(MCAgentsProvider provider) {
-        this.token = new TokenSubcommand(provider);
+    public AgentsCommand(MCAgentsProvider provider, KeyQuestion question) {
+        this.token = new TokenSubcommand(question);
         this.model = new ModelSubcommand(provider);
+        this.confirm = new ConfirmSubcommand(provider);
     }
 
     @Override
     public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command, @NotNull String label, @NotNull String[] args) {
-        // Both subcommands need the base node as well as their own.
+        // Each subcommand needs the base node as well as its own.
         if (!Permissions.check(sender, Permissions.COMMAND)) {
             return true;
         }
@@ -40,12 +44,17 @@ public final class AgentsCommand implements TabExecutor {
         switch (args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT)) {
             case "token" -> {
                 if (Permissions.check(sender, Permissions.COMMAND_TOKEN)) {
-                    this.token.run(sender, caller, args);
+                    this.token.run(sender, args);
                 }
             }
             case "model" -> {
                 if (Permissions.check(sender, Permissions.COMMAND_MODEL)) {
                     this.model.run(sender, caller, args);
+                }
+            }
+            case "confirm" -> {
+                if (Permissions.check(sender, Permissions.COMMAND_CONFIRM)) {
+                    this.confirm.run(sender, caller, args);
                 }
             }
             default -> usage(sender);
@@ -56,10 +65,13 @@ public final class AgentsCommand implements TabExecutor {
     private static void usage(CommandSender sender) {
         sender.sendMessage(ChatColor.YELLOW + "--- MCAgents ---");
         if (sender.hasPermission(Permissions.COMMAND_TOKEN)) {
-            sender.sendMessage(ChatColor.WHITE + "/agents token set <openrouter api key> - Store your own OpenRouter API key");
+            sender.sendMessage(ChatColor.WHITE + "/agents token set - Store your own OpenRouter API key");
         }
         if (sender.hasPermission(Permissions.COMMAND_MODEL)) {
             sender.sendMessage(ChatColor.WHITE + "/agents model set <openrouter model> - Choose the OpenRouter model that answers you");
+        }
+        if (sender.hasPermission(Permissions.COMMAND_CONFIRM)) {
+            sender.sendMessage(ChatColor.WHITE + "/agents confirm <code> - Run a tool the AI wants to use for you");
         }
         if (sender.hasPermission(Permissions.COMMAND_VERSION)) {
             sender.sendMessage(ChatColor.WHITE + "/agents version check - Check for a newer version");
@@ -80,12 +92,12 @@ public final class AgentsCommand implements TabExecutor {
         }
         List<String> suggestions = List.of();
         if (args.length == 1) {
-            suggestions = subcommands;
+            suggestions = sender.hasPermission(Permissions.COMMAND_CONFIRM)
+                    ? Stream.concat(subcommands.stream(), Stream.of("confirm")).toList() : subcommands;
         } else if (subcommands.contains(args[0].toLowerCase(Locale.ROOT))) {
             if (args.length == 2) {
                 suggestions = List.of("set");
             } else if (args.length == 3 && args[0].equalsIgnoreCase("model") && args[1].equalsIgnoreCase("set")) {
-                // A key gets no completion: it is the caller's own secret.
                 suggestions = this.model.models();
             }
         }

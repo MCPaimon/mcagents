@@ -24,7 +24,7 @@ Not for sending a prompt to the AI.
 ```gradle
 repositories {
     maven {
-        url = 'https://maven.pkg.github.com/MCEngine/plugin-libs'
+        url = 'https://maven.pkg.github.com/MCEngine/mclibs'
         credentials {
             username = System.getenv('GITHUB_ACTOR')
             password = System.getenv('GITHUB_TOKEN')
@@ -33,9 +33,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.5.0'
-    compileOnly 'io.github.mcengine:plugin-libs-common:0.5.0'
-    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.5.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-common:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
 }
 ```
 
@@ -157,6 +157,7 @@ permissions:
 | `String getParametersJsonSchema()` | The JSON schema of the arguments, an `object`. |
 | `List<String> getCategories()` | Category ids. The AI picks categories first, so a tool whose categories are all unknown is not found. Existing ids: `account_management`, `system_management`, `admin`, `time`, `climate`. |
 | `String getPermission()` | The node that gates it. |
+| `boolean needsConfirmation()` | False unless you override it. Return true for a tool that installs, deletes or changes something that matters. |
 | `CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller)` | The text sent back to the AI. |
 
 `ToolCaller(String accountType, String accountUuid)` names the account. Use `ToolCaller.player(UUID playerUuid)` for something a player asked for and `ToolCaller.SERVER` for what the server does by itself. Another kind of owner, such as a town, is `new ToolCaller("town", townUuid.toString())`; the identifier must be a UUID.
@@ -177,7 +178,8 @@ The functions that register, on `io.github.mcengine.mclibs.api.agent.AgentServic
 ## Rules
 
 - MCAgents offers a tool to a player only when they are an operator or hold the node, and checks it again when the tool runs. The server may use every tool. A caller who is not online may use a tool only when its node has `default: true`.
-- A node nobody declared is open to everyone. Always declare it.
+- A node of your own that nobody declared is for operators only. Always declare it.
+- The AI reads text that players wrote, and may do what it says. A tool whose `needsConfirmation()` is true never runs when the AI calls it. MCAgents shows the player, or the console for the server, the tool and all its arguments, with a code that works once and for 2 minutes. `/agents confirm <code>` runs it, checks the permission again and shows the result to that person. The AI is only told that the call waits.
 - The node lets a player use the tool for themselves. When an argument names another player, check in `execute` that the caller may do that, and refuse when in doubt.
 - `execute` may run on any thread. Touch players and worlds only through the scheduler.
 - Report a problem as a text that starts with `Error:`. A tool that throws or fails does not stop the agent; it is told that the tool failed.

@@ -25,6 +25,11 @@ abstract class PromptTool implements AgentTool {
         return ToolAccess.defaultPermission(getName());
     }
 
+    @Override
+    public final boolean needsConfirmation() {
+        return true;
+    }
+
     /**
      * Warns about names that are not registered, so a typo is caught early.
      * They are still allowed: another plugin may register the tool later.

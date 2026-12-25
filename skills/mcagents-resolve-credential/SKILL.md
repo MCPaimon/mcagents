@@ -22,7 +22,7 @@ Tells which model answers a caller and whether they have an API key, so you can 
 ```gradle
 repositories {
     maven {
-        url = 'https://maven.pkg.github.com/MCEngine/plugin-libs'
+        url = 'https://maven.pkg.github.com/MCEngine/mclibs'
         credentials {
             username = System.getenv('GITHUB_ACTOR')
             password = System.getenv('GITHUB_TOKEN')
@@ -31,8 +31,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.5.0'
-    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.5.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
 }
 ```
 
@@ -84,7 +84,7 @@ public final class AiReadiness {
             return Optional.of("Choose a model first: /agents model set <model>");
         }
         return found.get().hasKey() ? Optional.empty()
-                : Optional.of("Store your key first: /agents token set <key>");
+                : Optional.of("Store your key first: /agents token set");
     }
 }
 ```
@@ -112,4 +112,4 @@ public final class AiReadiness {
 
 1. Without MCAgents, the text is `This server has no AI.`
 2. With MCAgents and no key, it asks for a key.
-3. After `/agents token set <key>`, nothing is missing.
+3. After `/agents token set`, nothing is missing.

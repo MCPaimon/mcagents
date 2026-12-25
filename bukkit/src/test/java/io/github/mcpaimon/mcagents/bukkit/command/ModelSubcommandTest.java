@@ -6,6 +6,7 @@ import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.tool.ToolConfirmations;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.Test;
@@ -35,7 +36,8 @@ class ModelSubcommandTest {
         Logger logger = Logger.getLogger("test");
         MCAgentsProvider provider = MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("a.db").toString()),
                 "a secret", new ProviderSettings(null, "", Map.of(), 1, 1),
-                new ToolRegistry(logger, (caller, tool) -> true, tool -> { }),
+                new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
+                        new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
                 new PromptRegistry(logger, Optional::empty, prompt -> { }), logger);
         try {

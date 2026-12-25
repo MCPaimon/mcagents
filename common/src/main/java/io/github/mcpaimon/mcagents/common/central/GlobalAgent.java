@@ -34,13 +34,15 @@ public final class GlobalAgent {
      * @param key      The API key the answer is paid with.
      * @param model    The model that answers; blank for the central server's choice.
      * @param apiUrl   The API the key belongs to; null for OpenRouter.
+     * @param includeLogs Whether the answer may use the log of the whole network.
      * @return A future holding the answer with its sources, or a text starting
      *         with {@code Error}. It never fails.
      */
-    public CompletableFuture<String> ask(String question, String key, String model, String apiUrl) {
+    public CompletableFuture<String> ask(String question, String key, String model, String apiUrl, boolean includeLogs) {
         JsonObject body = new JsonObject();
         body.addProperty("question", question);
         body.addProperty("token", key);
+        body.addProperty("include_logs", includeLogs);
         if (model != null && !model.isBlank()) {
             body.addProperty("model", model);
         }

@@ -15,8 +15,8 @@ updated: 2026-12-24
 
 ## Tech Stack
 
-- Java 25 toolchain, Gradle 9.9.4 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.5.0 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
-- MCLibs 0.5.0 (`plugin-libs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
+- Java 25 toolchain, Gradle 9.9.4 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.5.1 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
+- MCLibs 0.8.0 (`mclibs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
 - Spigot API (compileOnly), HikariCP, SQLite, MySQL, PostgreSQL and MongoDB storage backends (`common/`).
 - JUnit tests per module, run with `./gradlew test`.
 - Single version carrier: `project-version` in `gradle.properties`.
@@ -39,12 +39,13 @@ updated: 2026-12-24
 - Other plugins reach MCAgents through `MCAgentsProvider`, which it registers as the MCLibs `AgentService` and under its own class. See [Provider Scope](.agents/architecture/provider-scope.md).
 - `MCAgentsPlugin` holds only what the server calls and hands it to `MCAgentsLifecycle`. Put API in `MCAgentsProvider`, never in the plugin class.
 - `common/src/main/java/io/github/mcpaimon/mcagents/common/MCAgentsProvider.java` declares the whole API and holds no logic. `bukkit` reaches storage and the AI only through it. Tests enforce both. See [Module Structure](.agents/architecture/module-structure.md).
-- `/agents` has only `token` and `model`. No command here sends a prompt. See [Provider Scope](.agents/architecture/provider-scope.md).
+- `/agents` has only `token`, `model` and `confirm`. No command here sends a prompt. See [Provider Scope](.agents/architecture/provider-scope.md).
+- A tool that changes something that matters runs only after its caller confirmed it: [Decision 0010](.agents/decisions/0010-a-person-confirms-tool-calls.md).
 - `api`, `tools` and `common` stay pure Java with no Bukkit types.
 
 ## External Integrations
 
-- MCLibs (`MCEngine/plugin-libs`) holds the agent contract that MCAgents implements and every consumer, such as MCAgentsChat, calls: [Provider Scope](.agents/architecture/provider-scope.md).
+- MCLibs (`MCEngine/mclibs`) holds the agent contract that MCAgents implements and every consumer, such as MCAgentsChat, calls: [Provider Scope](.agents/architecture/provider-scope.md).
 - The MCEngine convention plugin and GitHub Actions supply the build and release pipeline: [Release Workflows](.agents/ci/release-workflows.md), [GitHub Packages Credentials](.agents/build/github-packages-credentials.md).
 
 ## Documentation

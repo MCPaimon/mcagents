@@ -17,6 +17,7 @@ import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 
 /** Answers requests: finds the key that pays, then runs a manager agent. */
@@ -70,20 +71,24 @@ public final class AgentRunner {
      *
      * @param request The request.
      * @return A future holding the answer. It fails when there is no key or the
-     *         AI could not answer.
+     *         AI could not answer. Completing or cancelling it stops the agents.
      */
     public CompletableFuture<AgentReply> send(AgentRequest request) {
         CompletableFuture<String> key = request.token().isBlank()
                 ? this.keys.resolve(request.caller()) : CompletableFuture.completedFuture(request.token());
-        return key.thenCompose(paying -> {
+        AtomicBoolean over = new AtomicBoolean();
+        CompletableFuture<AgentReply> answer = key.thenCompose(paying -> {
             if (paying.isBlank()) {
                 return CompletableFuture.failedFuture(new IllegalStateException(NO_KEY));
             }
             AgentTask session = new AgentTask(new ModelAccess(this.settings.url(), request.model(), paying),
-                    request.caller(), ConversationComposer.compose(request.history(), request.prompt()), request.tools());
+                    request.caller(), ConversationComposer.compose(request.history(), request.prompt()), request.tools(),
+                    over::get);
             return new AgentManager(this.client, this.workflow, this.settings, session, safe(request.progress())).run();
         }).thenApply(reply -> new AgentReply(reply.data(), reply.usage().prompt(), reply.usage().completion(),
                 reply.usage().total()));
+        answer.whenComplete((reply, error) -> over.set(true));
+        return answer;
     }
 
     /**

@@ -7,6 +7,7 @@ import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.common.central.CentralHttpClient;
 import io.github.mcengine.mclibs.common.central.CentralServerException;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
 
 import java.net.URLEncoder;
@@ -37,7 +38,7 @@ public final class CentralAgentDatabase implements AgentDatabase {
 
     @Override
     public CompletableFuture<Void> close() {
-        return CompletableFuture.runAsync(this.http::close);
+        return CompletableFuture.runAsync(this.http::close, Workers.POOL);
     }
 
     @Override

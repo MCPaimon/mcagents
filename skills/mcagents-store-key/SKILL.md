@@ -22,7 +22,7 @@ Stores the key an account pays its AI requests with. MCAgents encrypts it before
 ```gradle
 repositories {
     maven {
-        url = 'https://maven.pkg.github.com/MCEngine/plugin-libs'
+        url = 'https://maven.pkg.github.com/MCEngine/mclibs'
         credentials {
             username = System.getenv('GITHUB_ACTOR')
             password = System.getenv('GITHUB_TOKEN')
@@ -38,8 +38,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.5.0'
-    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.5.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
     compileOnly 'io.github.mcpaimon:mcagents-common:8.3.0'
 }
 ```
@@ -100,19 +100,19 @@ The provider exists only while MCAgents is enabled, so look it up on each use an
 On `io.github.mcpaimon.mcagents.common.MCAgentsProvider`:
 
 - `CompletableFuture<Void> saveKey(ToolCaller caller, String key)`: stores the key and replaces the earlier one. A blank key removes it.
-- `CompletableFuture<Boolean> hasKey(ToolCaller caller)`: false when there is none or it could not be read. No function returns the key.
+- `CompletableFuture<Boolean> hasKey(ToolCaller caller)`: false when there is none. No function returns the key.
 
 `ToolCaller(String accountType, String accountUuid)` names the account. Use `ToolCaller.player(UUID playerUuid)` for something a player asked for and `ToolCaller.SERVER` for what the server does by itself. Another kind of owner, such as a town, is `new ToolCaller("town", townUuid.toString())`; the identifier must be a UUID.
 
 ## Rules
 
 - Let a player change only their own key. Check a permission before you change the key of anyone else.
-- Never log the key, show it, keep it or put it into a command that other players can see.
+- Never log the key, show it or keep it. Never take it from a command: the server writes every command to its log. Ask for it in a chat message that you cancel.
 - A key stored for `ToolCaller.SERVER` is never used. The server pays with `agents.token` in the `config.yml` of MCAgents.
 
 ## Failures and Threads
 
-- `saveKey` fails when the key could not be encrypted, the database cannot be reached or the identifier is not a UUID.
+- `saveKey` fails when the key holds a space or an invisible character, when it could not be encrypted, and when the database cannot be reached or the identifier is not a UUID. `hasKey` fails for the last two.
 - The function returns at once and may be called on a game thread. The future completes on another thread, so go back through the scheduler before you touch a player, a world or an inventory. This also holds on Folia. Never call `join()` or `get()` on a game thread. The scheduler is `PlatformSchedulers.create(plugin)` in `io.github.mcengine.mclibs.bukkit.scheduler`: `runForEntity(player, task)`.
 
 ## Without the Plugin

@@ -5,8 +5,10 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /** Whose key a request spends: every caller type but the server has a key of its own. */
 class ApiKeyResolverTest {
@@ -40,10 +42,10 @@ class ApiKeyResolverTest {
     }
 
     @Test
-    @DisplayName("A store that fails never breaks the request it was resolving for")
-    void failingStoreResolvesToBlank() {
+    @DisplayName("A store that fails is not mistaken for an account without a key")
+    void failingStoreFails() {
         ApiKeyResolver down = new ApiKeyResolver("server-key",
                 caller -> CompletableFuture.failedFuture(new IllegalStateException("down")));
-        assertEquals("", down.resolve(new ToolCaller("player", "id")).join());
+        assertThrows(CompletionException.class, () -> down.resolve(new ToolCaller("player", "id")).join());
     }
 }

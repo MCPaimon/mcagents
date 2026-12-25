@@ -45,7 +45,7 @@ Builds every module with the Gradle wrapper, runs the tests and produces the uni
 > [!failure] `ProviderApiFileTest` fails
 > `MCAgentsProvider` holds logic. Each function only calls one class in `common` and returns the answer. Move the rest into that class.
 
-> [!failure] `401 Unauthorized` for `plugin-libs`
+> [!failure] `401 Unauthorized` for `mclibs`
 > `GITHUB_ACTOR` or `GITHUB_TOKEN` is not set, or the token has no `read:packages`.
 
 ## Related

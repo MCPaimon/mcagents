@@ -4,13 +4,9 @@ import urllib.request
 import urllib.parse
 
 def main():
-    if len(sys.argv) < 2:
-        print("Error: Missing JSON argument payload.")
-        return
-
     try:
-        # The Java plugin passes the AI's arguments as a JSON string in argv[1]
-        args = json.loads(sys.argv[1])
+        # The Java plugin writes the AI's arguments as JSON to standard input
+        args = json.loads(sys.stdin.buffer.read().decode('utf-8'))
         location = args.get("location", "Bangkok")
 
         # Encode location for URL safely (e.g., converting spaces to %20)

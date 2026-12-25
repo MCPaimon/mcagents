@@ -33,7 +33,7 @@ CREATE TABLE IF NOT EXISTS ai_log (
     account_uuid VARCHAR(36) NOT NULL,
     platform_id INT NOT NULL,
     model_id VARCHAR(255) NOT NULL,
-    chat_history TEXT NOT NULL,
+    chat_history MEDIUMTEXT NOT NULL,
     token_total_usage INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (account_type, account_uuid) REFERENCES accounts (account_type, account_uuid) ON DELETE RESTRICT,

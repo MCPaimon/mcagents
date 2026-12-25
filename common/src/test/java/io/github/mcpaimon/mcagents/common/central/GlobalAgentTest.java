@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -75,12 +76,13 @@ class GlobalAgentTest {
         status = 200;
         reply = "{\"answer\":\"Diamonds sit lowest at Y -59.\",\"sources\":[{\"type\":\"web\",\"title\":\"Wiki\",\"ref\":\"https://minecraft.wiki\"}],\"model\":\"m\",\"steps\":2,\"total_tokens\":10}";
 
-        String answer = client().ask("Where are diamonds?", "sk-or-player", "openrouter/free", null).join();
+        String answer = client().ask("Where are diamonds?", "sk-or-player", "openrouter/free", null, true).join();
 
         JsonObject sent = JsonParser.parseString(received.get()).getAsJsonObject();
         assertEquals("Where are diamonds?", sent.get("question").getAsString());
         assertEquals("sk-or-player", sent.get("token").getAsString());
         assertEquals("openrouter/free", sent.get("model").getAsString());
+        assertTrue(sent.get("include_logs").getAsBoolean());
         assertEquals("Bearer secret-token", authorization.get());
         assertEquals("Diamonds sit lowest at Y -59.\n\nSources:\n- [web] Wiki (https://minecraft.wiki)", answer);
     }
@@ -91,9 +93,10 @@ class GlobalAgentTest {
         status = 200;
         reply = "{\"answer\":\"ok\",\"sources\":[]}";
 
-        assertEquals("ok", client().ask("q", "k", " ", null).join());
+        assertEquals("ok", client().ask("q", "k", " ", null, false).join());
         assertTrue(!JsonParser.parseString(received.get()).getAsJsonObject().has("model"));
         assertTrue(!JsonParser.parseString(received.get()).getAsJsonObject().has("api_url"));
+        assertFalse(JsonParser.parseString(received.get()).getAsJsonObject().get("include_logs").getAsBoolean());
     }
 
     @Test
@@ -102,7 +105,7 @@ class GlobalAgentTest {
         status = 200;
         reply = "{\"answer\":\"ok\",\"sources\":[]}";
 
-        assertEquals("ok", client().ask("q", "k", null, "https://ai.example.com/v1").join());
+        assertEquals("ok", client().ask("q", "k", null, "https://ai.example.com/v1", false).join());
         assertEquals("https://ai.example.com/v1",
                 JsonParser.parseString(received.get()).getAsJsonObject().get("api_url").getAsString());
     }
@@ -113,7 +116,7 @@ class GlobalAgentTest {
         status = 502;
         reply = "{\"error\":{\"code\":\"ai_api_failed\",\"message\":\"The AI API failed.\"}}";
 
-        assertEquals("Error: The central server answered HTTP 502: The AI API failed.", client().ask("q", "k", null, null).join());
+        assertEquals("Error: The central server answered HTTP 502: The AI API failed.", client().ask("q", "k", null, null, false).join());
     }
 
     @Test
@@ -122,7 +125,7 @@ class GlobalAgentTest {
         int port = server.getAddress().getPort();
         server.stop(0);
 
-        String answer = agent("http://127.0.0.1:" + port, "t", 2).ask("q", "k", null, null).join();
+        String answer = agent("http://127.0.0.1:" + port, "t", 2).ask("q", "k", null, null, false).join();
 
         assertTrue(answer.startsWith("Error: Could not reach the central server"), answer);
     }

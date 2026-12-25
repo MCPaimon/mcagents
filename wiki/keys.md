@@ -10,13 +10,14 @@ not their permissions — decides which key is spent:
 
 | Caller type | Key spent | Where it comes from |
 |---|---|---|
-| `player` | That player's own key | Stored by `/agents token set <openrouter api key>`, encrypted in the database. |
+| `player` | That player's own key | Stored by `/agents token set`, encrypted in the database. |
 | `guild` | That guild's key | Stored under the guild's own identifier, exactly like a player's. |
 | `server` | `agents.token` | Read from `config.yml` on every start; never stored in the database. |
 | anything else | That owner's own key | Read from storage under its own type and identifier. |
 
 A caller with no key resolves to a blank key rather than to an error, and the
 request that needed it reports "no API key" instead of failing somewhere deeper.
+When the database cannot be read, the request reports that instead.
 
 ## What runs as the server
 

@@ -7,9 +7,15 @@ import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.regex.Pattern;
 
 /** Every saved prompt: the server's own, and each account's from the database. */
 public final class SavedPrompts implements PromptLibrary {
+
+    /** What an account may store: the AI writes prompts for players, so there has to be an end. */
+    private static final int MAX_PROMPTS = 50;
+    private static final int MAX_LENGTH = 4000;
+    private static final Pattern ID = Pattern.compile("[a-z0-9_-]{1,64}");
 
     private final PromptRegistry serverPrompts;
     private final AccountPrompts accountPrompts;
@@ -67,15 +73,30 @@ public final class SavedPrompts implements PromptLibrary {
      *
      * @param caller The server or an account.
      * @param prompt The prompt.
-     * @return A future holding false when the id is taken.
+     * @return A future holding false when the id is taken. It fails when the
+     *         prompt of an account is over a limit.
      */
     public CompletableFuture<Boolean> create(ToolCaller caller, SavedPrompt prompt) {
         if (caller.isServer()) {
             return CompletableFuture.completedFuture(this.serverPrompts.register(prompt));
         }
-        return this.accountPrompts.get(caller, prompt.id()).thenCompose(existing -> existing.isPresent()
-                ? CompletableFuture.completedFuture(false)
-                : this.accountPrompts.add(caller, prompt).thenApply(saved -> true));
+        if (prompt.id() == null || !ID.matcher(prompt.id()).matches()) {
+            return refused("The id of a prompt has 1 to 64 lower case letters, digits, '_' or '-'.");
+        }
+        if (prompt.prompt().length() > MAX_LENGTH) {
+            return refused("A prompt has at most " + MAX_LENGTH + " characters.");
+        }
+        return this.accountPrompts.all(caller).thenCompose(own -> {
+            if (own.stream().anyMatch(existing -> existing.id().equals(prompt.id()))) {
+                return CompletableFuture.completedFuture(false);
+            }
+            return own.size() >= MAX_PROMPTS ? refused("You already have " + MAX_PROMPTS + " prompts, which is the limit.")
+                    : this.accountPrompts.add(caller, prompt).thenApply(saved -> true);
+        });
+    }
+
+    private static CompletableFuture<Boolean> refused(String reason) {
+        return CompletableFuture.failedFuture(new IllegalArgumentException(reason));
     }
 
     /**

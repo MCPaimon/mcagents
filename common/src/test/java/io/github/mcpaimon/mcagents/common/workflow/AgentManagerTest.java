@@ -9,6 +9,7 @@ import io.github.mcpaimon.mcagents.common.client.ModelClient;
 import io.github.mcpaimon.mcagents.common.client.ModelReply;
 import io.github.mcpaimon.mcagents.common.client.ToolCall;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.tool.ToolConfirmations;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import org.junit.jupiter.api.Test;
 
@@ -20,6 +21,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import java.util.logging.Logger;
+import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -97,10 +99,11 @@ class AgentManagerTest {
     private static ModelReply<String> run(ModelClient client, ProviderSettings settings, String model, String prompt,
                                           Consumer<String> progress) {
         Logger logger = Logger.getLogger("test");
-        AgentWorkflow workflow = new AgentWorkflow(client, new ToolRegistry(logger, (caller, tool) -> true, tool -> { }),
+        AgentWorkflow workflow = new AgentWorkflow(client, new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
+                        new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }), settings.maxIterations());
         AgentTask session = new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", model, "key"),
-                new ToolCaller("player", "uuid"), prompt, null);
+                new ToolCaller("player", "uuid"), prompt, null, () -> false);
         return new AgentManager(client, workflow, settings, session, progress).run().join();
     }
 
@@ -176,6 +179,19 @@ class AgentManagerTest {
         assertTrue(response.data().contains("done: answer now"));
         assertTrue(response.data().contains("Timeout: worker 'slow' did not finish its task within 1s, so it has no answer."));
         assertTrue(progress.contains("slow timed out after 1s."));
+    }
+
+    @Test
+    void aSessionNeverHasMoreThanTenAgentsAndFiveAtOnce() {
+        ScriptedClient client = new ScriptedClient();
+        for (int turn = 0; turn < 5; turn++) {
+            String prefix = "t" + turn + "-";
+            client.turn(IntStream.range(0, 8).mapToObj(i -> spawn(prefix + i, "executor", "text", prefix + i)).toArray(ToolCall[]::new));
+        }
+        ModelReply<String> response = run(client, Integer.MAX_VALUE);
+        assertEquals(10, client.agentModels.size());
+        assertEquals(2, client.managerCalls);
+        assertTrue(response.data().contains("only the first 5 agents of a turn run"));
     }
 
     @Test

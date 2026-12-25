@@ -8,7 +8,7 @@ metadata:
 
 # Guard the Key Tools of MCAgents
 
-MCAgents fires an event before one of its own AI tools touches a key or adds a model. Your listener can cancel it and tell the AI why.
+MCAgents fires an event before one of its own AI tools touches a key or adds a model. The person has already confirmed the call then, except for `get_token`. Your listener can cancel it and tell them why.
 
 ## When to Use
 
@@ -24,7 +24,7 @@ The events are not fired for the `/agents` command or for calls from another plu
 ```gradle
 repositories {
     maven {
-        url = 'https://maven.pkg.github.com/MCEngine/plugin-libs'
+        url = 'https://maven.pkg.github.com/MCEngine/mclibs'
         credentials {
             username = System.getenv('GITHUB_ACTOR')
             password = System.getenv('GITHUB_TOKEN')
@@ -40,7 +40,7 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.5.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
     compileOnly 'io.github.mcpaimon:mcagents-bukkit:8.3.0'
 }
 ```

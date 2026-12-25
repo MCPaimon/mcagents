@@ -11,7 +11,7 @@ source-paths:
   - common/src/test/java/
   - bukkit/src/test/java/
   - tools/src/test/java/
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # Test Suites
@@ -22,16 +22,16 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 
 | Path | Tests |
 |---|---|
-| `common/src/test/java/io/github/mcpaimon/mcagents/common/` | `ArchitectureBoundaryTest`, `ProviderApiFileTest`, `DatabaseContractTest`, `SQLiteSharedAccountsTest`, `OpenRouterPlatformTest` |
+| `common/src/test/java/io/github/mcpaimon/mcagents/common/` | `ArchitectureBoundaryTest`, `ProviderApiFileTest`, `DatabaseContractTest`, `SetupTest`, `SQLiteSharedAccountsTest`, `OpenRouterPlatformTest` |
 | `common/.../account/` | `ApiKeyResolverTest`, `AccountStoreTest` |
 | `common/.../central/` | `CentralAgentDatabaseTest`, `GlobalAgentTest` |
-| `common/.../tool/` | `ToolRegistryTest` |
+| `common/.../tool/` | `ToolRegistryTest`, `ToolConfirmationsTest` |
 | `common/.../workflow/` | `AgentManagerTest`, `ToolAccessFilteringTest`, with the fake model client `ScriptedAnswers` |
 | `bukkit/src/test/java/io/github/mcpaimon/mcagents/bukkit/` | `MCAgentsProviderTest` |
 | `bukkit/.../config/` | `ProviderConfigTest`, `ModalityFilesTest`, `TokenSecretTest` |
-| `bukkit/.../command/` | `ModelSubcommandTest` |
+| `bukkit/.../command/` | `ModelSubcommandTest`, `KeyQuestionTest` |
 | `bukkit/.../storage/` | `PromptFileTest` |
-| `bukkit/.../tools/` | `GetTokenToolTest` |
+| `bukkit/.../tools/` | `GetTokenToolTest`, `BukkitToolAccessTest` |
 | `bukkit/.../tools/script/` | `ScriptFolderTest` |
 | `tools/src/test/java/io/github/mcpaimon/mcagents/tools/agent/` | `SpawnAgentToolTest` |
 

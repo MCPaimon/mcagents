@@ -22,7 +22,7 @@ Sends a prompt to an agent of MCAgents and gets the answer. The agent may use th
 ```gradle
 repositories {
     maven {
-        url = 'https://maven.pkg.github.com/MCEngine/plugin-libs'
+        url = 'https://maven.pkg.github.com/MCEngine/mclibs'
         credentials {
             username = System.getenv('GITHUB_ACTOR')
             password = System.getenv('GITHUB_TOKEN')
@@ -31,9 +31,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.5.0'
-    compileOnly 'io.github.mcengine:plugin-libs-common:0.5.0'
-    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.5.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-common:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
 }
 ```
 
@@ -45,7 +45,7 @@ depend: [MCLibs]
 softdepend: [MCAgents]
 ```
 
-- Each caller pays with a key of their own. A player stores one with `/agents token set <key>`. The server uses `agents.token` in the `config.yml` of MCAgents.
+- Each caller pays with a key of their own. A player stores one with `/agents token set`. The server uses `agents.token` in the `config.yml` of MCAgents.
 
 ## Steps
 
@@ -132,6 +132,7 @@ final class Conversation {
 The types are in `io.github.mcengine.mclibs.api.agent`.
 
 - `CompletableFuture<AgentReply> send(AgentRequest request)`. `AgentReply(String content, int promptTokens, int completionTokens, int totalTokens)`.
+- Cancel the future of `send`, or give it a timeout with `orTimeout`, to stop the agents. They spend no more then.
 - `CompletableFuture<Optional<AgentCredential>> resolveCredential(ToolCaller caller)`. `AgentCredential(String model, boolean hasKey)`: the model of the caller, or empty when there is none.
 - `CompletableFuture<Void> log(ToolCaller caller, String model, String transcript, int totalTokens)`. It fails when the model is not registered with MCAgents.
 - `ChatTurn(String role, String content)`: `role` is `user` or `assistant`.
@@ -160,4 +161,4 @@ The types are in `io.github.mcengine.mclibs.api.agent`.
 
 1. Without MCAgents, ask. The player reads that the server has no AI, and the log has no error.
 2. With MCAgents and no key, ask. The player reads that a token is needed.
-3. Store a key with `/agents token set <key>` and ask. The answer appears.
+3. Store a key with `/agents token set` and ask. The answer appears.

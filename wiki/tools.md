@@ -12,12 +12,23 @@ The four token tools act on the caller's own account freely; aiming one at
 another account requires OP or `mcpaimon.mcagents.admin.token`. See
 [Commands and permissions](commands.md#admin-nodes).
 
-- `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into `prompts.json`; players save personal prompts into the database. After saving, fitting tools may be suggested (see [Prompts](prompts.md)) but are never added automatically.
-- `add_prompt_tools`: Adds owner-confirmed tools to an existing prompt — `prompts.json` for the server, the account's database prompt for players. Tools are only added, never removed.
+- `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into `prompts.json`; players save personal prompts into the database. After saving, fitting tools may be suggested (see [Prompts](prompts.md)) but are never added automatically. An account has at most 50 prompts of 4000 characters, with ids of 1 to 64 lower case letters, digits, `_` or `-`.
+- `add_prompt_tools`: Adds tools to an existing prompt: `prompts.json` for the server, the account's database prompt for players. Tools are only added, never removed.
 - `ask_global`: Asks the central server's own agent a question (see [Two brains](#two-brains-ask_global)). Registered only when `database.type` is `central`.
+
+All of them except `get_token` and `ask_global` [wait for you](#tools-that-wait-for-you).
 
 See [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the rules and template for
 creating new tools.
+
+## Tools that wait for you
+
+The AI reads text that players wrote: chat, signs, stories, logs. Such a text can tell it to
+use a tool. A tool whose `needsConfirmation()` is true never runs when the AI calls it. MCAgents shows the player, or the console for the server, the tool and all its arguments, with a code that works once and for 2 minutes. `/agents confirm <code>` runs it, checks the permission again and shows the result to that person. The AI is only told that the call waits.
+
+Only the caller the AI acted for can confirm. At most 5 calls wait for one person, and a call whose
+arguments are too long to show is refused. API keys in the arguments are shown shortened. If you did
+not ask for what you see, do nothing.
 
 ## Tool permissions
 
@@ -40,11 +51,12 @@ refused with `Error: Access Denied`.
   children of `mcpaimon.mcagents.tool.*`), except `create_model`, which uses
   `mcpaimon.mcagents.admin.model` (`default: op`).
 - A plugin chooses who gets its tools by declaring their nodes in its
-  `plugin.yml`. A node nobody declared is registered by MCAgents with
-  `default: true`, so the tool stays available to players until a server denies
-  its node.
+  `plugin.yml`. A node nobody declared is registered by MCAgents: with
+  `default: true` when it is `mcpaimon.mcagents.tool.<tool_name>`, and with
+  `default: op` when the tool names a node of its own.
 - A script tool takes an optional `[PERMISSION]:` line in its Markdown
-  definition; without one it uses `mcpaimon.mcagents.tool.<name>`.
+  definition, which keeps it for operators and players who hold that node;
+  without one it uses `mcpaimon.mcagents.tool.<name>`, which everyone has.
 
 ## Two brains: `ask_global`
 
@@ -58,8 +70,10 @@ the central server) and a web search.
 `ask_global(question)` hands one question from the first brain to the second,
 with the caller's own OpenRouter key and model, at
 `POST /api/mcagents/ask_global`. The central server spends that key for the one
-request and never stores it, so the tool is open to every caller with no OP
-check. When `openrouter.url` points at another service, that URL goes along as
+request and never stores it, so the tool is open to every caller. The log holds
+what every player wrote, so it is searched only for the server and for players
+who hold `mcvassago.mclog.search`; everyone else gets answers from the
+knowledge pages and the web. When `openrouter.url` points at another service, that URL goes along as
 `api_url` (see [Configuration](configuration.md#your-own-openrouter-compatible-service)). The answer comes back with its sources, for the local agent to use. It
 is listed under the `knowledge` category, which is added to `categories.json`
 the first time it is registered.
@@ -77,6 +91,11 @@ A definition carries `[NAME]:`, `[DESCRIPTION]:`, `[CATEGORIES]:` and
 `[SCHEMA]:`, and may carry `[PERMISSION]:` to gate the tool on a node of the
 server's choosing.
 
+The script reads the arguments the AI chose from its standard input, as one JSON
+object, and what it prints is the answer. Read them with a JSON parser and never
+put them into a shell command: a player can ask the AI for any text. A script is
+stopped after 30 seconds, and the AI gets at most 64 KB of its output.
+
 ## Managers and agents
 
 Every prompt runs in a session of its own, with a **manager** agent that never
@@ -86,12 +105,12 @@ offered only two tools:
 - `spawn_agent` — hands one task to a new agent. It takes `agent-id` (unique
   within the session, so a problem can always be traced to one agent), `type`,
   `modality` and `task`. Several calls in one turn run their agents in
-  parallel.
+  parallel: at most 5 a turn, and 10 in a session.
 - `finish_task` — ends the session once the agents' reports answer the prompt.
 
 Each agent runs the tool workflow below on its own task, and answers only the
 manager. An agent that passes `worker_timeout` (see
-[Configuration](configuration.md#the-workflow)) answers with a timeout message
+[Configuration](configuration.md#the-workflow)) is stopped and answers with a timeout message
 instead, so the final answer can mix answers and timeouts. The manager reads the reports, assigns more work if anything is
 missing, and writes the final answer. If its first round assigns nothing, the
 whole prompt goes to one `executor` agent. A caller can pass a progress

@@ -1,37 +1,28 @@
 package io.github.mcpaimon.mcagents.bukkit.command;
 
-import io.github.mcengine.mclibs.api.agent.ToolCaller;
-import io.github.mcengine.mclibs.common.text.ErrorText;
-import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
-import java.util.Arrays;
-
-/** {@code /agents token set <key>}: stores the sender's own API key. */
+/** {@code /agents token set}: asks the sender for an API key of their own. */
 final class TokenSubcommand {
 
-    private final MCAgentsProvider provider;
+    private final KeyQuestion question;
 
-    TokenSubcommand(MCAgentsProvider provider) {
-        this.provider = provider;
+    TokenSubcommand(KeyQuestion question) {
+        this.question = question;
     }
 
-    void run(CommandSender sender, ToolCaller caller, String[] args) {
-        boolean set = args.length >= 3 && args[1].equalsIgnoreCase("set");
-        if (set && caller.isServer()) {
+    void run(CommandSender sender, String[] args) {
+        if (args.length < 2 || !args[1].equalsIgnoreCase("set")) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents token set");
+        } else if (!(sender instanceof Player player)) {
             sender.sendMessage(ChatColor.RED + "[MCAgents] The server's key is not stored here. Set 'agents.token' in config.yml instead.");
-            return;
+        } else if (args.length > 2) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] The key was not saved. The server writes every command to its log,"
+                    + " so delete that key at https://openrouter.ai/keys, make a new one and type only /agents token set.");
+        } else {
+            this.question.ask(player);
         }
-        // Everything after 'set' is the key, so a key carrying a space is
-        // stored whole rather than silently truncated.
-        String key = set ? String.join(" ", Arrays.copyOfRange(args, 2, args.length)).trim() : "";
-        if (key.isEmpty()) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents token set <openrouter api key>");
-            return;
-        }
-        this.provider.saveKey(caller, key).whenComplete((saved, error) -> sender.sendMessage(error == null
-                ? ChatColor.GREEN + "[MCAgents] Your OpenRouter API key has been saved."
-                : ChatColor.RED + "[MCAgents] Error: Failed to save the key. " + ErrorText.of(error)));
     }
 }

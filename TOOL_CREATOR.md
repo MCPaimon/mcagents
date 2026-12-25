@@ -9,7 +9,7 @@ A tool implements `AgentTool`, an interface of the MCLibs plugin. Always import 
 ```gradle
 repositories {
     maven {
-        url = 'https://maven.pkg.github.com/MCEngine/plugin-libs'
+        url = 'https://maven.pkg.github.com/MCEngine/mclibs'
         credentials {
             username = System.getenv('GITHUB_ACTOR')
             password = System.getenv('GITHUB_TOKEN')
@@ -19,11 +19,11 @@ repositories {
 
 dependencies {
     // AgentTool and ToolCaller (pure Java, no platform types)
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.5.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
     // ToolArguments, which reads what the AI passed
-    compileOnly 'io.github.mcengine:plugin-libs-common:0.5.0'
+    compileOnly 'io.github.mcengine:mclibs-common:0.8.0'
     // AgentServices, which registers the tools
-    compileOnly 'io.github.mcengine:plugin-libs-bukkit:0.5.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
 }
 ```
 
@@ -38,7 +38,8 @@ In `plugin.yml`, add `depend: [MCLibs]` and `softdepend: [MCAgents]`.
   - `getDescription()`: what the tool does, written for the AI model.
   - `getParametersJsonSchema()`: a valid JSON schema string for the arguments.
   - `getCategories()`: category IDs from `categories.json`. Add your own with `AgentService#registerCategory`.
-  - `getPermission()`: the node a player needs before the tool is offered to the AI or run for them (operators always pass, the server is never restricted). Declare the node in your `plugin.yml` with `default: true` for player tools or `default: op` for admin tools. A built-in tool returns `ToolAccess.defaultPermission(getName())`, which is `mcpaimon.mcagents.tool.<name>`.
+  - `getPermission()`: the node a player needs before the tool is offered to the AI or run for them (operators always pass, the server is never restricted). Declare the node in your `plugin.yml` with `default: true` for player tools or `default: op` for admin tools. A node of your own that nobody declared is for operators. A built-in tool returns `ToolAccess.defaultPermission(getName())`, which is `mcpaimon.mcagents.tool.<name>`.
+  - `needsConfirmation()`: return `true` for a tool that installs, deletes or changes something that matters. The person is then shown each call and has to type `/agents confirm <code>` before it runs. The default is `false`.
   - `execute(Map<String, Object> arguments, ToolCaller caller)`: the tool logic; returns a `CompletableFuture<String>`. It may run on any thread, so never touch the world or an inventory in it directly.
 - A tool reports a problem as a text that starts with `Error:`, so the AI can act on it. A tool that throws or whose future fails does not break the run; the AI is told that it failed.
 - `AdminAccess` is package private to the built-in tools. A tool in another plugin implements the same fail closed OP and permission checks itself.

@@ -22,7 +22,7 @@ GitHub Packages access uses exactly two environment variables, which GitHub Acti
 | `GITHUB_ACTOR` | Username. |
 | `GITHUB_TOKEN` | Password or token. |
 
-The convention plugin reads them to publish the library modules to the `MCPaimon/mcagents` package repository. A build needs them too: `packageRepositories` in `build.gradle` names `MCEngine/plugin-libs`, and GitHub Packages answers no anonymous request, so the token needs `read:packages`.
+The convention plugin reads them to publish the library modules to the `MCPaimon/mcagents` package repository. A build needs them too: `packageRepositories` in `build.gradle` names `MCEngine/mclibs`, and GitHub Packages answers no anonymous request, so the token needs `read:packages`.
 
 ## Rules and Invariants
 

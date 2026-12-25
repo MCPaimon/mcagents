@@ -23,7 +23,7 @@ final class CreatePromptTool extends PromptTool {
 
     @Override
     public String getDescription() {
-        return "Creates and saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into prompts.json; players save personal prompts into the database. Existing prompt ids are never overwritten. The result may include a batched suggestion of fitting tools; they are not added automatically and require the owner's confirmation.";
+        return "Creates and saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into prompts.json; players save personal prompts into the database. Existing prompt ids are never overwritten. The owner confirms the call and is then shown other tools that might fit.";
     }
 
     @Override
@@ -65,7 +65,6 @@ final class CreatePromptTool extends PromptTool {
     private CompletableFuture<String> withSuggestions(String saved, SavedPrompt prompt, ToolCaller caller) {
         return this.provider.suggestTools(caller, prompt).thenApply(suggested -> suggested.isEmpty() ? saved
                 : saved + " Suggestion: these registered tools might fit this prompt: " + ToolNames.join(suggested)
-                        + ". They were NOT added. Ask the owner whether to add any of them, and only call add_prompt_tools for prompt '"
-                        + prompt.id() + "' after the owner confirms; do not add them on your own.");
+                        + ". They were not added. Ask the AI to add the ones you want to the prompt '" + prompt.id() + "'.");
     }
 }

@@ -7,6 +7,7 @@ import io.github.mcpaimon.mcagents.common.client.ModelClient;
 import io.github.mcpaimon.mcagents.common.client.ModelReply;
 import io.github.mcpaimon.mcagents.common.client.ToolCall;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.tool.ToolConfirmations;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import io.github.mcpaimon.mcagents.tools.ToolAccess;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -51,7 +53,7 @@ class ToolAccessFilteringTest {
     }
 
     /** Records what the funnel offered, and selects everything it is offered. */
-    private static final class RecordingClient implements ModelClient {
+    private static class RecordingClient implements ModelClient {
         final List<Map<String, String>> offeredCategories = new CopyOnWriteArrayList<>();
         final List<List<String>> offeredTools = new CopyOnWriteArrayList<>();
         final List<ToolCall> callsToMake;
@@ -87,11 +89,12 @@ class ToolAccessFilteringTest {
     }
 
     private static AgentTask task(List<AgentTool> tools) {
-        return new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key"), PLAYER, "p", tools);
+        return new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key"), PLAYER, "p", tools, () -> false);
     }
 
     private static ToolRegistry registry(ToolAccess access, AgentTool... tools) {
-        ToolRegistry registry = new ToolRegistry(LOGGER, access, tool -> { });
+        ToolRegistry registry = new ToolRegistry(LOGGER, access, tool -> { },
+                        new ToolConfirmations((asked, code, lines) -> false));
         for (AgentTool tool : tools) {
             registry.register(tool);
         }
@@ -185,6 +188,23 @@ class ToolAccessFilteringTest {
         List<String> offered = client.offeredTools.getFirst();
         assertTrue(offered.contains("get_balance"));
         assertFalse(offered.contains("install_plugin"));
+    }
+
+    @Test
+    void aStoppedAgentRunsNoToolButReportsItsTokens() {
+        AtomicBoolean stopped = new AtomicBoolean();
+        RecordingClient client = new RecordingClient(new ToolCall("get_balance", Map.of())) {
+            @Override
+            public CompletableFuture<ModelReply<List<ToolCall>>> decideTools(ModelAccess access, String prompt, List<AgentTool> tools) {
+                stopped.set(true);
+                return super.decideTools(access, prompt, tools);
+            }
+        };
+        AgentWorkflow workflow = new AgentWorkflow(client, registry((caller, tool) -> true), categories(), 3);
+        ModelReply<String> response = workflow.run(new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key"),
+                PLAYER, "p", List.of(BALANCE), stopped::get)).join();
+        assertEquals("", response.data());
+        assertEquals(1, response.usage().total());
     }
 
     @Test

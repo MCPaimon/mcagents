@@ -3,13 +3,14 @@ name: History Index
 description: Reverse-chronological index of all change records for the mcagents repository.
 tags:
   - agents/history
-updated: 2026-12-24
+updated: 2026-12-25
 ---
 
 # History Index
 
 ## 2026
 
+- 2026-12-25: [[2026-12-25-security-audit|Security Audit]]
 - 2026-12-24: [[2026-12-24-run-by-default|Run by Default]]
 - 2026-12-24: [[2026-12-24-server-jar-in-bukkit|Server Jar in bukkit]]
 - 2026-12-24: [[2026-12-24-version-check|Plugin Class and Version Check]]

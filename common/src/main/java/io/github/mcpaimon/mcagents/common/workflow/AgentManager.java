@@ -4,6 +4,7 @@ import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcengine.mclibs.common.text.ErrorText;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
+import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.client.ModelClient;
 import io.github.mcpaimon.mcagents.common.client.ModelReply;
 import io.github.mcpaimon.mcagents.common.client.TokenUsage;
@@ -15,6 +16,7 @@ import io.github.mcpaimon.mcagents.tools.agent.SpawnAgentTool;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
@@ -44,6 +46,9 @@ final class AgentManager {
 
     private static final String NO_REPORTS = "No agents reported anything.";
     private static final int TASK_PREVIEW = 80;
+    /** How many agents may work at once, and in one session. */
+    private static final int MAX_PER_ROUND = 5;
+    private static final int MAX_AGENTS = 10;
 
     private final ModelClient client;
     private final AgentWorkflow workflow;
@@ -80,7 +85,10 @@ final class AgentManager {
 
     /** Makes one round of assignments, then answers or goes round again with the reports. */
     private CompletableFuture<ModelReply<String>> round(int iteration, String reports) {
-        if (iteration >= this.settings.maxIterations()) {
+        if (this.session.isStopped()) {
+            return CompletableFuture.failedFuture(new CancellationException("The request was given up."));
+        }
+        if (iteration >= this.settings.maxIterations() || this.usedIds.size() >= MAX_AGENTS) {
             return answer(reports);
         }
         return this.client.decideTools(this.session.access(), managerPrompt(reports), this.controlTools)
@@ -105,7 +113,9 @@ final class AgentManager {
 
     /** Runs the assignments of one round in parallel and joins the reports in order. */
     private CompletableFuture<String> assign(List<ToolCall> spawns) {
-        List<CompletableFuture<String>> reports = spawns.stream().map(call -> {
+        String skipped = spawns.size() <= MAX_PER_ROUND ? "" : "Error: only the first " + MAX_PER_ROUND
+                + " agents of a turn run. Spawn the others in the next turn.\n";
+        List<CompletableFuture<String>> reports = spawns.stream().limit(MAX_PER_ROUND).map(call -> {
             Map<String, Object> arguments = call.arguments();
             String label = "--- Report from agent '" + arguments.getOrDefault(SpawnAgentTool.AGENT_ID, "?") + "' ("
                     + arguments.getOrDefault(SpawnAgentTool.TYPE, "?") + ", "
@@ -113,11 +123,14 @@ final class AgentManager {
             return this.spawnAgent.execute(arguments, this.session.caller()).thenApply(report -> label + report + "\n");
         }).toList();
         return CompletableFuture.allOf(reports.toArray(CompletableFuture[]::new)).thenApply(done ->
-                reports.stream().map(CompletableFuture::join).collect(Collectors.joining()));
+                reports.stream().map(CompletableFuture::join).collect(Collectors.joining()) + skipped);
     }
 
     /** Runs one agent on its own task; the report says why when there is no answer. */
     private CompletableFuture<String> spawn(String agentId, AGENT_TYPE type, Modality modality, String task) {
+        if (this.usedIds.size() >= MAX_AGENTS) {
+            return CompletableFuture.completedFuture("Error: a session has at most " + MAX_AGENTS + " agents.");
+        }
         if (!this.usedIds.add(agentId)) {
             return CompletableFuture.completedFuture("Error: agent-id '" + agentId
                     + "' is already used in this session. Spawn the agent again with a new agent-id.");
@@ -125,14 +138,17 @@ final class AgentManager {
         this.progress.accept("Assigned " + agentId + " (" + type.key() + ", " + modality.key() + "): " + preview(task));
 
         // Whichever settles first wins: the agent's answer, its failure, or
-        // the timeout. A late answer after a timeout is dropped, so the
-        // manager never hears from that agent twice. The winner reports
+        // the timeout. A timeout also stops the agent: it finishes no other call
+        // and its late answer is dropped, but its tokens count. The winner reports
         // progress and counts tokens before completing, because completing
         // can run the manager's final answer on this same thread.
         CompletableFuture<String> report = new CompletableFuture<>();
         AtomicBoolean settled = new AtomicBoolean();
-        this.workflow.run(assignment(type, modality, task)).whenComplete((reply, error) -> {
+        this.workflow.run(assignment(type, modality, task, settled)).whenComplete((reply, error) -> {
             if (!settled.compareAndSet(false, true)) {
+                if (error == null) {
+                    count(reply.usage());
+                }
                 return;
             }
             if (error == null) {
@@ -147,7 +163,7 @@ final class AgentManager {
         });
         int seconds = this.settings.workerTimeoutSeconds();
         if (seconds > 0) {
-            CompletableFuture.delayedExecutor(seconds, TimeUnit.SECONDS).execute(() -> {
+            CompletableFuture.delayedExecutor(seconds, TimeUnit.SECONDS, Workers.POOL).execute(() -> {
                 if (settled.compareAndSet(false, true)) {
                     this.progress.accept(agentId + " timed out after " + seconds + "s.");
                     report.complete("Timeout: worker '" + agentId + "' did not finish its task within " + seconds
@@ -159,14 +175,14 @@ final class AgentManager {
     }
 
     /** A text agent runs on the caller's model, any other on the model set for its modality. */
-    private AgentTask assignment(AGENT_TYPE type, Modality modality, String task) {
+    private AgentTask assignment(AGENT_TYPE type, Modality modality, String task, AtomicBoolean settled) {
         String model = modality == Modality.TEXT ? "" : this.settings.model(modality);
         return new AgentTask(model.isBlank() ? this.session.access() : this.session.access().withModel(model),
                 this.session.caller(),
                 "You are a " + type.key() + " agent: " + type.description()
                         + " Your manager assigned you the task below. Complete it, using tools when they help, "
                         + "and answer only with the result for your manager.\n\nTask:\n" + task,
-                this.session.tools());
+                this.session.tools(), () -> settled.get() || this.session.isStopped());
     }
 
     private CompletableFuture<ModelReply<String>> answer(String reports) {
