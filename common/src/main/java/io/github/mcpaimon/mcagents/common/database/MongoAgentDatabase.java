@@ -14,6 +14,7 @@ import com.mongodb.client.model.Updates;
 import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
 import org.bson.Document;
 import org.bson.conversions.Bson;
@@ -32,7 +33,7 @@ public final class MongoAgentDatabase implements AgentDatabase {
     private final MongoClient client;
     private final MongoDatabase database;
     /** Completes once the indexes exist; every call waits for it. */
-    private final CompletableFuture<Void> ready;
+    private final Setup setup;
 
     /**
      * Connects to MongoDB.
@@ -43,13 +44,13 @@ public final class MongoAgentDatabase implements AgentDatabase {
     public MongoAgentDatabase(String uri, String databaseName) {
         this.client = MongoClients.create(uri);
         this.database = this.client.getDatabase(databaseName);
-        this.ready = CompletableFuture.runAsync(this::createIndexes);
+        this.setup = new Setup(this::createIndexes);
     }
 
     @Override
     public CompletableFuture<Void> close() {
         // Closing under the setup that still runs would cut it off halfway.
-        return this.ready.handle((done, error) -> null).thenRunAsync(this.client::close);
+        return this.setup.ended().thenRunAsync(this.client::close, Workers.POOL);
     }
 
     @Override
@@ -207,7 +208,7 @@ public final class MongoAgentDatabase implements AgentDatabase {
     }
 
     private <T> CompletableFuture<T> run(Supplier<T> work) {
-        return this.ready.thenApplyAsync(done -> work.get());
+        return this.setup.done().thenApplyAsync(done -> work.get(), Workers.POOL);
     }
 
     private static SavedPrompt prompt(Document row) {

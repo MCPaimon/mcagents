@@ -1,145 +1,128 @@
 package io.github.mcpaimon.mcagents.common.account;
 
+import io.github.mcengine.mclibs.api.account.Account;
+
 import javax.crypto.Cipher;
-import javax.crypto.spec.IvParameterSpec;
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.GCMParameterSpec;
+import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
-import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.Base64;
 import java.util.logging.Logger;
 
 /**
- * The AES cipher that protects stored API tokens.
+ * Encrypts API keys with AES-256-GCM before they reach the database.
  *
- * <p>A token reaches a storage backend already encrypted and is decrypted again
- * on the way out, so no backend ever sees one in plain text. Gathering that in
- * one place keeps the key derivation, the IV handling, and the failure
- * behaviour in a single readable unit instead of spread through the provider's
- * account methods.</p>
- *
- * <p><strong>Internal.</strong> This package sits behind
- * {@link io.github.mcpaimon.mcagents.common.MCAgentsProvider}: it is public only
- * because the provider lives in the parent package, and no module outside
- * {@code common} may name it. That boundary is enforced by
- * {@code ArchitectureBoundaryTest}, the same way the storage backends and the
- * workflow client are kept out of reach.</p>
+ * <p>Each value is bound to the account and platform of its row, so a value
+ * that was changed or copied to another account does not decrypt.</p>
  */
 public final class TokenCipher {
 
-    /**
-     * The cipher transformation every token is encrypted with.
-     */
-    private static final String TRANSFORMATION = "AES/CBC/PKCS5Padding";
+    private static final String TRANSFORMATION = "AES/GCM/NoPadding";
+    private static final int NONCE_BYTES = 12;
+    private static final int TAG_BITS = 128;
+    private static final int KEY_BYTES = 32;
+    private static final int ROUNDS = 600_000;
+    /** The same on every server, because servers that share a database share only the secret. */
+    private static final byte[] SALT = "mcagents:token.secret".getBytes(StandardCharsets.UTF_8);
 
-    /**
-     * The initialization vector length, in bytes; also the prefix length of an
-     * encrypted value, since the IV is stored in front of the ciphertext.
-     */
-    private static final int IV_LENGTH = 16;
-
-    /**
-     * The AES key derived from the configured secret.
-     */
     private final SecretKeySpec secretKey;
-
-    /**
-     * The source of a fresh initialization vector for every encryption.
-     */
-    private final SecureRandom secureRandom;
-
-    /**
-     * The plugin logger, used to report a stored value that cannot be decrypted.
-     */
+    private final SecureRandom random = new SecureRandom();
     private final Logger logger;
 
     /**
-     * Builds a cipher around the configured secret.
+     * Derives the key, which takes a moment, so create one cipher and keep it.
      *
-     * @param secret The secret string tokens are encrypted with.
-     * @param logger The plugin logger used to report a stored value that cannot be decrypted.
+     * @param secret The secret API keys are encrypted with.
+     * @param logger Where a stored value that does not decrypt is reported.
      * @throws IllegalArgumentException When the secret is blank.
      */
     public TokenCipher(String secret, Logger logger) {
         if (secret == null || secret.isBlank()) {
             throw new IllegalArgumentException("A secret is needed to encrypt API keys.");
         }
-        this.secretKey = generateEncryptionKey(secret);
-        this.secureRandom = new SecureRandom();
+        this.secretKey = new SecretKeySpec(key(secret.trim()), "AES");
         this.logger = logger;
     }
 
-    /**
-     * Derives a 256-bit AES key from a secret string by hashing it with SHA-256.
-     *
-     * @param secret The secret string to generate the key from.
-     * @return The generated key specification.
-     */
-    private static SecretKeySpec generateEncryptionKey(String secret) {
+    /** Uses 32 random bytes as they are, and makes anything a person thought of slow to guess. */
+    private static byte[] key(String secret) {
         try {
-            MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            byte[] key = sha.digest(secret.getBytes(StandardCharsets.UTF_8));
-            return new SecretKeySpec(key, "AES");
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to generate encryption key", e);
+            byte[] decoded = Base64.getDecoder().decode(secret);
+            if (decoded.length == KEY_BYTES) {
+                return decoded;
+            }
+        } catch (IllegalArgumentException ignored) {
+            // Not Base64, so it is a text.
+        }
+        try {
+            return SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+                    .generateSecret(new PBEKeySpec(secret.toCharArray(), SALT, ROUNDS, KEY_BYTES * Byte.SIZE)).getEncoded();
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("The key for token.secret could not be derived.", e);
         }
     }
 
     /**
-     * Encrypts a token with a fresh random IV, returning the IV and the
-     * ciphertext together as one Base64 string.
+     * Encrypts an API key.
      *
-     * <p>A failure is thrown, so a token is never stored in plain text.</p>
-     *
-     * @param strToEncrypt The plain text token to encrypt.
-     * @return The Base64 encoded IV and ciphertext, or the input when it is null or blank.
-     * @throws IllegalStateException When the token cannot be encrypted.
+     * @param key        The API key.
+     * @param account    The account it belongs to.
+     * @param platformId The platform it is for.
+     * @return The nonce and the encrypted key in Base64, or a blank key as it is.
+     * @throws IllegalStateException When it cannot be encrypted, so it is never stored in plain text.
      */
-    public String encrypt(String strToEncrypt) {
-        if (strToEncrypt == null || strToEncrypt.isBlank()) return strToEncrypt;
+    public String encrypt(String key, Account account, int platformId) {
+        if (key == null || key.isBlank()) {
+            return "";
+        }
+        byte[] nonce = new byte[NONCE_BYTES];
+        this.random.nextBytes(nonce);
         try {
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-            byte[] iv = new byte[IV_LENGTH];
-            secureRandom.nextBytes(iv);
-            IvParameterSpec ivParameterSpec = new IvParameterSpec(iv);
-
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey, ivParameterSpec);
-            byte[] encrypted = cipher.doFinal(strToEncrypt.getBytes(StandardCharsets.UTF_8));
-
-            // Combine IV and encrypted data
-            byte[] combined = new byte[iv.length + encrypted.length];
-            System.arraycopy(iv, 0, combined, 0, iv.length);
-            System.arraycopy(encrypted, 0, combined, iv.length, encrypted.length);
-
-            return Base64.getEncoder().encodeToString(combined);
+            byte[] encrypted = cipher(Cipher.ENCRYPT_MODE, nonce, account, platformId)
+                    .doFinal(key.getBytes(StandardCharsets.UTF_8));
+            return Base64.getEncoder().encodeToString(
+                    ByteBuffer.allocate(NONCE_BYTES + encrypted.length).put(nonce).put(encrypted).array());
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException("The API key could not be encrypted, so it was not saved.", e);
         }
     }
 
     /**
-     * Decrypts a value produced by {@link #encrypt(String)}, reading the IV from
-     * its first {@value #IV_LENGTH} bytes.
+     * Decrypts what {@link #encrypt} returned for the same account and platform.
      *
-     * <p>Anything that does not decrypt counts as no token: it was stored under
-     * another secret, so its owner has to set it again.</p>
-     *
-     * @param strToDecrypt The encrypted Base64 string.
-     * @return The plain text token, blank when it cannot be decrypted.
+     * @param stored     The stored value.
+     * @param account    The account of its row.
+     * @param platformId The platform of its row.
+     * @return The API key, blank when the value was changed, belongs to another account or was stored
+     *         under another secret.
      */
-    public String decrypt(String strToDecrypt) {
-        if (strToDecrypt == null || strToDecrypt.isBlank()) return strToDecrypt;
-        try {
-            byte[] decoded = Base64.getDecoder().decode(strToDecrypt);
-
-            Cipher cipher = Cipher.getInstance(TRANSFORMATION);
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, new IvParameterSpec(decoded, 0, IV_LENGTH));
-            return new String(cipher.doFinal(decoded, IV_LENGTH, decoded.length - IV_LENGTH), StandardCharsets.UTF_8);
-        } catch (GeneralSecurityException | IllegalArgumentException e) {
-            this.logger.warning("A stored API key cannot be decrypted with the current token.secret. "
-                    + "Its owner has to set it again.");
+    public String decrypt(String stored, Account account, int platformId) {
+        if (stored == null || stored.isBlank()) {
             return "";
         }
+        try {
+            ByteBuffer value = ByteBuffer.wrap(Base64.getDecoder().decode(stored));
+            byte[] nonce = new byte[Math.min(NONCE_BYTES, value.remaining())];
+            value.get(nonce);
+            byte[] encrypted = new byte[value.remaining()];
+            value.get(encrypted);
+            return new String(cipher(Cipher.DECRYPT_MODE, nonce, account, platformId).doFinal(encrypted), StandardCharsets.UTF_8);
+        } catch (GeneralSecurityException | IllegalArgumentException e) {
+            this.logger.warning("The stored API key of " + account.type() + " " + account.uuid() + " cannot be decrypted: "
+                    + "token.secret changed, or the row was changed by hand. Its owner has to set it again.");
+            return "";
+        }
+    }
+
+    private Cipher cipher(int mode, byte[] nonce, Account account, int platformId) throws GeneralSecurityException {
+        Cipher cipher = Cipher.getInstance(TRANSFORMATION);
+        cipher.init(mode, this.secretKey, new GCMParameterSpec(TAG_BITS, nonce));
+        cipher.updateAAD((account.type() + "|" + account.uuid() + "|" + platformId).getBytes(StandardCharsets.UTF_8));
+        return cipher;
     }
 }

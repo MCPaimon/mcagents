@@ -37,11 +37,16 @@ public final class AccountStore {
      *
      * @param caller The account.
      * @param key    The key; blank removes it.
-     * @return A future that completes once it is stored.
+     * @return A future that completes once it is stored. It fails when the key
+     *         holds characters no key has.
      */
     public CompletableFuture<Void> saveKey(ToolCaller caller, String key) {
+        if (!key.isBlank() && !ApiKeys.isUsable(key)) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException(
+                    "The API key holds a space or a character that no key has. Copy it again."));
+        }
         return Accounts.with(caller, account -> this.platform.id()
-                .thenCompose(id -> this.database.saveKey(account, id, this.cipher.encrypt(key))));
+                .thenCompose(id -> this.database.saveKey(account, id, this.cipher.encrypt(key, account, id))));
     }
 
     /**
@@ -52,8 +57,8 @@ public final class AccountStore {
      */
     public CompletableFuture<String> storedKey(ToolCaller caller) {
         return Accounts.with(caller, account -> this.platform.id()
-                .thenCompose(id -> this.database.key(account, id))
-                .thenApply(key -> key.map(this.cipher::decrypt).orElse("")));
+                .thenCompose(id -> this.database.key(account, id)
+                        .thenApply(key -> key.map(stored -> this.cipher.decrypt(stored, account, id)).orElse(""))));
     }
 
     /**
@@ -79,7 +84,7 @@ public final class AccountStore {
     }
 
     /**
-     * Saves a finished conversation.
+     * Saves a finished conversation, without the API keys written in it.
      *
      * @param caller      The account it was held for.
      * @param model       The model that answered.
@@ -89,6 +94,6 @@ public final class AccountStore {
      */
     public CompletableFuture<Void> log(ToolCaller caller, String model, String transcript, int totalTokens) {
         return Accounts.with(caller, account -> this.platform.id()
-                .thenCompose(id -> this.database.addLog(account, id, model, transcript, totalTokens)));
+                .thenCompose(id -> this.database.addLog(account, id, model, ApiKeys.mask(transcript), totalTokens)));
     }
 }

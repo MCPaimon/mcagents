@@ -30,20 +30,22 @@ public final class ApiKeyResolver {
      * Finds the key a caller spends.
      *
      * @param caller The caller.
-     * @return A future holding the key, blank when there is none or it could not be read.
+     * @return A future holding the key, blank when there is none. It fails when
+     *         the storage cannot be read, so nobody is told to store a key again.
      */
     public CompletableFuture<String> resolve(ToolCaller caller) {
         if (caller.isServer()) {
             return CompletableFuture.completedFuture(this.serverKey);
         }
-        return this.storedKeys.apply(caller).exceptionally(error -> "");
+        return this.storedKeys.apply(caller);
     }
 
     /**
      * Tells whether a caller has a key to spend, without showing it.
      *
      * @param caller The caller.
-     * @return A future holding false when there is none or it could not be read.
+     * @return A future holding false when there is none. It fails when the storage
+     *         cannot be read.
      */
     public CompletableFuture<Boolean> hasKey(ToolCaller caller) {
         return resolve(caller).thenApply(key -> !key.isBlank());

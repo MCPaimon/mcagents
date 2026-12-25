@@ -128,12 +128,17 @@ database:
     database: "mcagents"
     username: "root"
     password: "password"
+    # The connection is encrypted when the server can. true also checks the
+    # certificate of the server: use it when the database is on another machine.
+    ssl: false
   postgresql:
     host: "localhost"
     port: 5432
     database: "mcagents"
     username: "postgres"
     password: "password"
+    # As in mysql above.
+    ssl: false
   mongodb:
     uri: "mongodb://localhost:27017"
     database: "mcagents"
@@ -142,9 +147,13 @@ database:
 # "central". Every game server on the network, and every plugin on it, points
 # at the same deployment.
 central_server:
-  # Base URL of the central server (no trailing slash)
+  # Base URL of the central server (no trailing slash). It has to be https,
+  # unless the central server runs on this machine.
   url: "https://api.server.com"
-  # Bearer token matching the central server MCCENTRAL_SERVER_API_KEY value
+  # An issued key of the central server ("mcc_..."), one per game server and
+  # with the scope "mcagents" (add "mclog" so ask_global can search the log for
+  # administrators). It signs each request and is never sent. The master key,
+  # MCCENTRAL_SERVER_API_KEY, works too, but gives this server every right.
   token: ""
   # HTTP request timeout in seconds. ask_global waits on the central server's
   # own agent, so keep this generous.

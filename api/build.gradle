@@ -1,4 +1,4 @@
 // Pure Java: no server type may appear here.
 dependencies {
-    compileOnly 'io.github.mcengine:plugin-libs-api:0.5.0'
+    compileOnly 'io.github.mcengine:plugin-libs-api:0.7.0'
 }

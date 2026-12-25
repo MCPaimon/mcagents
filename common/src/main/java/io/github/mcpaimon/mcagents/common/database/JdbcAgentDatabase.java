@@ -4,7 +4,9 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
+import io.github.mcengine.mclibs.common.MCLibsProvider;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
 
 import java.io.File;
@@ -27,12 +29,12 @@ public final class JdbcAgentDatabase implements AgentDatabase {
     private final SqlDialect dialect;
     private final HikariDataSource pool;
     /** Completes once the tables exist; every call waits for it. */
-    private final CompletableFuture<Void> ready;
+    private final Setup setup;
 
     private JdbcAgentDatabase(SqlDialect dialect, HikariConfig config) {
         this.dialect = dialect;
         this.pool = new HikariDataSource(config);
-        this.ready = CompletableFuture.runAsync(this::createTables);
+        this.setup = new Setup(this::createTables);
     }
 
     /**
@@ -63,11 +65,12 @@ public final class JdbcAgentDatabase implements AgentDatabase {
      * @param database The database name.
      * @param username The user.
      * @param password The password.
+     * @param verifyTls Whether to refuse a server without a valid certificate.
      * @return The database.
      */
-    public static JdbcAgentDatabase mysql(String host, int port, String database, String username, String password) {
-        return server(SqlDialect.MYSQL, "jdbc:mysql://" + host + ":" + port + "/" + database
-                + "?useSSL=false&serverTimezone=UTC", username, password);
+    public static JdbcAgentDatabase mysql(String host, int port, String database, String username, String password,
+                                          boolean verifyTls) {
+        return server(SqlDialect.MYSQL, MCLibsProvider.mysqlUrl(host, port, database, verifyTls), username, password);
     }
 
     /**
@@ -78,10 +81,12 @@ public final class JdbcAgentDatabase implements AgentDatabase {
      * @param database The database name.
      * @param username The user.
      * @param password The password.
+     * @param verifyTls Whether to refuse a server without a valid certificate.
      * @return The database.
      */
-    public static JdbcAgentDatabase postgresql(String host, int port, String database, String username, String password) {
-        return server(SqlDialect.POSTGRESQL, "jdbc:postgresql://" + host + ":" + port + "/" + database, username, password);
+    public static JdbcAgentDatabase postgresql(String host, int port, String database, String username, String password,
+                                               boolean verifyTls) {
+        return server(SqlDialect.POSTGRESQL, MCLibsProvider.postgresqlUrl(host, port, database, verifyTls), username, password);
     }
 
     private static JdbcAgentDatabase server(SqlDialect dialect, String url, String username, String password) {
@@ -89,6 +94,8 @@ public final class JdbcAgentDatabase implements AgentDatabase {
         config.setJdbcUrl(url);
         config.setUsername(username);
         config.setPassword(password);
+        // The server starts without its database; the first use that reaches it creates the tables.
+        config.setInitializationFailTimeout(-1);
         config.addDataSourceProperty("cachePrepStmts", "true");
         config.addDataSourceProperty("prepStmtCacheSize", "250");
         config.addDataSourceProperty("prepStmtCacheSqlLimit", "2048");
@@ -98,7 +105,7 @@ public final class JdbcAgentDatabase implements AgentDatabase {
     @Override
     public CompletableFuture<Void> close() {
         // Closing under the setup that still runs would cut it off halfway.
-        return this.ready.handle((done, error) -> null).thenRunAsync(this.pool::close);
+        return this.setup.ended().thenRunAsync(this.pool::close, Workers.POOL);
     }
 
     @Override
@@ -212,13 +219,13 @@ public final class JdbcAgentDatabase implements AgentDatabase {
     }
 
     private <T> CompletableFuture<T> run(SqlFunction<Connection, T> work) {
-        return this.ready.thenApplyAsync(done -> {
+        return this.setup.done().thenApplyAsync(done -> {
             try (Connection connection = this.pool.getConnection()) {
                 return work.apply(connection);
             } catch (SQLException e) {
                 throw new CompletionException(e);
             }
-        });
+        }, Workers.POOL);
     }
 
     private static int update(Connection connection, String sql, Object... values) throws SQLException {

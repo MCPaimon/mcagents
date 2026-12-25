@@ -157,7 +157,7 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
-     * Saves a finished conversation.
+     * Saves a finished conversation, without the API keys written in it.
      *
      * @param caller      The account it was held for.
      * @param model       The model that answered.
@@ -237,7 +237,7 @@ public final class MCAgentsProvider implements AgentService {
      * @param caller The account.
      * @param key    The key; blank removes it.
      * @return A future that completes once it is stored. It fails when the key
-     *         could not be encrypted.
+     *         holds a space or a character no key has, or could not be encrypted.
      */
     public CompletableFuture<Void> saveKey(ToolCaller caller, String key) {
         return this.accounts.saveKey(caller, key);
@@ -247,7 +247,7 @@ public final class MCAgentsProvider implements AgentService {
      * Tells whether a caller has an API key to spend. The key is never handed out.
      *
      * @param caller The caller.
-     * @return A future holding false when there is none or it could not be read.
+     * @return A future holding false when there is none.
      */
     public CompletableFuture<Boolean> hasKey(ToolCaller caller) {
         return this.keys.hasKey(caller);

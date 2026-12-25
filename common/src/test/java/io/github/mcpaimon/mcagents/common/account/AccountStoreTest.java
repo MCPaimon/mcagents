@@ -13,6 +13,8 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.File;
 import java.security.Provider;
 import java.security.Security;
+import java.util.Base64;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
@@ -75,6 +77,36 @@ class AccountStoreTest {
     void aStoredValueThatCannotBeDecryptedIsNoKey() {
         this.database.saveKey(this.account, this.platform.id().join(), "sk-or-plain").join();
         assertEquals("", this.accounts.storedKey(this.player).join());
+    }
+
+    @Test
+    void aValueCopiedToAnotherAccountIsNoKeyThere() {
+        this.accounts.saveKey(this.player, "sk-or-mine").join();
+        UUID thief = UUID.randomUUID();
+        this.database.saveKey(new Account("player", thief), this.platform.id().join(), inDatabase().orElseThrow()).join();
+        assertEquals("", this.accounts.storedKey(ToolCaller.player(thief)).join());
+    }
+
+    @Test
+    void anInvisibleCharacterIsRefusedWithoutShowingTheKey() {
+        CompletionException refused = assertThrows(CompletionException.class,
+                () -> this.accounts.saveKey(this.player, "sk-or-mine\u200B").join());
+        assertFalse(refused.getMessage().contains("sk-or-mine"));
+        assertEquals(Optional.empty(), inDatabase());
+    }
+
+    @Test
+    void aSecretWorksOnEveryServerThatHasIt() {
+        for (String secret : List.of("a secret", Base64.getEncoder().encodeToString(new byte[32]))) {
+            String stored = new TokenCipher(secret, Logger.getLogger("test")).encrypt("sk-or-mine", this.account, 1);
+            assertEquals("sk-or-mine", new TokenCipher(secret, Logger.getLogger("test")).decrypt(stored, this.account, 1));
+            assertEquals("", new TokenCipher("other", Logger.getLogger("test")).decrypt(stored, this.account, 1));
+        }
+    }
+
+    @Test
+    void aKeyInATextIsHidden() {
+        assertEquals("my key is sk-...cdef, ok", ApiKeys.mask("my key is sk-or-v1-0123456789abcdef, ok"));
     }
 
     @Test
