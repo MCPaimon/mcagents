@@ -55,6 +55,11 @@ final class CreateModelTool implements AgentTool {
     }
 
     @Override
+    public boolean needsConfirmation() {
+        return true;
+    }
+
+    @Override
     public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
         Optional<String> denial = AdminAccess.denial(caller, Permissions.ADMIN_MODEL, "register new models");
         if (denial.isPresent()) {

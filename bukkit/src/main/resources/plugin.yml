@@ -13,7 +13,7 @@ softdepend: [MCMultiverse, MCRealm]
 commands:
   agents:
     description: Core command for MCAgents
-    usage: /agents <token set <key>|model set <model>|version check>
+    usage: /agents <token set|model set <model>|confirm <code>|version check>
     aliases: [mcagents]
     permission: mcpaimon.mcagents.command
     permission-message: You do not have permission to use the MCAgents command.
@@ -26,6 +26,7 @@ permissions:
       mcpaimon.mcagents.command: true
       mcpaimon.mcagents.command.token: true
       mcpaimon.mcagents.command.model: true
+      mcpaimon.mcagents.command.confirm: true
       mcpaimon.mcagents.admin: true
       mcpaimon.mcagents.admin.model: true
       mcpaimon.mcagents.admin.token: true
@@ -44,13 +45,16 @@ permissions:
     description: Check, set, change, or delete another account's OpenRouter API key through the token tools.
     default: op
   mcpaimon.mcagents.command:
-    description: Use the /agents command. Both subcommands need this node as well as their own.
+    description: Use the /agents command. Every subcommand needs this node as well as its own.
     default: true
   mcpaimon.mcagents.command.token:
     description: Store your own OpenRouter API key with /agents token set.
     default: true
   mcpaimon.mcagents.command.model:
     description: Choose the OpenRouter model that answers you with /agents model set.
+    default: true
+  mcpaimon.mcagents.command.confirm:
+    description: Run a tool the AI wants to use for you with /agents confirm. The tool still needs its own permission.
     default: true
   mcpaimon.mcagents.tool.*:
     description: Every built-in MCAgents AI tool. A player is only offered the tools they are OP for or hold the node of; create_model uses mcpaimon.mcagents.admin.model.
@@ -82,7 +86,7 @@ permissions:
     description: Let the AI add tools to one of your saved prompts.
     default: true
   mcpaimon.mcagents.tool.ask_global:
-    description: Let the AI ask the central server's agent (database.type central only).
+    description: Let the AI ask the central server's agent (database.type central only). It searches the MCLog log only for players with mcvassago.mclog.search.
     default: true
   mcpaimon.mcagents.command.version:
     description: Check for a newer version with /agents version check

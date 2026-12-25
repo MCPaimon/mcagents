@@ -7,6 +7,7 @@ import io.github.mcpaimon.mcagents.common.client.ModelClient;
 import io.github.mcpaimon.mcagents.common.client.ModelReply;
 import io.github.mcpaimon.mcagents.common.client.ToolCall;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.tool.ToolConfirmations;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import io.github.mcpaimon.mcagents.tools.ToolAccess;
 import org.junit.jupiter.api.Test;
@@ -92,7 +93,8 @@ class ToolAccessFilteringTest {
     }
 
     private static ToolRegistry registry(ToolAccess access, AgentTool... tools) {
-        ToolRegistry registry = new ToolRegistry(LOGGER, access, tool -> { });
+        ToolRegistry registry = new ToolRegistry(LOGGER, access, tool -> { },
+                        new ToolConfirmations((asked, code, lines) -> false));
         for (AgentTool tool : tools) {
             registry.register(tool);
         }

@@ -40,6 +40,11 @@ final class DeleteTokenTool extends TokenTool {
     }
 
     @Override
+    public boolean needsConfirmation() {
+        return true;
+    }
+
+    @Override
     TokenActionEvent event(ToolCaller caller, ToolCaller target, Map<String, Object> arguments) {
         return new DeleteTokenEvent(caller, target);
     }

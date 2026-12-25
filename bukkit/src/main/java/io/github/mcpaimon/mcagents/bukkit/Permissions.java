@@ -11,9 +11,9 @@ import org.bukkit.command.CommandSender;
  * is a compile error rather than a silently open command. Each node is
  * {@value #PREFIX} followed by what it grants.</p>
  *
- * <p>Both subcommands default to {@code true}: setting a key and choosing a
- * model only ever affect the caller's own account, and a request costs the
- * caller's own key, so there is nothing to protect the server from.</p>
+ * <p>The player subcommands default to {@code true}: setting a key and choosing
+ * a model only ever affect the caller's own account, and a confirmed tool call
+ * still needs the permission of the tool.</p>
  *
  * <p>The {@code admin} nodes default to {@code op}. They guard what the
  * built-in AI tools can do beyond the caller's own account: registering a model
@@ -29,7 +29,7 @@ public final class Permissions {
     public static final String PREFIX = "mcpaimon.mcagents.";
 
     /**
-     * Grants use of the {@code /agents} command at all. Both subcommands require
+     * Grants use of the {@code /agents} command at all. Every subcommand requires
      * this node as well as their own.
      */
     public static final String COMMAND = PREFIX + "command";
@@ -43,6 +43,11 @@ public final class Permissions {
      * Grants {@code /agents model set}, choosing the model the caller talks to.
      */
     public static final String COMMAND_MODEL = COMMAND + ".model";
+
+    /**
+     * Grants {@code /agents confirm}, running a tool call the AI made for the caller.
+     */
+    public static final String COMMAND_CONFIRM = COMMAND + ".confirm";
 
     /**
      * Check for a newer version with {@code /agents version check}.

@@ -3,6 +3,7 @@ package io.github.mcpaimon.mcagents.common.tool;
 import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.text.ErrorText;
+import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.client.ToolCall;
 import io.github.mcpaimon.mcagents.tools.ToolAccess;
 
@@ -13,6 +14,7 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.logging.Logger;
 
 /**
@@ -26,6 +28,7 @@ public final class ToolRegistry {
     private final Logger logger;
     private final ToolAccess access;
     private final Consumer<AgentTool> onRegistered;
+    private final ToolConfirmations confirmations;
 
     /**
      * Creates an empty registry.
@@ -33,11 +36,14 @@ public final class ToolRegistry {
      * @param logger       Where a replaced tool and a failed check are reported.
      * @param access       Decides who may use which tool.
      * @param onRegistered Told about every tool that registers.
+     * @param confirmations Keeps the calls a person has to confirm.
      */
-    public ToolRegistry(Logger logger, ToolAccess access, Consumer<AgentTool> onRegistered) {
+    public ToolRegistry(Logger logger, ToolAccess access, Consumer<AgentTool> onRegistered,
+                        ToolConfirmations confirmations) {
         this.logger = logger;
         this.access = access;
         this.onRegistered = onRegistered;
+        this.confirmations = confirmations;
     }
 
     /**
@@ -85,7 +91,7 @@ public final class ToolRegistry {
     }
 
     /**
-     * Runs a tool the AI asked for.
+     * Runs a tool the AI asked for, or keeps the call until its caller confirms it.
      *
      * @param call    The tool name and arguments.
      * @param caller  Who the agent runs for.
@@ -102,12 +108,41 @@ public final class ToolRegistry {
             return CompletableFuture.completedFuture("Error: Unknown Tool '" + name + "'");
         }
         if (!canUse(caller, tool)) {
-            return CompletableFuture.completedFuture("Error: Access Denied. Only server operators (OP) or players with the '"
-                    + ToolAccess.permissionOf(tool) + "' permission can use the '" + name + "' tool.");
+            return denied(tool);
         }
+        if (tool.needsConfirmation()) {
+            return CompletableFuture.completedFuture(this.confirmations.request(caller, tool, call.arguments()));
+        }
+        return run(tool, call.arguments(), caller);
+    }
+
+    /**
+     * Runs a call that waited for its caller. The permission is checked again.
+     *
+     * @param caller Who typed the code.
+     * @param code   The code the caller was shown.
+     * @return A future holding the result, or a text starting with {@code Error}. It never fails.
+     */
+    public CompletableFuture<String> confirm(ToolCaller caller, String code) {
+        return this.confirmations.take(caller, code).map(call -> canUse(caller, call.tool())
+                // The command that confirms runs on a game thread, where no tool may work.
+                ? CompletableFuture.supplyAsync(() -> run(call.tool(), call.arguments(), caller), Workers.POOL)
+                        .thenCompose(Function.identity())
+                : denied(call.tool()))
+                .orElseGet(() -> CompletableFuture.completedFuture(
+                        "Error: No call of yours waits under this code. It may be older than 2 minutes."));
+    }
+
+    private static CompletableFuture<String> denied(AgentTool tool) {
+        return CompletableFuture.completedFuture("Error: Access Denied. Only server operators (OP) or players with the '"
+                + ToolAccess.permissionOf(tool) + "' permission can use the '" + tool.getName() + "' tool.");
+    }
+
+    private CompletableFuture<String> run(AgentTool tool, Map<String, Object> arguments, ToolCaller caller) {
+        String name = tool.getName();
         CompletableFuture<String> result;
         try {
-            result = tool.execute(call.arguments(), caller);
+            result = tool.execute(arguments, caller);
         } catch (RuntimeException | LinkageError e) {
             result = CompletableFuture.failedFuture(e);
         }

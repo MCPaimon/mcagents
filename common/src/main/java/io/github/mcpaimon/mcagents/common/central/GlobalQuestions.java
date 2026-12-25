@@ -39,19 +39,20 @@ public final class GlobalQuestions {
     /**
      * Asks a question.
      *
-     * @param caller   Who asks and pays.
-     * @param question The question.
+     * @param caller      Who asks and pays.
+     * @param question    The question.
+     * @param includeLogs Whether the answer may use the log of the whole network.
      * @return A future holding the answer with its sources, or a text starting
      *         with {@code Error}. It fails when there is no agent to ask or the
      *         caller is not a valid account.
      */
-    public CompletableFuture<String> ask(ToolCaller caller, String question) {
+    public CompletableFuture<String> ask(ToolCaller caller, String question, boolean includeLogs) {
         if (!available()) {
             return CompletableFuture.failedFuture(new IllegalStateException("There is no central server to ask."));
         }
         String apiUrl = this.settings.isCustomUrl() ? this.settings.url() : null;
         return this.keys.resolve(caller).thenCompose(key -> key.isBlank()
                 ? CompletableFuture.completedFuture("Error: " + AgentRunner.NO_KEY)
-                : this.accounts.model(caller).thenCompose(model -> this.agent.ask(question, key, model, apiUrl)));
+                : this.accounts.model(caller).thenCompose(model -> this.agent.ask(question, key, model, apiUrl, includeLogs)));
     }
 }

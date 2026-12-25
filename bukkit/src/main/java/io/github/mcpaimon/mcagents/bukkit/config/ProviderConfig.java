@@ -7,6 +7,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import java.util.EnumMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** Reads what {@code config.yml} says about the AI: keys, models and limits. */
 public final class ProviderConfig {
@@ -15,6 +16,8 @@ public final class ProviderConfig {
     static final String DEFAULT_MODEL = "openrouter/free";
     /** What the shipped file holds instead of a key. */
     static final String KEY_PLACEHOLDER = "openrouter_api_key";
+    /** A key with any other character cannot be sent in a header. */
+    private static final Pattern USABLE_KEY = Pattern.compile("[\\x21-\\x7E]+");
     static final int DEFAULT_ITERATIONS = 5;
     static final int DEFAULT_WORKER_TIMEOUT = 120;
 
@@ -34,7 +37,7 @@ public final class ProviderConfig {
             models.put(modality, model.isEmpty() ? DEFAULT_MODEL : model);
         }
         String key = config.getString("agents.token", "").trim();
-        return new ProviderSettings(config.getString("openrouter.url"), key.equals(KEY_PLACEHOLDER) ? "" : key, models,
+        return new ProviderSettings(config.getString("openrouter.url"), key.equals(KEY_PLACEHOLDER) || !USABLE_KEY.matcher(key).matches() ? "" : key, models,
                 iterations(config.getString("max_workflow_iterations", "")),
                 Math.max(0, config.getInt("worker_timeout", DEFAULT_WORKER_TIMEOUT)));
     }

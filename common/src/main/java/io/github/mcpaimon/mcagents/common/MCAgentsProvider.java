@@ -112,7 +112,9 @@ public final class MCAgentsProvider implements AgentService {
     /**
      * Offers a tool to every agent until the server stops. It replaces a tool
      * of the same name. A permission node no plugin declared is declared for
-     * everyone.
+     * everyone when it is the default node of the tool, and for operators when
+     * the tool names a node of its own. A person confirms each call of a tool
+     * whose {@code needsConfirmation} is true.
      *
      * @param tool The tool.
      */
@@ -130,6 +132,20 @@ public final class MCAgentsProvider implements AgentService {
     @Override
     public Optional<AgentTool> tool(String name) {
         return this.tools.find(name);
+    }
+
+    /**
+     * Runs a tool call that waited for a person. A tool that needs a
+     * confirmation does not run when the AI calls it: the caller is shown the
+     * call and a code that works once, for two minutes.
+     *
+     * @param caller Who confirms; only the caller the AI acted for can.
+     * @param code   The code they were shown.
+     * @return A future holding what the tool answered, or a text starting with
+     *         {@code Error}. It does not fail.
+     */
+    public CompletableFuture<String> confirmTool(ToolCaller caller, String code) {
+        return this.tools.confirm(caller, code);
     }
 
     /**
@@ -200,7 +216,8 @@ public final class MCAgentsProvider implements AgentService {
      *
      * @param caller Whose prompt it is.
      * @param prompt The prompt, with an id that is not blank.
-     * @return A future holding false when the id is taken.
+     * @return A future holding false when the id is taken. It fails when an
+     *         account has too many prompts, or the id or text is not allowed.
      */
     public CompletableFuture<Boolean> createPrompt(ToolCaller caller, SavedPrompt prompt) {
         return this.prompts.create(caller, prompt);
@@ -299,14 +316,16 @@ public final class MCAgentsProvider implements AgentService {
      * Asks the central server's own agent, which searches the knowledge of the
      * whole network and the web, on the caller's key and model.
      *
-     * @param caller   Who asks and pays.
-     * @param question The complete question.
+     * @param caller      Who asks and pays.
+     * @param question    The complete question.
+     * @param includeLogs Whether the answer may use the MCLog log of the whole
+     *                    network. Only true for someone who may read that log.
      * @return A future holding the answer with its sources, or a text starting
      *         with {@code Error}. It fails with an {@link IllegalStateException}
      *         when {@link #hasGlobalAgent} is false.
      */
-    public CompletableFuture<String> askGlobalAgent(ToolCaller caller, String question) {
-        return this.globalQuestions.ask(caller, question);
+    public CompletableFuture<String> askGlobalAgent(ToolCaller caller, String question, boolean includeLogs) {
+        return this.globalQuestions.ask(caller, question, includeLogs);
     }
 
     /**

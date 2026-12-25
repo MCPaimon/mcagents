@@ -5,6 +5,7 @@ import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.agent.ToolArguments;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import io.github.mcpaimon.mcagents.tools.ToolAccess;
+import org.bukkit.Bukkit;
 
 import java.util.List;
 import java.util.Map;
@@ -16,6 +17,9 @@ final class AskGlobalTool implements AgentTool {
     static final String CATEGORY = "knowledge";
     static final String CATEGORY_DESCRIPTION =
             "Tools that look things up outside this server: the network-wide knowledge store and the web.";
+
+    /** The node of MCLog that lets a player search the log. */
+    private static final String LOG_PERMISSION = "mcvassago.mclog.search";
 
     private final MCAgentsProvider provider;
 
@@ -63,6 +67,12 @@ final class AskGlobalTool implements AgentTool {
         if (question.isEmpty()) {
             return CompletableFuture.completedFuture("Error: Provide a 'question'.");
         }
-        return this.provider.askGlobalAgent(caller, question);
+        return this.provider.askGlobalAgent(caller, question, mayReadLogs(caller));
+    }
+
+    /** The log holds what every player of the network wrote, so it follows the search permission of MCLog. */
+    private static boolean mayReadLogs(ToolCaller caller) {
+        return caller.isServer() || caller.playerUuid().map(Bukkit::getPlayer)
+                .filter(player -> player.hasPermission(LOG_PERMISSION)).isPresent();
     }
 }

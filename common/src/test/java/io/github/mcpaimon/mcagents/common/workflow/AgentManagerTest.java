@@ -9,6 +9,7 @@ import io.github.mcpaimon.mcagents.common.client.ModelClient;
 import io.github.mcpaimon.mcagents.common.client.ModelReply;
 import io.github.mcpaimon.mcagents.common.client.ToolCall;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.tool.ToolConfirmations;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import org.junit.jupiter.api.Test;
 
@@ -98,7 +99,8 @@ class AgentManagerTest {
     private static ModelReply<String> run(ModelClient client, ProviderSettings settings, String model, String prompt,
                                           Consumer<String> progress) {
         Logger logger = Logger.getLogger("test");
-        AgentWorkflow workflow = new AgentWorkflow(client, new ToolRegistry(logger, (caller, tool) -> true, tool -> { }),
+        AgentWorkflow workflow = new AgentWorkflow(client, new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
+                        new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }), settings.maxIterations());
         AgentTask session = new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", model, "key"),
                 new ToolCaller("player", "uuid"), prompt, null, () -> false);

@@ -30,8 +30,9 @@ public final class BukkitToolAccess implements ToolAccess {
     }
 
     /**
-     * Declares the node of a tool for everyone, unless a plugin declared it
-     * already, so a tool of a plugin that forgot its node still works.
+     * Declares the node of a tool unless a plugin did. The default node is for
+     * everyone, so a tool that names none still works. A node somebody named is
+     * for operators: naming it means that not everyone may use the tool.
      *
      * @param tool The tool that registered.
      */
@@ -39,7 +40,13 @@ public final class BukkitToolAccess implements ToolAccess {
         String node = ToolAccess.permissionOf(tool);
         if (Bukkit.getPluginManager().getPermission(node) == null) {
             Bukkit.getPluginManager().addPermission(new Permission(node,
-                    "Lets the AI use the '" + tool.getName() + "' tool for you.", PermissionDefault.TRUE));
+                    "Lets the AI use the '" + tool.getName() + "' tool for you.",
+                    defaultOf(tool)));
         }
+    }
+
+    static PermissionDefault defaultOf(AgentTool tool) {
+        return ToolAccess.permissionOf(tool).equals(ToolAccess.defaultPermission(tool.getName()))
+                ? PermissionDefault.TRUE : PermissionDefault.OP;
     }
 }

@@ -20,8 +20,9 @@ token:
   # Set a long random secret of your own when several servers share one
   # database or the central server: they all need the same one.
   #
+  # A secret of your own is made slow to guess, but only a long one is safe.
   # Changing the secret makes every already stored key unreadable, and their
-  # owners have to set them again with '/agents token set <openrouter api key>'.
+  # owners have to set them again with '/agents token set'.
   secret: ""
 
 # How many rounds a prompt's workflow may loop.
@@ -71,7 +72,7 @@ worker_timeout: 120
 #         MCAgents resolves which key a request spends from the *caller type*
 #         it was made for, never from who happens to be logged in:
 #
-#           player  -> the key that player stored with '/agents token set <key>'
+#           player  -> the key that player stored with '/agents token set'
 #           guild   -> the key stored for that guild
 #           server  -> this key
 #

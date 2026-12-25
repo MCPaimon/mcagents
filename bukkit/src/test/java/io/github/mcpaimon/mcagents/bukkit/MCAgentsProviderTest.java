@@ -19,6 +19,7 @@ import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
+import io.github.mcpaimon.mcagents.common.tool.ToolConfirmations;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -90,7 +91,8 @@ class MCAgentsProviderTest {
                 "server-key", Map.of(Modality.TEXT, "a/default", Modality.EMBEDDINGS, "a/embed"), 3, 30);
         PromptFile file = new PromptFile(this.folder, this.logger);
         this.provider = MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("agents.db").toString()),
-                "a secret", settings, new ToolRegistry(this.logger, (caller, tool) -> true, tool -> { }),
+                "a secret", settings, new ToolRegistry(this.logger, (caller, tool) -> true, tool -> { },
+                        new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(this.logger, (id, description) -> { }),
                 new PromptRegistry(this.logger, file::load, file::save), this.logger);
     }
@@ -283,6 +285,19 @@ class MCAgentsProviderTest {
     }
 
     @Test
+    void anAccountCannotStorePromptsWithoutEnd() {
+        for (SavedPrompt refused : List.of(new SavedPrompt("Not An Id", "Text", List.of()),
+                new SavedPrompt("long", "x".repeat(4001), List.of()))) {
+            assertThrows(CompletionException.class, () -> this.provider.createPrompt(this.player, refused).join());
+        }
+        for (int i = 0; i < 50; i++) {
+            assertTrue(this.provider.createPrompt(this.player, new SavedPrompt("p" + i, "Text", List.of())).join());
+        }
+        assertThrows(CompletionException.class,
+                () -> this.provider.createPrompt(this.player, new SavedPrompt("more", "Text", List.of())).join());
+    }
+
+    @Test
     void suggestsOnlyToolsThePromptDoesNotHave() {
         this.provider.registerTool(new StubTool("stub", new CopyOnWriteArrayList<>()));
         assertEquals(List.of("stub"),
@@ -294,6 +309,6 @@ class MCAgentsProviderTest {
     @Test
     void theGlobalAgentNeedsTheCentralServer() {
         assertFalse(this.provider.hasGlobalAgent());
-        assertThrows(CompletionException.class, () -> this.provider.askGlobalAgent(ToolCaller.SERVER, "Hi?").join());
+        assertThrows(CompletionException.class, () -> this.provider.askGlobalAgent(ToolCaller.SERVER, "Hi?", true).join());
     }
 }

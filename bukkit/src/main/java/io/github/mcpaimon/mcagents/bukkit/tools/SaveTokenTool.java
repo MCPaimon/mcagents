@@ -54,7 +54,8 @@ final class SaveTokenTool extends TokenTool {
     public String getDescription() {
         return Character.toUpperCase(this.verb.charAt(0)) + this.verb.substring(1)
                 + "s the account's OpenRouter API token. Can optionally specify 'targetAccountType' and 'targetAccountUuid' to "
-                + this.verb + " for another entity like a clan.";
+                + this.verb + " for another entity like a clan. "
+                + "Never ask a person for their key: tell them to type /agents token set, which keeps it out of this chat.";
     }
 
     @Override
@@ -68,6 +69,11 @@ final class SaveTokenTool extends TokenTool {
                 + "  },"
                 + "  \"required\": [\"" + this.keyArgument + "\"]"
                 + "}";
+    }
+
+    @Override
+    public boolean needsConfirmation() {
+        return true;
     }
 
     @Override

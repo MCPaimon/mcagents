@@ -25,7 +25,7 @@ final class AddPromptToolsTool extends PromptTool {
 
     @Override
     public String getDescription() {
-        return "Adds tools to an existing reusable prompt. Only call this after the prompt owner has explicitly confirmed which suggested tools to add; never add tools the owner has not agreed to. The server updates prompts.json; players update their own personal prompt.";
+        return "Adds tools to an existing reusable prompt. Only name tools the owner asked for; the owner confirms the call. The server updates prompts.json; players update their own personal prompt.";
     }
 
     @Override

@@ -20,7 +20,8 @@ class ToolRegistryTest {
 
     private final List<AgentTool> declared = new ArrayList<>();
     private final ToolRegistry registry =
-            new ToolRegistry(Logger.getLogger("test"), (caller, tool) -> true, this.declared::add);
+            new ToolRegistry(Logger.getLogger("test"), (caller, tool) -> true, this.declared::add,
+                    new ToolConfirmations((asked, code, lines) -> false));
 
     private record StubTool(Supplier<CompletableFuture<String>> work) implements AgentTool {
         @Override public String getName() { return "stub"; }

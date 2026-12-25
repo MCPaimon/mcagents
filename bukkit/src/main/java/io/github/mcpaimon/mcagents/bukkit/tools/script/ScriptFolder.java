@@ -7,6 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -19,6 +20,9 @@ public final class ScriptFolder {
 
     private static final List<String> EXAMPLES = List.of("README.md", "climate/get_weather.md", "climate/get_weather.py",
             "time/get_local_time.md");
+
+    /** How long a script may run. */
+    private static final Duration SCRIPT_LIMIT = Duration.ofSeconds(30);
 
     private final File folder;
     private final Logger logger;
@@ -72,7 +76,7 @@ public final class ScriptFolder {
                 this.logger.warning("Failed to parse required metadata ([NAME], [DESCRIPTION], [SCHEMA]) from " + markdown.getName());
                 return;
             }
-            registry.accept(new ScriptTool(definition.get(), script.get()));
+            registry.accept(new ScriptTool(definition.get(), script.get(), SCRIPT_LIMIT));
             this.logger.info("Successfully loaded custom tool: " + definition.get().name() + " -> [" + script.get().getName() + "]");
         } catch (IOException e) {
             this.logger.severe("Error reading markdown tool definition " + markdown.getName() + ": " + e.getMessage());
