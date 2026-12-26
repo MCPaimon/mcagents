@@ -20,7 +20,6 @@ class ProviderConfigTest {
     @Test
     void anEmptyFileUsesTheDefaults() throws InvalidConfigurationException {
         ProviderSettings settings = read("enable: true\n");
-        assertEquals("", settings.serverKey());
         assertEquals(ProviderSettings.DEFAULT_URL, settings.url());
         assertEquals(ProviderConfig.DEFAULT_ITERATIONS, settings.maxIterations());
         assertEquals(ProviderConfig.DEFAULT_SLAVE_TIMEOUT, settings.slaveTimeoutSeconds());
@@ -30,15 +29,9 @@ class ProviderConfigTest {
     }
 
     @Test
-    void theShippedPlaceholderMeansNoKey() throws InvalidConfigurationException {
-        assertEquals("", read("agents:\n  token: openrouter_api_key\n").serverKey());
-    }
-
-    @Test
     void configuredValuesAreUsed() throws InvalidConfigurationException {
         ProviderSettings settings = read(
-                "agents:\n  token: ' sk-or-123 '\n  text: OpenAI/GPT-5\n  embeddings: openai/text-embedding-3-small\n");
-        assertEquals("sk-or-123", settings.serverKey());
+                "agents:\n  text: OpenAI/GPT-5\n  embeddings: openai/text-embedding-3-small\n");
         assertEquals("openai/gpt-5", settings.model(Modality.TEXT));
         assertEquals("openai/text-embedding-3-small", settings.model(Modality.EMBEDDINGS));
         assertEquals("openrouter/free", settings.model(Modality.AUDIO));

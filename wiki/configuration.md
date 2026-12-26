@@ -57,7 +57,7 @@ openrouter:
 
 To offer another service beside OpenRouter, add it as a provider instead. This setting replaces OpenRouter: point it at your own
 service, or any other that serves the same API (`/chat/completions`, `/models`, `/embeddings`), and every request for
-OpenRouter goes there: player keys set with `/agents token set` and `agents.token` are sent to
+OpenRouter goes there: player keys set with `/agents token set` and the key of the server are sent to
 that service, and the model names under `agents` must be ones it knows. A
 trailing slash is ignored, and a blank or missing value means OpenRouter. The
 URL is read on start; the platform row in storage keeps the URL it was first
@@ -86,18 +86,17 @@ modalities:
 
 ## API keys
 
-Players store their own keys with `/agents token set`. Anything running as the server spends `agents.token`: type the same
-command in the console. Leaving it as the placeholder `openrouter_api_key` is allowed: only requests that run as the server
-fail, and players keep working on their own keys. See [API key resolution](keys.md).
+Players store their own keys with `/agents token set`. An operator sets the key and the model of the server with
+`/agents server token set` and `/agents server model set <model>`; the console and every operator use them. They are in the
+database of MCAgents, not in these settings. See [API key resolution](keys.md).
 
 ## Plugins that say `global`
 
 Plugins that use MCAgents carry an `agents` block of their own. Wherever one of
-them sets a modality or `token` to `global`, it uses the same setting of MCAgents —
+them sets a modality or `token` to `global`, it uses the model or the server key of MCAgents,
 see [Extending MCAgents](extensions.md#the-global-agents-settings).
 
-Players are unaffected by it and always spend their own key — the server key is
-never a fallback for a player, and being an operator does not change that. The
+Players are unaffected by it and spend their own key. Only operators use the key of the server. The
 full rule is [API key resolution](keys.md).
 
 ## Key encryption

@@ -20,7 +20,6 @@ import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
 import java.nio.file.Path;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -47,7 +46,6 @@ class KeyQuestionTest {
     Path folder;
 
     private final UUID uuid = UUID.randomUUID();
-    private final Map<String, Object> settings = new HashMap<>();
     private final Player player = mock(Player.class);
     private MCAgentsProvider provider;
     private KeyQuestion question;
@@ -57,12 +55,12 @@ class KeyQuestionTest {
         when(this.player.getUniqueId()).thenReturn(this.uuid);
         Logger logger = Logger.getLogger("test");
         this.provider = MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("a.db").toString()),
-                "a secret", new ProviderSettings(null, "", Map.of(), 1, 1),
+                "a secret", new ProviderSettings(null, Map.of(), 1, 1),
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", logger);
-        this.question = new KeyQuestion(this.provider, this.settings::put);
+                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", caller -> false, logger);
+        this.question = new KeyQuestion(this.provider);
     }
 
     @AfterEach
@@ -91,7 +89,7 @@ class KeyQuestionTest {
         say(KEY);
         assertTrue(saved.join());
         assertTrue(hasKey());
-        assertTrue(this.settings.isEmpty());
+        assertEquals("", this.provider.token(), "the key of a player is not the one of the server");
     }
 
     @Test
@@ -106,10 +104,11 @@ class KeyQuestionTest {
     }
 
     @Test
-    void theKeyOfTheServerIsASetting() {
+    void theKeyOfTheServerCountsAtOnce() {
         CompletableFuture<Boolean> saved = ask(ToolCaller.SERVER);
         say(KEY);
         assertTrue(saved.join());
-        assertEquals(Map.of("agents.token", KEY), this.settings);
+        assertEquals(KEY, this.provider.token());
+        assertFalse(hasKey());
     }
 }

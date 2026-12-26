@@ -33,8 +33,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.12.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.12.0'
 }
 ```
 
@@ -111,7 +111,7 @@ On `io.github.mcengine.mclibs.api.agent.AgentService`:
 
 - `token()` is a secret that costs the owner money. Never log it, show it, store it or send it anywhere but to `url()`.
 - Spend it only for work of the server. What a player asks for runs on their own key, through an agent.
-- The calls return at once from memory and are safe on any thread. Your own HTTP calls are not: make them off the game thread.
+- The calls return at once from memory and are safe on any thread. Make them again for each request and do not keep the answer: an operator can change the key on any server. Your own HTTP calls are not: make them off the game thread.
 
 ## Without the Plugin
 

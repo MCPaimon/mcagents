@@ -31,8 +31,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.12.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.12.0'
 }
 ```
 
@@ -96,7 +96,7 @@ public final class AiReadiness {
 - `CompletableFuture<Optional<AgentCredential>> resolveCredential(ToolCaller caller)` on `io.github.mcengine.mclibs.api.agent.AgentService`. Empty when the caller has no model, which happens only when they chose none and the server has no default.
 - `AgentCredential(String model, boolean hasKey)`: the model the caller chose, or else the default of the server, and whether a key pays for it. The key itself is never handed out.
 - `ToolCaller(String accountType, String accountUuid)` names the account. Use `ToolCaller.player(UUID playerUuid)` for something a player asked for and `ToolCaller.SERVER` for what the server does by itself. Another kind of owner, such as a town, is `new ToolCaller("town", townUuid.toString())`; the identifier must be a UUID.
-- Being an operator changes nothing: a player always pays with their own key. The server pays with `agents.token`.
+- A player pays with their own key. An operator who is online gets the model and the key of the server, and their own only when the server has no key. So does `ToolCaller.SERVER`. An operator sets both with `/agents server`.
 
 ## Failures and Threads
 

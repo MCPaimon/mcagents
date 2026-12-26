@@ -25,8 +25,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.12.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.12.0'
 }
 ```
 
@@ -156,8 +156,8 @@ agents:
 
 | Call | Returns |
 |---|---|
-| `model(modality)` | `agents.{modality}` from the settings of MCAgents. `TEXT` is the server default model. |
-| `token()` | `agents.token`, the server's OpenRouter API key; blank when none is set. |
+| `model(modality)` | `agents.{modality}` from the settings of MCAgents. For `TEXT` the model of the server, when an operator chose one of OpenRouter. |
+| `token()` | The OpenRouter key of the server; blank when none is set. Ask again for each request: it can change. |
 | `url()` | `openrouter.url`. |
 
 ## Events
@@ -170,6 +170,9 @@ key it is, and `setCancelReason(text)` is what the AI is told. No event holds a 
 one reason to compile against `io.github.mcpaimon:mcagents-bukkit`.
 
 ## Migration notes
+
+> **As of 10.1.0 the key of the server is no setting.** An operator sets it with `/agents server token set`, and `agents.token` is
+> no longer read. `resolveCredential` and `send` give an operator the model and the key of the server.
 
 > **As of 10.0.0 a master answers alone until the player wants slaves.** A progress listener hears nothing until then. The files
 > `prompts.json`, `categories.json`, `modalities/` and `tools/` are no longer read: prompts, categories and models are in the

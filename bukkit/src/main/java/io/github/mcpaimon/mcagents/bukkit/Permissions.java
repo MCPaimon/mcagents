@@ -45,6 +45,11 @@ public final class Permissions {
     public static final String COMMAND_MODEL = COMMAND + ".model";
 
     /**
+     * Sets the key and the model of the server, which its operators use.
+     */
+    public static final String COMMAND_SERVER = COMMAND + ".server";
+
+    /**
      * Grants {@code /agents mode}, choosing how often the caller is asked before the AI uses a tool.
      */
     public static final String COMMAND_MODE = COMMAND + ".mode";

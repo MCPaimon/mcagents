@@ -22,6 +22,7 @@ public final class AgentsCommand implements TabExecutor {
 
     private final TokenSubcommand token;
     private final ModelSubcommand model;
+    private final ServerSubcommand server;
     private final ModeSubcommand mode;
     private final LimitSubcommand slave;
     private final LimitSubcommand iterations;
@@ -38,6 +39,7 @@ public final class AgentsCommand implements TabExecutor {
     public AgentsCommand(MCAgentsProvider provider, KeyQuestion question) {
         this.token = new TokenSubcommand(question);
         this.model = new ModelSubcommand(provider);
+        this.server = new ServerSubcommand(this.token, this.model);
         this.mode = new ModeSubcommand(provider);
         this.slave = new LimitSubcommand(provider, AgentLimit.SLAVES);
         this.iterations = new LimitSubcommand(provider, AgentLimit.ITERATIONS);
@@ -67,12 +69,17 @@ public final class AgentsCommand implements TabExecutor {
         switch (args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT)) {
             case "token" -> {
                 if (Permissions.check(sender, Permissions.COMMAND_TOKEN)) {
-                    this.token.run(sender, caller, args);
+                    this.token.run(sender, caller, caller, args);
                 }
             }
             case "model" -> {
                 if (Permissions.check(sender, Permissions.COMMAND_MODEL)) {
                     this.model.run(sender, caller, args);
+                }
+            }
+            case "server" -> {
+                if (Permissions.check(sender, Permissions.COMMAND_SERVER)) {
+                    this.server.run(sender, caller, args);
                 }
             }
             case "mode" -> {
@@ -125,6 +132,10 @@ public final class AgentsCommand implements TabExecutor {
         if (sender.hasPermission(Permissions.COMMAND_MODEL)) {
             sender.sendMessage(ChatColor.WHITE + "/agents model set <model> - Choose the model that answers you");
         }
+        if (sender.hasPermission(Permissions.COMMAND_SERVER)) {
+            sender.sendMessage(ChatColor.WHITE + "/agents server token set [provider] - Store the API key of the server, which every operator uses");
+            sender.sendMessage(ChatColor.WHITE + "/agents server model set <model> - Choose the model of the server and its operators");
+        }
         if (sender.hasPermission(Permissions.ADMIN_MODEL)) {
             sender.sendMessage(ChatColor.WHITE + "/agents model add <model> - Register an OpenRouter model, or <provider>:<model>");
         }
@@ -165,6 +176,9 @@ public final class AgentsCommand implements TabExecutor {
         if (sender.hasPermission(Permissions.COMMAND_MODEL)) {
             subcommands.add("model");
         }
+        if (sender.hasPermission(Permissions.COMMAND_SERVER)) {
+            subcommands.add("server");
+        }
         if (sender.hasPermission(Permissions.COMMAND_MODE)) {
             subcommands.add("mode");
         }
@@ -183,7 +197,12 @@ public final class AgentsCommand implements TabExecutor {
             suggestions = sender.hasPermission(Permissions.COMMAND_CONFIRM)
                     ? Stream.concat(subcommands.stream(), Stream.of("confirm", "deny")).toList() : subcommands;
         } else if (subcommands.contains(args[0].toLowerCase(Locale.ROOT))) {
-            if (args[0].equalsIgnoreCase("mode")) {
+            if (args[0].equalsIgnoreCase("server")) {
+                suggestions = args.length == 2 ? ServerSubcommand.choices() : args.length == 3 ? List.of("set")
+                        : args.length > 4 || !args[2].equalsIgnoreCase("set") ? List.of()
+                        : args[1].equalsIgnoreCase("token") ? this.provider.names()
+                        : args[1].equalsIgnoreCase("model") ? this.model.models() : List.of();
+            } else if (args[0].equalsIgnoreCase("mode")) {
                 suggestions = args.length == 2 ? ModeSubcommand.modes() : List.of();
             } else if (args[0].equalsIgnoreCase("set")) {
                 suggestions = args.length == 2 ? List.of(LimitSubcommand.UNLIMIT) : List.of();

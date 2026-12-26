@@ -12,6 +12,8 @@ MCAgents connects other plugins to the AI. It has no conversation of its own: `/
 | `/agents token set [provider]` | Stores your API key for a provider, OpenRouter without a name. |
 | `/agents model set <model>` | Chooses the model that answers you. Without a model it lists what is on offer. |
 | `/agents model add <model>` | Registers a model for the whole server. |
+| `/agents server token set [provider]` | Stores the API key of the server, which every operator uses. |
+| `/agents server model set <model>` | Chooses the model of the server and its operators. |
 | `/agents provider list` | Lists the AI providers. |
 | `/agents provider add <name> <url>` | Adds an AI provider for the whole server. |
 | `/agents mode [agentic\|filter\|manual]` | Shows or sets how often the AI asks you, see [Agent mode](#agent-mode). |
@@ -27,8 +29,8 @@ MCAgents connects other plugins to the AI. It has no conversation of its own: `/
 After `/agents token set` your next chat message is taken as the key: it reaches no other player and no log. Type
 `cancel` to stop. The key is encrypted before it reaches the database, and every request you make spends it. Get one at
 <https://openrouter.ai/keys>. A key typed behind the command is refused, because the server writes every command to its
-log: delete such a key and make a new one. In the console the command stores `agents.token`, which everything running as
-the server spends, see [API key resolution](keys.md).
+log: delete such a key and make a new one. `/agents server token set` asks in the same way for the key of the server. An
+operator uses that key and the model of the server while the server has a key, see [API key resolution](keys.md).
 
 Without a selected model you run on the server default, `agents.text`.
 
@@ -96,11 +98,14 @@ nodes for your own account default to `true`, and a confirmed tool call still ne
 |---|---|---|
 | `mcpaimon.mcagents.command` | Use `/agents` at all; required alongside each node below. | `true` |
 | `mcpaimon.mcagents.command.token` | `/agents token set` | `true` |
+| `mcpaimon.mcagents.command.server` | `/agents server token set` and `/agents server model set` | `op` |
 | `mcpaimon.mcagents.command.model` | `/agents model set` and the `select_model` tool | `true` |
 | `mcpaimon.mcagents.command.mode` | `/agents mode` and the `set_agent_mode` tool | `true` |
 | `mcpaimon.mcagents.command.slave` | `/agents slave`, `/agents set unlimit` and the `set_slaves` tool | `true` |
 | `mcpaimon.mcagents.command.iterations` | `/agents iterations` and the `set_iterations` tool | `true` |
-| `mcpaimon.mcagents.command.provider` | `/agents provider list` | `true` |
+| `mcpaimon.mcagents.command.provider` | `/agents server token set [provider]` | Stores the API key of the server, which every operator uses. |
+| `/agents server model set <model>` | Chooses the model of the server and its operators. |
+| `/agents provider list` | `true` |
 | `mcpaimon.mcagents.command.confirm` | `/agents confirm` and `/agents deny` | `true` |
 | `mcpaimon.mcagents.command.ask` | `/agents ask` | `true` |
 | `mcpaimon.mcagents.command.chat` | `/agents chat` | `true` |

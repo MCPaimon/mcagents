@@ -26,8 +26,8 @@ universal `MCAgents.jar`.
 - **You choose how many agents work.** One master answers alone, or `/agents slave set` lets it share the work among
   slaves, each in a scope of its own.
 - **Keys resolved by caller type.** A player spends their own key, a guild the
-  guild's, and anything running as the server spends `agents.token`. Any other kind
-  of owner spends the key stored for it.
+  guild's. The server has one key and one model for the console and every operator,
+  set once with `/agents server` and shared by all servers with the same database.
 - **Tools, not just answers.** Built-in tools and tools
   registered by other plugins, resolved through a staged workflow with prompt
   caching.
@@ -39,7 +39,7 @@ universal `MCAgents.jar`.
 
 1. Install [MCLibs](https://github.com/MCEngine/mclibs/releases) and
    `MCAgents.jar` into `plugins/` and start the server once.
-2. Store your own key with `/agents token set`. Do the same in the console if anything on the server side will use the AI.
+2. Store your own key with `/agents token set`. For the console, operators and background work use `/agents server token set`.
 3. Install a plugin that uses it, such as MCAgentsChat for `/ask` and `/chat`.
 4. Change the server default model or another setting by asking the AI: `/agents chat`. See
    [Configuration](wiki/configuration.md) for the other ways.

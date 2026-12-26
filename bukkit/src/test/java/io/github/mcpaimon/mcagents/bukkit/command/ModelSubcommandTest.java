@@ -35,11 +35,11 @@ class ModelSubcommandTest {
     void aModelTypedInAnotherCaseIsStoredAsRegistered() throws InterruptedException {
         Logger logger = Logger.getLogger("test");
         MCAgentsProvider provider = MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("a.db").toString()),
-                "a secret", new ProviderSettings(null, "", Map.of(), 1, 1),
+                "a secret", new ProviderSettings(null, Map.of(), 1, 1),
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", logger);
+                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", caller -> false, logger);
         try {
             provider.addModel("a/one").join();
             ModelSubcommand command = new ModelSubcommand(provider);
@@ -49,6 +49,9 @@ class ModelSubcommandTest {
             BlockingQueue<String> messages = new LinkedBlockingQueue<>();
             CommandSender sender = (CommandSender) Proxy.newProxyInstance(CommandSender.class.getClassLoader(),
                     new Class<?>[]{CommandSender.class}, (self, method, arguments) -> {
+                        if (method.getName().equals("isOp")) {
+                            return false;
+                        }
                         messages.add(String.valueOf(arguments[0]));
                         return null;
                     });

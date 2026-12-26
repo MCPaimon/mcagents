@@ -28,7 +28,9 @@ public final class Accounts {
         try {
             String type = caller.accountType() == null || caller.accountType().isBlank()
                     ? AccountTypes.PLAYER : caller.accountType().trim().toLowerCase(Locale.ROOT);
-            account = new Account(type, UUID.fromString(String.valueOf(caller.accountUuid()).trim()));
+            // There is one server account, whatever id a caller of that type names.
+            String id = caller.isServer() ? ToolCaller.SERVER.accountUuid() : String.valueOf(caller.accountUuid());
+            account = new Account(type, UUID.fromString(id.trim()));
         } catch (IllegalArgumentException e) {
             return CompletableFuture.failedFuture(e);
         }

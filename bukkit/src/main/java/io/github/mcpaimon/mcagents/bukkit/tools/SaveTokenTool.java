@@ -70,7 +70,6 @@ final class SaveTokenTool extends TokenTool {
     CompletableFuture<String> run(ToolCaller caller, ToolCaller target, String provider) {
         return this.question.ask(caller, target, provider).thenApply(saved -> saved
                 ? "Success. The person typed the token for " + provider + " and it was saved for account type [" + target.accountType() + "]."
-                + (KeyQuestion.isServerSetting(target, provider) ? " It counts after the server started again." : "")
                 : "Failed: the person cancelled or did not answer in time. Nothing was changed.");
     }
 }

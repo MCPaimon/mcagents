@@ -23,7 +23,7 @@ updated: 2026-12-26
 - A secret of 32 random bytes in Base64 is the key. Any other goes through PBKDF2-HMAC-SHA-256 with 600,000 rounds, once when the plugin starts. The salt is fixed, because servers that share a database share only the secret.
 - `ApiKeys` knows what a key looks like: `isUsable` refuses one that no header can carry, `mask` hides keys in texts.
 - `KeyQuestion` takes a key from a cancelled chat message, for the command and for the tools `set_token` and `change_token`. The AI only hears whether it was saved.
-- The server's key for OpenRouter, `agents.token`, is a setting. MCLibs keeps it encrypted with `settings.key`.
+- The key of the server is a stored key of the account `server`: [[0016-server-key-for-operators]].
 
 ## Rules and Invariants
 

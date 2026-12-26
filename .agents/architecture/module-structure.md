@@ -31,7 +31,7 @@ updated: 2026-12-26
 | common | `common/` | `mcagents-common` | `MCAgentsProvider` (the API) and the parts it hands over to: storage, accounts and keys, prompts, the tool and category registries, the AI client and the agent workflow. Depends on `api` and `tools`. |
 | bukkit | `bukkit/` | `mcagents-bukkit` | `MCAgentsLifecycle` (started by the main class), `bukkit.config`, `bukkit.storage` (prompts and categories in the settings), `bukkit.guard`, `bukkit.disk`, the `/agents` command, events and the built-in AI tools. Holds `plugin.yml` and `settings.yml`, and builds the server jar. |
 
-`AiPlatforms` in the root package of `common` resolves a model name to its provider. `common` packages: `account` (`AccountStore`, `ApiKeyResolver`, `TokenCipher`), `prompt`, `tool`, `client` (chat completions), `workflow` (`AgentRunner`, `MasterAgent`, `SlaveCrew`, `AgentWorkflow`), `central` (central server backend, `GlobalAgent` and `GlobalQuestions`) and `database` (`JdbcAgentDatabase` with `SqlDialect`, `MongoAgentDatabase`).
+`AiPlatforms` in the root package of `common` resolves a model name to its provider. `common` packages: `account` (`AccountStore`, `Spending`, `ServerAccess`, `TokenCipher`), `prompt`, `tool`, `client` (chat completions), `workflow` (`AgentRunner`, `MasterAgent`, `SlaveCrew`, `AgentWorkflow`), `central` (central server backend, `GlobalAgent` and `GlobalQuestions`) and `database` (`JdbcAgentDatabase` with `SqlDialect`, `MongoAgentDatabase`).
 
 ## Rules and Invariants
 

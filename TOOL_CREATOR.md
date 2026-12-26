@@ -19,11 +19,11 @@ repositories {
 
 dependencies {
     // AgentTool and ToolCaller (pure Java, no platform types)
-    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.12.0'
     // ToolArguments, which reads what the AI passed
-    compileOnly 'io.github.mcengine:mclibs-common:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-common:0.12.0'
     // AgentServices, which registers the tools
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.12.0'
 }
 ```
 

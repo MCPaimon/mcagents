@@ -50,12 +50,13 @@ class GetTokenToolTest {
         Logger logger = Logger.getLogger("test");
         MCAgentsProvider provider = MCAgentsProviderFactory.create("sqlite",
                 Map.of("file", this.folder.resolve("a.db").toString()), "a secret",
-                new ProviderSettings(null, "sk-or-server", Map.of(), 1, 1),
+                new ProviderSettings(null, Map.of(), 1, 1),
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", logger);
+                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", caller -> false, logger);
         provider.saveKey(this.owner, "", "sk-or-player").join();
+        provider.saveKey(ToolCaller.SERVER, "", "sk-or-server").join();
         GetTokenTool tool = new GetTokenTool(provider);
         assertEquals("A token for openrouter is set on account type [player].",
                 tool.execute(Map.of(), this.owner).join());

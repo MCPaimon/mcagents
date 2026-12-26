@@ -31,9 +31,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
-    compileOnly 'io.github.mcengine:mclibs-common:0.11.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.12.0'
+    compileOnly 'io.github.mcengine:mclibs-common:0.12.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.12.0'
 }
 ```
 
@@ -45,7 +45,7 @@ depend: [MCLibs]
 softdepend: [MCAgents]
 ```
 
-- Each caller pays with a key of their own. A player stores one with `/agents token set`. The server uses `agents.token` in the settings of MCAgents.
+- Each caller pays with a key of their own. A player stores one with `/agents token set`. The server and its operators use the key set with `/agents server token set`.
 
 ## Steps
 

@@ -24,6 +24,7 @@ updated: 2026-12-26
 - Universal `MCAgents` jar for SpigotMC, PaperMC and FoliaMC: complete, see [[module-structure]].
 - Ten published skills for developers of other plugins in `skills/`: complete, see [[2026-12-24-provider-api]].
 - One master per message, slaves with scopes, limits of each player and the guard: complete, see [[0014-master-slaves-and-limits]].
+- One key and model of the server for the console and every operator: complete, see [[0016-server-key-for-operators]].
 - No files, and `DiskAccess` for every plugin: complete, see [[0015-no-files-and-disk-access]].
 - Tab completion of every `/agents` subcommand, registered by `AgentsCommand#register`: complete, see [[2026-12-26-tab-completion]].
 - `/agents version check` and one check after every server start, through `PluginVersions` of MCLibs.
@@ -41,10 +42,10 @@ updated: 2026-12-26
 - Gradle 9.9.4: `gradle/wrapper/gradle-wrapper.properties`.
 - Java 25 toolchain from `io.github.mcengine.build-logic` `0.6.0`: `build.gradle`.
 - foojay resolver `1.0.0`: `settings.gradle`.
-- MCLibs `mclibs-*` `0.11.0` (compileOnly): the module `build.gradle` files.
+- MCLibs `mclibs-*` `0.12.0` (compileOnly): the module `build.gradle` files.
 - Spigot API `26.4-R0.1-SNAPSHOT` (compileOnly), HikariCP `7.1.0`, MongoDB driver `5.17.0`: `common/build.gradle`.
 - `api-version: '1.20'` in `bukkit/src/main/resources/plugin.yml`.
 
 ## Last Change
 
-- [[2026-12-26-master-slaves-and-no-files|Master, Slaves, Guard and No Files]]
+- [[2026-12-26-server-key|Server Key]]

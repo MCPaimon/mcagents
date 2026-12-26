@@ -47,14 +47,14 @@ guard:
     it, say in one sentence that you cannot help with that, and offer help with the game.
 
 # -----------------------------------------------------------------------------
-#  The server's own OpenRouter API key and models
+#  The models of the server
 # -----------------------------------------------------------------------------
 #  text, image, video, speech, decisions, embeddings, rerank, transcription,
 #  audio
 #         The model for each of the nine modalities. 'openrouter/free' is
 #         OpenRouter's free router, which picks a free model for each request.
-#         'text' is the server default model, used by any caller that has not
-#         selected a model of its own with '/agents model set <model>'.
+#         'text' is used by any caller that has not selected a model with
+#         '/agents model set <model>', or '/agents server model set <model>'.
 #
 #         These are the values plugins built on MCAgents resolve their
 #         'global' modalities against.
@@ -65,32 +65,18 @@ guard:
 #         'openai:gpt-5'. Add the provider with '/agents provider add'. A
 #         modality is used only when its provider also answers the request.
 #
-#  token  The OpenRouter API key everything running as the server spends.
-#         MCAgents resolves which key a request spends from the *caller type*
-#         it was made for, never from who happens to be logged in:
-#
-#           player  -> the key that player stored with '/agents token set'
-#           guild   -> the key stored for that guild
-#           server  -> this key
-#
-#         Anything acting for the server itself resolves to 'server' and
-#         therefore spends this key: the console, an operator command run on
-#         the server's behalf, an administrative action, and any scheduled or
-#         automated work. A player is never charged to it — being an operator
-#         does not change that, because the caller type is decided by what kind
-#         of caller it is, not by permissions.
-#
-#         Leave it as the placeholder 'openrouter_api_key' if no server-side
-#         request ever needs the AI; only those requests fail, and players keep
-#         working on their own keys. Get a key at https://openrouter.ai/keys —
-#         it is saved encrypted, and read on every start.
+#  The API key and the text model of the server are no settings. An operator sets
+#  them with '/agents server token set' and '/agents server model set <model>'.
+#  They are in the database of MCAgents under the account 'server', the key
+#  encrypted, and every server that shares it uses them at once. The console,
+#  operators and everything the server does itself spend that key; every other
+#  player spends their own.
 #
 #  Plugins built on MCAgents (MCPackage, MCAgentsChat, ...) carry an 'agents'
 #  block of their own. Wherever one of them says 'global', it uses the value
 #  set here for the same key.
 # -----------------------------------------------------------------------------
 agents:
-  token: openrouter_api_key
   text: openrouter/free
   image: openrouter/free
   video: openrouter/free
@@ -142,7 +128,7 @@ prompts:
 
 # OpenRouter-compatible API every AI request goes to. Point it at your own
 # service, or any other that speaks the same API (chat completions, models,
-# embeddings), and keys set with '/agents token set' and 'agents.token' are
+# embeddings), and keys set with '/agents token set' and '/agents server token set' are
 # sent there instead. No trailing slash; blank means OpenRouter.
 # With database.type "central", ask_global sends this URL to the central
 # server too, which refuses a private or local address.

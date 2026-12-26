@@ -35,7 +35,7 @@ final class OpenRouterTransport {
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
 
     /** A refusal that trying again would not change. Its message is written for the user. */
-    private static final class RefusedException extends RuntimeException {
+    private static class RefusedException extends RuntimeException {
 
         private static final long serialVersionUID = 1L;
 
@@ -44,8 +44,19 @@ final class OpenRouterTransport {
         }
     }
 
+    /** A refusal of the key, which another key would change. */
+    private static final class RefusedKeyException extends RefusedException {
+
+        private static final long serialVersionUID = 1L;
+
+        RefusedKeyException(String message) {
+            super(message);
+        }
+    }
+
     /**
-     * Sends one call and reads its reply, up to three times. It returns at once and waits on no thread.
+     * Sends one call and reads its reply, up to three times. When the API refuses the key, the key is
+     * read again, and a new one gets one more call. It returns at once and waits on no thread.
      *
      * @param access  Where the call goes and the key it spends.
      * @param body    Writes the JSON body.
@@ -55,6 +66,15 @@ final class OpenRouterTransport {
      * @return A future holding the result, completed on a thread of MCAgents.
      */
     <T> CompletableFuture<T> send(ModelAccess access, Supplier<String> body, String failure, Function<ChatResponse, T> reader) {
+        return start(access, body, failure, reader).exceptionallyCompose(error -> {
+            Throwable cause = error instanceof CompletionException ? error.getCause() : error;
+            return !(cause instanceof RefusedKeyException) ? CompletableFuture.failedFuture(cause)
+                    : access.recheck().get().thenCompose(key -> key.isBlank() || key.equals(access.key())
+                            ? CompletableFuture.failedFuture(cause) : start(access.withKey(key), body, failure, reader));
+        });
+    }
+
+    private <T> CompletableFuture<T> start(ModelAccess access, Supplier<String> body, String failure, Function<ChatResponse, T> reader) {
         return CompletableFuture.supplyAsync(() -> attempt(request(access, body.get()), failure, reader, 1), Workers.POOL)
                 .thenCompose(Function.identity());
     }
@@ -100,7 +120,7 @@ final class OpenRouterTransport {
         int status = response.statusCode();
         String body = response.body();
         if (status == 401 || status == 403) {
-            throw new RefusedException(authError(status, body));
+            throw new RefusedKeyException(authError(status, body));
         }
         if (status >= 400 && status < 500) {
             throw new RefusedException("The AI provider rejected the request (HTTP " + status + "): " + providerError(body));
@@ -123,7 +143,7 @@ final class OpenRouterTransport {
         return "Authentication failed (HTTP " + status + "): the AI provider rejected the API token"
                 + (detail.isBlank() ? "" : " (\"" + detail + "\")")
                 + ". The key is missing, invalid, or expired. Set a valid one with"
-                + " '/agents token set', in the console for anything running as the server.";
+                + " '/agents token set', or '/agents server token set' for the server and its operators.";
     }
 
     /** Finds the message in an error reply, or falls back on the start of the raw text. */

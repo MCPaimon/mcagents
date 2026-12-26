@@ -20,7 +20,7 @@ class AiPlatformsTest {
     File folder;
 
     private static ProviderSettings settings(String url) {
-        return new ProviderSettings(url, "", Map.of(), 5, 120);
+        return new ProviderSettings(url, Map.of(), 5, 120);
     }
 
     @Test
