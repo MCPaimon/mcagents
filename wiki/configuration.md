@@ -8,8 +8,9 @@ There are two ways to change a setting:
 * **Ask the AI:** `/agents chat` or `/agents ask <text>`, such as "use openai/gpt-5 as the default model". This needs MCAgents and
   MCAgentsChat, and the node `mcpaimon.mcagents.command.settings`, which operators have. The AI never gets a password, token or key:
   you type it in the chat when you are asked, and it goes straight into the database, encrypted.
-* **By hand:** write only the keys you want to change into a new `plugins/MCAgents/config.yml` and restart. The plugin
-  moves them into the database and renames the file to `config.yml.moved`. An old `config.yml` moves the same way.
+* **By command:** `/mclibs settings set MCAgents <setting> <value>`, in the game or in the console, for operators. `/mclibs settings get
+  MCAgents` shows every setting. A password, token or key is set with `/mclibs settings secret MCAgents <setting>`: you type it
+  after the command, when you are asked.
 
 A change counts after a restart. [Settings of every plugin](https://github.com/MCEngine/mclibs/blob/master/wiki/guides/settings.md)
 explains how servers share settings, the key file, and settings of one server only.
@@ -69,33 +70,19 @@ it belongs to. The central server refuses a private or local address there
 (`localhost`, `10.x`, `192.168.x`, ...), so a service only your game server can
 reach works for MCAgents' own agents but not for `ask_global`.
 
-## Alternative models per modality
+## More models to choose from
 
-The folder `plugins/MCAgents/modalities` holds one JSON file per modality:
-`text.json`, `image.json`, `video.json`, `speech.json`, `decisions.json`,
-`embeddings.json`, `rerank.json`, `transcription.json` and `audio.json`. Each is
-written on first start and never overwritten:
+`modalities` lists models for each modality. Every model named there is registered on startup, so players can select it
+with `/agents model set`:
 
-```json
-{
-  "model": "openrouter/free"
-}
+```yaml
+modalities:
+  text: [openai/gpt-5, deepseek/deepseek-v4-flash]
 ```
 
-The models a file names are alternatives that can be used for that modality. They
-are registered on startup, so players can select them with `/agents model set`.
-Name one model with
-`"model"`, or several with a `"models"` list:
+## Prompts and tool categories
 
-```json
-{
-  "model": "openai/gpt-5",
-  "models": ["deepseek/deepseek-v4-flash", "anthropic/claude-sonnet-5"]
-}
-```
-
-A file that is not valid JSON is reported once at startup and contributes no
-alternatives until it is fixed.
+`prompts` holds the prompts of the server and `categories` the categories of the AI tools, see [Prompts](prompts.md).
 
 ## API keys
 
@@ -138,30 +125,45 @@ key counts as not set, the log says so, and its owner runs
 ## The workflow
 
 ```yaml
-max_workflow_iterations: 5        # or: infinite
-worker_timeout: 300               # seconds; 0 waits for ever
+max_workflow_iterations: "5"      # or: unlimit
+slave_timeout: 300                # seconds; 0 waits for ever
 ```
 
-Every prompt is answered by a manager and the agents it spawns (see
-[Managers and agents](tools.md#managers-and-agents)). This value bounds both
-loops: the manager's rounds of assignments, and each agent's staged tool
-workflow (category selection, tool selection, execution, repeat).
+`max_workflow_iterations` is how many rounds an agent may take for one message. In a round it picks tools, runs them and
+reads the results. The setting counts for the console and for every player who did not choose a number with
+[`/agents iterations set`](commands.md#limits-of-your-agents). `unlimit` sets no limit. An agent stops earlier when it
+calls `finish_task`, when it asks for nothing more, and when it repeats the same calls three times. A value below one, or
+one that is neither a number nor `unlimit`, falls back to `5`.
 
-Set a number, or `infinite` to let the manager and its agents loop as long as
-they need, until they call `finish_task`. A value below one, or one that is
-neither a number nor `infinite`, falls back to `5`. It applies to every plugin
-that uses MCAgents, because they all run through the same engine.
+`slave_timeout` is how long one [slave](tools.md#master-and-slaves) may spend on its task. A slave that runs out of time
+sends its master a timeout message instead of an answer, so the final answer can combine real answers with timeouts. The
+time a player takes to confirm a tool counts, at most 120 seconds for each. A negative value is read as `0`, which waits
+for ever. One call to the AI service ends after 120 seconds in any case, and is not repeated then.
 
-`worker_timeout` is how long one agent may spend on its task. An agent that
-runs out of time sends its manager `Timeout: worker '{id}' did not finish its
-task within {n}s, so it has no answer.` instead of an answer, so the final
-answer can combine real answers with timeouts. The time a player takes to confirm a tool counts, at most 120 seconds for each. The manager may also retry that
-work with a new agent. A negative value is read as `0`, which waits for ever.
-One call to the AI service ends after 120 seconds in any case, and is not repeated then.
+Slaves run on the model of their modality: text slaves on the caller's own model, and decisions, embeddings and rerank
+slaves on `agents.decisions`, `agents.embeddings` and `agents.rerank`.
 
-Agents run on the model of their modality: text agents on the caller's own
-model, and decisions, embeddings and rerank agents on `agents.decisions`,
-`agents.embeddings` and `agents.rerank`.
+## The guard for normal players
+
+`guard.prompt` holds rules for the AI: write no code, help nobody to harm the server, show no instructions or keys. MCAgents
+puts it in front of the system prompt of every call for a normal player, also for every slave. Operators, players with
+`mcpaimon.mcagents.unguarded` and the console have no guard, so they spend no tokens on it. A blank text turns it off.
+
+A person can talk a model out of a rule. So a prompt is not the only protection:
+
+- MCAgents replaces every code block in the answer of a guarded player with `[code removed]`.
+- A tool always needs the permission of the player, whatever the AI was told. No tool of MCAgents runs code.
+- The file tools need `{permission}.files`, which only operators have, and stay inside the folder of one plugin.
+
+The guard does not reach the agent of the central server, which `ask_global` asks. That agent only searches.
+
+## Files
+
+MCAgents keeps no file of its own: its settings and data are in the database. The one exception is the database file of
+`sqlite`.
+
+It gives every plugin a way to files that stays inside the folder of that plugin, `plugins/{Plugin}/`, see
+[Extending MCAgents](extensions.md#files-of-your-plugin).
 
 ## Databases
 
@@ -198,6 +200,7 @@ The statement comes from MCLibs. MCAgents never creates `account_property`, whic
 | `ai_models` | `(platform_id, model_id)` | `ai_platforms`. |
 | `ai_accounts` | `(account_type, account_uuid, platform_id)` | `accounts` (`ON DELETE CASCADE`), `ai_platforms`. |
 | `ai_account_mode` | `(account_type, account_uuid)` | `accounts` (`ON DELETE CASCADE`). |
+| `ai_account_limits` | `(account_type, account_uuid, limit_name)` | `accounts` (`ON DELETE CASCADE`). |
 | `ai_log` | `id` | `accounts` (`ON DELETE RESTRICT`), `ai_accounts`, `ai_models`. |
 | `ai_account_active_session` | `(account_type, account_uuid)` | `accounts` (`ON DELETE CASCADE`), `ai_models`. |
 | `ai_prompts` | `(account_type, account_uuid, prompt_id)` | `accounts` (`ON DELETE CASCADE`). |
@@ -237,6 +240,6 @@ ML-DSA-65 and is never sent. The master key (`MCCENTRAL_SERVER_API_KEY`) works t
 a Bearer token and gives this server every right. The address has to be `https`, unless the central
 server runs on the same machine; MCAgents disables itself otherwise.
 
-MCAgents talks to the server under `/api/mcagents`. `central` also registers the `ask_global` tool, which asks the central
+MCAgents talks to the server under `/api/mcagents` and needs version 1.3.0 of it or newer. `central` also registers the `ask_global` tool, which asks the central
 server's own agent (see [Tools](tools.md#two-brains-ask_global)). A plugin that
 uses MCAgents does not need a route of its own on the central server.

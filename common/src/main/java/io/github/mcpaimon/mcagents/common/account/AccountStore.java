@@ -2,15 +2,18 @@ package io.github.mcpaimon.mcagents.common.account;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.common.AiPlatforms;
 
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * What is stored about each account: its API keys, always encrypted, the model and
- * the mode it chose and its finished conversations.
+ * What is stored about each account: its API keys, always encrypted, the model, the
+ * mode and the limits it chose and its finished conversations.
  */
 public final class AccountStore {
 
@@ -18,6 +21,7 @@ public final class AccountStore {
     private final TokenCipher cipher;
     private final AiPlatforms platforms;
     private final String defaultModel;
+    private final int defaultIterations;
 
     /**
      * Creates the store.
@@ -26,12 +30,15 @@ public final class AccountStore {
      * @param cipher       Encrypts every key on its way in.
      * @param platforms    The AI providers.
      * @param defaultModel The model of an account that chose none.
+     * @param defaultIterations The rounds an agent may take for an account that chose no number.
      */
-    public AccountStore(AgentDatabase database, TokenCipher cipher, AiPlatforms platforms, String defaultModel) {
+    public AccountStore(AgentDatabase database, TokenCipher cipher, AiPlatforms platforms, String defaultModel,
+                        int defaultIterations) {
         this.database = database;
         this.cipher = cipher;
         this.platforms = platforms;
         this.defaultModel = defaultModel;
+        this.defaultIterations = defaultIterations;
     }
 
     /**
@@ -112,6 +119,43 @@ public final class AccountStore {
             return CompletableFuture.completedFuture(AgentMode.DEFAULT);
         }
         return Accounts.with(caller, this.database::mode).thenApply(mode -> mode.orElse(AgentMode.DEFAULT));
+    }
+
+    /**
+     * Chooses a limit of the agents that work for a player.
+     *
+     * @param caller The player.
+     * @param limit  Which limit.
+     * @param amount The amount, or {@link AgentLimit#UNLIMITED}.
+     * @return A future that completes once it is stored. It fails for a caller that is no player and for an
+     *         amount out of range.
+     */
+    public CompletableFuture<Void> saveLimit(ToolCaller caller, AgentLimit limit, int amount) {
+        if (caller.playerUuid().isEmpty()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Only a player has agent limits."));
+        }
+        if (!limit.allows(amount)) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException(
+                    "The number has to be from " + limit.least() + " to " + limit.most() + ", or unlimited."));
+        }
+        return Accounts.with(caller, account -> this.database.saveLimit(account, limit, amount));
+    }
+
+    /**
+     * Gets the limits of the agents that work for a caller.
+     *
+     * @param caller The caller.
+     * @return A future holding every limit: what a player chose, else no slaves and the iterations of the settings.
+     */
+    public CompletableFuture<Map<AgentLimit, Integer>> limits(ToolCaller caller) {
+        Map<AgentLimit, Integer> limits = new EnumMap<>(Map.of(AgentLimit.SLAVES, 0, AgentLimit.ITERATIONS, this.defaultIterations));
+        if (caller.playerUuid().isEmpty()) {
+            return CompletableFuture.completedFuture(limits);
+        }
+        return Accounts.with(caller, this.database::limits).thenApply(chosen -> {
+            limits.putAll(chosen);
+            return limits;
+        });
     }
 
     /**

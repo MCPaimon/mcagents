@@ -26,14 +26,14 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 | `common/.../account/` | `ApiKeyResolverTest`, `AccountStoreTest` |
 | `common/.../central/` | `CentralAgentDatabaseTest`, `GlobalAgentTest` |
 | `common/.../tool/` | `ToolRegistryTest`, `ToolConfirmationsTest` |
-| `common/.../workflow/` | `AgentManagerTest`, `ToolAccessFilteringTest`, with the fake model client `ScriptedAnswers` |
+| `common/.../workflow/` | `MasterAgentTest`, `ToolAccessFilteringTest`, with the fake model client `ScriptedAnswers` |
 | `bukkit/src/test/java/io/github/mcpaimon/mcagents/bukkit/` | `MCAgentsProviderTest` |
-| `bukkit/.../config/` | `ProviderConfigTest`, `ModalityFilesTest`, `TokenSecretTest` |
+| `bukkit/.../config/` | `ProviderConfigTest`, `TokenSecretTest` |
 | `bukkit/.../command/` | `AgentsCommandTest`, `ModelSubcommandTest`, `KeyQuestionTest` |
-| `bukkit/.../storage/` | `PromptFileTest` |
+| `bukkit/.../storage/` | `PromptSettingsTest` |
 | `bukkit/.../tools/` | `GetTokenToolTest`, `BukkitToolAccessTest` |
-| `bukkit/.../tools/script/` | `ScriptFolderTest` |
-| `tools/src/test/java/io/github/mcpaimon/mcagents/tools/agent/` | `SpawnAgentToolTest` |
+| `bukkit/.../guard/`, `bukkit/.../disk/` | `PlayerGuardTest`, `PluginDiskAccessTest` |
+| `tools/src/test/java/io/github/mcpaimon/mcagents/tools/agent/` | `SpawnSlaveToolTest` |
 
 ## Key Concepts
 

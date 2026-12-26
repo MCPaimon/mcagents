@@ -9,7 +9,7 @@ import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
-/** Saves a new prompt: the server's into prompts.json, an account's into the database. */
+/** Saves a new prompt: the server's into the settings, an account's into the database. */
 final class CreatePromptTool extends PromptTool {
 
     CreatePromptTool(MCAgentsProvider provider) {
@@ -23,7 +23,7 @@ final class CreatePromptTool extends PromptTool {
 
     @Override
     public String getDescription() {
-        return "Creates and saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into prompts.json; players save personal prompts into the database. Existing prompt ids are never overwritten. The owner confirms the call and is then shown other tools that might fit.";
+        return "Creates and saves a new reusable prompt, optionally limited to specific tools. The server saves prompts for the whole server; players save personal prompts. Existing prompt ids are never overwritten. The owner confirms the call and is then shown other tools that might fit.";
     }
 
     @Override
@@ -53,7 +53,7 @@ final class CreatePromptTool extends PromptTool {
         String outcome = (prompt.tools().isEmpty() ? " (full workflow)."
                 : " limited to tools: " + ToolNames.join(prompt.tools()) + ".") + unknownToolsWarning(prompt.tools());
 
-        String saved = (caller.isServer() ? "Success: Prompt '" + id + "' saved to prompts.json"
+        String saved = (caller.isServer() ? "Success: Prompt '" + id + "' saved"
                 : "Success: Personal prompt '" + id + "' saved") + outcome;
         String taken = (caller.isServer() ? "Error: Prompt '" + id + "' already exists"
                 : "Error: You already have a prompt named '" + id + "'") + "; nothing was changed.";

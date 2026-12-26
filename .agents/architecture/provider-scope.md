@@ -22,9 +22,10 @@ MCAgents is a provider, not a place to talk to an AI from.
 
 - It owns AI connectivity, the tool registry and prompt caching.
 - It does not own a conversation, a chat mode, conversation memory, or any command that sends a prompt. Those belong to the plugin that owns the feature, such as MCAgentsChat.
-- The `/agents` command has `token`, `model`, `provider`, `mode`, `confirm` and `deny`, beside the version check. `ask` and `chat` come from `AgentCommands` of MCLibs, and MCAgentsChat runs them. MCAgents itself sends no prompt. ^agents-command-scope
+- The `/agents` command has `token`, `model`, `provider`, `mode`, `slave`, `iterations`, `set unlimit`, `confirm` and `deny`, beside the version check. `ask` and `chat` come from `AgentCommands` of MCLibs, and MCAgentsChat runs them. MCAgents itself sends no prompt. ^agents-command-scope
 - OpenRouter is always there, and an operator can add providers that speak chat completions ([[0012-ai-providers]]). The name of a model selects the provider, so a caller passes no platform.
-- The mode of a player lives here and counts for every plugin ([[0011-agent-mode-of-a-player]]).
+- The mode and the limits of a player live here and count for every plugin ([[0011-agent-mode-of-a-player]], [[0014-master-slaves-and-limits]]).
+- It owns the way to files for every plugin ([[0015-no-files-and-disk-access]]).
 
 ## The Provider and the AgentService
 

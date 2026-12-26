@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.common.workflow;
 
 import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.api.agent.FollowUps;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.common.client.ModelAccess;
@@ -20,6 +21,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -90,7 +92,12 @@ class ToolAccessFilteringTest {
     }
 
     private static AgentTask task(List<AgentTool> tools) {
-        return new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key"), PLAYER, AgentMode.FILTER, "p", tools, () -> false);
+        return task(tools, 3, new FollowUps(), () -> false);
+    }
+
+    private static AgentTask task(List<AgentTool> tools, int iterations, FollowUps followUps, BooleanSupplier stopped) {
+        return new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key", ""), PLAYER, AgentMode.FILTER, "p", tools,
+                List.of(), iterations, followUps, stopped);
     }
 
     private static ToolRegistry registry(ToolAccess access, AgentTool... tools) {
@@ -153,7 +160,7 @@ class ToolAccessFilteringTest {
     void theFunnelNeverOffersAnUnusableToolOrItsCategory() {
         RecordingClient client = new RecordingClient(new ToolCall("install_plugin", Map.of()));
         ToolRegistry registry = registry(granting("mcpaimon.mcagents.tool.get_balance"), BALANCE, INSTALL);
-        AgentWorkflow workflow = new AgentWorkflow(client, registry, categories(), 3);
+        AgentWorkflow workflow = new AgentWorkflow(client, registry, categories());
 
         ModelReply<String> response = workflow.run(task(null)).join();
 
@@ -169,7 +176,7 @@ class ToolAccessFilteringTest {
     void noUsableToolMeansNoCategoryCall() {
         RecordingClient client = new RecordingClient();
         ToolRegistry registry = registry(granting(), BALANCE, INSTALL);
-        AgentWorkflow workflow = new AgentWorkflow(client, registry, categories(), 3);
+        AgentWorkflow workflow = new AgentWorkflow(client, registry, categories());
 
         ModelReply<String> response = workflow.run(task(null)).join();
 
@@ -182,7 +189,7 @@ class ToolAccessFilteringTest {
     void aRestrictedRunDropsProvidedToolsTheAccountMayNotUse() {
         RecordingClient client = new RecordingClient();
         ToolRegistry registry = registry(granting("mcpaimon.mcagents.tool.get_balance"));
-        AgentWorkflow workflow = new AgentWorkflow(client, registry, categories(), 3);
+        AgentWorkflow workflow = new AgentWorkflow(client, registry, categories());
 
         workflow.run(task(List.of(BALANCE, INSTALL))).join();
 
@@ -201,9 +208,8 @@ class ToolAccessFilteringTest {
                 return super.decideTools(access, prompt, tools);
             }
         };
-        AgentWorkflow workflow = new AgentWorkflow(client, registry((caller, tool) -> true), categories(), 3);
-        ModelReply<String> response = workflow.run(new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key"),
-                PLAYER, AgentMode.FILTER, "p", List.of(BALANCE), stopped::get)).join();
+        AgentWorkflow workflow = new AgentWorkflow(client, registry((caller, tool) -> true), categories());
+        ModelReply<String> response = workflow.run(task(List.of(BALANCE), 3, new FollowUps(), stopped::get)).join();
         assertEquals("", response.data());
         assertEquals(1, response.usage().total());
     }
@@ -212,11 +218,50 @@ class ToolAccessFilteringTest {
     void aRestrictedRunRefusesARegisteredToolItWasNotGiven() {
         RecordingClient client = new RecordingClient(new ToolCall("install_plugin", Map.of()));
         ToolRegistry registry = registry((caller, tool) -> true, BALANCE, INSTALL);
-        AgentWorkflow workflow = new AgentWorkflow(client, registry, categories(), 3);
+        AgentWorkflow workflow = new AgentWorkflow(client, registry, categories());
 
         ModelReply<String> response = workflow.run(task(List.of(BALANCE))).join();
 
         assertTrue(response.data().contains("Error: Unknown Tool 'install_plugin'"), response.data());
         assertFalse(response.data().contains("ran install_plugin"));
+    }
+
+    @Test
+    void anAgentWithoutALimitThatRepeatsItselfIsStopped() {
+        RecordingClient client = new RecordingClient() {
+            @Override
+            public CompletableFuture<ModelReply<List<ToolCall>>> decideTools(ModelAccess access, String prompt, List<AgentTool> tools) {
+                super.decideTools(access, prompt, tools);
+                return ScriptedAnswers.decision(List.of(new ToolCall("get_balance", Map.of())));
+            }
+        };
+        AgentWorkflow workflow = new AgentWorkflow(client, registry((caller, tool) -> true), categories());
+
+        workflow.run(task(List.of(BALANCE), Integer.MAX_VALUE, new FollowUps(), () -> false)).join();
+
+        assertEquals(3, client.offeredTools.size());
+    }
+
+    @Test
+    void aMessageAddedWhileTheAgentWorksIsAnsweredToo() {
+        FollowUps followUps = new FollowUps();
+        List<String> prompts = new CopyOnWriteArrayList<>();
+        RecordingClient client = new RecordingClient() {
+            @Override
+            public CompletableFuture<ModelReply<List<ToolCall>>> decideTools(ModelAccess access, String prompt, List<AgentTool> tools) {
+                prompts.add(prompt);
+                if (prompts.size() == 1) {
+                    assertTrue(followUps.offer("and the shop"));
+                }
+                return super.decideTools(access, prompt, tools);
+            }
+        };
+        AgentWorkflow workflow = new AgentWorkflow(client, registry((caller, tool) -> true), categories());
+
+        workflow.run(task(List.of(BALANCE), 1, followUps, () -> false)).join();
+
+        assertEquals(2, prompts.size());
+        assertTrue(prompts.get(1).contains("and the shop"));
+        assertFalse(followUps.offer("too late"));
     }
 }

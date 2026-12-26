@@ -24,6 +24,6 @@ The owner wants servers that share a database to share settings, an AI that chan
 
 ## Consequences
 
-- MCLibs 0.9.0 is needed.
+- MCLibs 0.11.0 is needed.
 - A new setting needs only `settings.yml` and the code that reads it.
 - `softdepend` no longer names MCMultiverse and MCRealm: they register tools here, so they start later.

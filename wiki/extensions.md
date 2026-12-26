@@ -25,8 +25,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
 }
 ```
 
@@ -71,16 +71,17 @@ agents.resolveCredential(caller)
 
 | On `AgentRequest` | Does |
 |---|---|
-| `of(caller, model, prompt)` | A manager and its agents answer the prompt, on the caller's own key. |
+| `of(caller, model, prompt)` | The master, with the slaves the caller allowed, answers the prompt on the caller's own key. |
 | `withHistory(turns)` | Continues a conversation. The turns are sent so that the prompt cache can reuse them. |
 | `withTools(tools)` | Limits the agents to exactly these tools. They need not be registered, and no other tool runs. |
 | `withToken(key)` | Spends this key instead of the caller's. |
-| `withProgress(listener)` | Reports each time an agent is assigned or finishes, on any thread. |
+| `withProgress(listener)` | Reports each time a slave is assigned, finishes or finds something outside its scope, on any thread. |
+| `withFollowUps(followUps)` | Lets the caller add messages with `followUps.offer(text)` while the agents work. It is false when the answer is already being written: send that message as a new request. |
 
 `send` returns a future with the answer and the tokens it used. The future fails
 when the caller has no key or the AI could not answer, so handle that case and show
 the message. It completes off the main thread. See
-[Managers and agents](tools.md#managers-and-agents).
+[Master and slaves](tools.md#master-and-slaves).
 
 `resolveCredential(caller)` tells which model a caller runs on and whether a key pays
 for it. It never hands out the key. `log(caller, model, transcript, totalTokens)`
@@ -114,6 +115,23 @@ lists the functions, and their Javadoc is the reference.
 Every request follows the [mode](commands.md#agent-mode) of its caller, so a plugin has no setting for it. Return true from
 `needsConfirmation()` of a tool that is dangerous, such as one that deletes something, costs money or cannot be undone.
 `MCAgentsProvider.mode(caller)` tells the mode, should you need it. When a call waits for a person, `send` takes that much longer.
+
+`MCAgentsProvider.limits(caller)` and `selectLimit(caller, limit, amount)` read and set the
+[limits](commands.md#limits-of-your-agents) of a player.
+
+## Files of your plugin
+
+A plugin should keep its data in a database. When it does need files, MCAgents opens the folder of the plugin that asks,
+`plugins/{Plugin}/`, and nothing outside it:
+
+```java
+DiskAccess disk = getServer().getServicesManager().load(DiskAccess.class);
+Optional<String> notes = disk.open().read("notes/today.md");
+```
+
+Any plugin may use it. MCAgents finds the plugin by the class that calls `open()`, so no plugin can open the folder of another
+one. A path that leaves the folder, also through a link, is refused. Reading and writing wait for the disk, so call them off the
+game thread. The contract is `DiskAccess` and `DiskFolder` in MCLibs.
 
 ## The global agents settings
 
@@ -152,6 +170,10 @@ key it is, and `setCancelReason(text)` is what the AI is told. No event holds a 
 one reason to compile against `io.github.mcpaimon:mcagents-bukkit`.
 
 ## Migration notes
+
+> **As of 10.0.0 a master answers alone until the player wants slaves.** A progress listener hears nothing until then. The files
+> `prompts.json`, `categories.json`, `modalities/` and `tools/` are no longer read: prompts, categories and models are in the
+> settings, and script tools are in MCAgentsChat. `worker_timeout` is `slave_timeout`, and `infinite` is `unlimit`.
 
 > **As of 9.0.0 there can be more than one AI provider.** `saveKey` and `hasKey` of `MCAgentsProvider` take the name of the provider,
 > blank for OpenRouter. `SetTokenEvent` and `ChangeTokenEvent` hold no key, because the AI and other plugins never see it. A tool

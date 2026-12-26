@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.ChatColor;
@@ -22,6 +23,8 @@ public final class AgentsCommand implements TabExecutor {
     private final TokenSubcommand token;
     private final ModelSubcommand model;
     private final ModeSubcommand mode;
+    private final LimitSubcommand slave;
+    private final LimitSubcommand iterations;
     private final ProviderSubcommand provider;
     private final ConfirmSubcommand confirm;
     private final DenySubcommand deny;
@@ -29,13 +32,15 @@ public final class AgentsCommand implements TabExecutor {
     /**
      * Creates the command.
      *
-     * @param provider Keeps the providers, the models, the modes and the waiting tool calls.
+     * @param provider Keeps the providers, the models, the modes, the limits and the waiting tool calls.
      * @param question Asks a player for a key.
      */
     public AgentsCommand(MCAgentsProvider provider, KeyQuestion question) {
         this.token = new TokenSubcommand(question);
         this.model = new ModelSubcommand(provider);
         this.mode = new ModeSubcommand(provider);
+        this.slave = new LimitSubcommand(provider, AgentLimit.SLAVES);
+        this.iterations = new LimitSubcommand(provider, AgentLimit.ITERATIONS);
         this.provider = new ProviderSubcommand(provider);
         this.confirm = new ConfirmSubcommand(provider);
         this.deny = new DenySubcommand(provider);
@@ -73,6 +78,23 @@ public final class AgentsCommand implements TabExecutor {
             case "mode" -> {
                 if (Permissions.check(sender, Permissions.COMMAND_MODE)) {
                     this.mode.run(sender, caller, args);
+                }
+            }
+            case "slave" -> {
+                if (Permissions.check(sender, Permissions.COMMAND_SLAVE)) {
+                    this.slave.run(sender, caller, args);
+                }
+            }
+            case "set" -> {
+                // The short way to take the limit of the slaves away.
+                if (Permissions.check(sender, Permissions.COMMAND_SLAVE)) {
+                    this.slave.run(sender, caller, new String[] {"slave", "set", LimitSubcommand.UNLIMIT.equalsIgnoreCase(
+                            args.length == 2 ? args[1] : "") ? LimitSubcommand.UNLIMIT : ""});
+                }
+            }
+            case "iterations" -> {
+                if (Permissions.check(sender, Permissions.COMMAND_ITERATIONS)) {
+                    this.iterations.run(sender, caller, args);
                 }
             }
             case "provider" -> {
@@ -115,6 +137,13 @@ public final class AgentsCommand implements TabExecutor {
         if (sender.hasPermission(Permissions.COMMAND_MODE)) {
             sender.sendMessage(ChatColor.WHITE + "/agents mode <agentic|filter|manual> - Choose how often the AI asks you: never, before dangerous tools, or always");
         }
+        if (sender.hasPermission(Permissions.COMMAND_SLAVE)) {
+            sender.sendMessage(ChatColor.WHITE + "/agents slave set <0-10|unlimit> - Choose how many slaves your master may use at once");
+            sender.sendMessage(ChatColor.WHITE + "/agents set unlimit - Let your master use any number of slaves");
+        }
+        if (sender.hasPermission(Permissions.COMMAND_ITERATIONS)) {
+            sender.sendMessage(ChatColor.WHITE + "/agents iterations set <1-100|unlimit> - Choose how many rounds an agent may take for a message");
+        }
         if (sender.hasPermission(Permissions.COMMAND_CONFIRM)) {
             sender.sendMessage(ChatColor.WHITE + "/agents confirm <code> - Run a tool the AI wants to use for you");
             sender.sendMessage(ChatColor.WHITE + "/agents deny <code> - Refuse it");
@@ -139,6 +168,13 @@ public final class AgentsCommand implements TabExecutor {
         if (sender.hasPermission(Permissions.COMMAND_MODE)) {
             subcommands.add("mode");
         }
+        if (sender.hasPermission(Permissions.COMMAND_SLAVE)) {
+            subcommands.add("slave");
+            subcommands.add("set");
+        }
+        if (sender.hasPermission(Permissions.COMMAND_ITERATIONS)) {
+            subcommands.add("iterations");
+        }
         if (sender.hasPermission(Permissions.COMMAND_PROVIDER)) {
             subcommands.add("provider");
         }
@@ -149,6 +185,12 @@ public final class AgentsCommand implements TabExecutor {
         } else if (subcommands.contains(args[0].toLowerCase(Locale.ROOT))) {
             if (args[0].equalsIgnoreCase("mode")) {
                 suggestions = args.length == 2 ? ModeSubcommand.modes() : List.of();
+            } else if (args[0].equalsIgnoreCase("set")) {
+                suggestions = args.length == 2 ? List.of(LimitSubcommand.UNLIMIT) : List.of();
+            } else if (args.length == 3 && args[1].equalsIgnoreCase("set") && args[0].equalsIgnoreCase("slave")) {
+                suggestions = this.slave.amounts();
+            } else if (args.length == 3 && args[1].equalsIgnoreCase("set") && args[0].equalsIgnoreCase("iterations")) {
+                suggestions = this.iterations.amounts();
             } else if (args[0].equalsIgnoreCase("provider")) {
                 suggestions = args.length != 2 ? List.of()
                         : sender.hasPermission(Permissions.ADMIN_PROVIDER) ? List.of("list", "add") : List.of("list");

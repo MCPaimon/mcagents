@@ -7,14 +7,17 @@ import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.common.AiPlatforms;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
 import io.github.mcpaimon.mcagents.common.account.ApiKeyResolver;
+import io.github.mcpaimon.mcagents.common.client.CodeBlocks;
 import io.github.mcpaimon.mcagents.common.client.ModelAccess;
 import io.github.mcpaimon.mcagents.common.client.ModelClient;
+import io.github.mcpaimon.mcagents.common.client.ModelReply;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 
@@ -25,12 +28,13 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Function;
 
-/** Answers requests: finds the key that pays, then runs a manager agent. */
+/** Answers requests: finds the key that pays and the limits of the caller, then runs a master. */
 public final class AgentRunner {
 
     /** What is read about a request before the first AI call. */
-    private record Terms(ModelAccess access, AgentMode mode, ProviderSettings settings) {
+    private record Terms(ModelAccess access, AgentMode mode, Map<AgentLimit, Integer> limits, ProviderSettings settings) {
     }
 
     private final ProviderSettings settings;
@@ -40,6 +44,7 @@ public final class AgentRunner {
     private final ApiKeyResolver keys;
     private final ToolRegistry tools;
     private final AgentWorkflow workflow;
+    private final Function<ToolCaller, String> guard;
 
     /**
      * Creates the runner.
@@ -51,16 +56,18 @@ public final class AgentRunner {
      * @param keys       The key each caller spends.
      * @param tools      The registered tools.
      * @param categories The registered categories.
+     * @param guard      The rules a caller is held to, blank for one who is trusted.
      */
     public AgentRunner(ProviderSettings settings, ModelClient client, AiPlatforms platforms, AccountStore accounts,
-                       ApiKeyResolver keys, ToolRegistry tools, CategoryRegistry categories) {
+                       ApiKeyResolver keys, ToolRegistry tools, CategoryRegistry categories, Function<ToolCaller, String> guard) {
         this.settings = settings;
         this.client = client;
         this.platforms = platforms;
         this.accounts = accounts;
         this.keys = keys;
         this.tools = tools;
-        this.workflow = new AgentWorkflow(client, tools, categories, settings.maxIterations());
+        this.workflow = new AgentWorkflow(client, tools, categories);
+        this.guard = guard;
     }
 
     /**
@@ -109,10 +116,14 @@ public final class AgentRunner {
     public CompletableFuture<AgentReply> send(AgentRequest request) {
         AtomicBoolean over = new AtomicBoolean();
         CompletableFuture<AgentReply> answer = terms(request).thenCompose(terms -> {
-            AgentTask session = new AgentTask(terms.access(),
-                    request.caller(), terms.mode(), ConversationComposer.compose(request.history(), request.prompt()), request.tools(),
-                    over::get);
-            return new AgentManager(this.client, this.workflow, terms.settings(), session, safe(request.progress())).run();
+            AgentTask session = new AgentTask(terms.access(), request.caller(), terms.mode(),
+                    ConversationComposer.compose(request.history(), request.prompt()), request.tools(), List.of(),
+                    terms.limits().get(AgentLimit.ITERATIONS), request.followUps(), over::get);
+            int slaves = terms.limits().get(AgentLimit.SLAVES);
+            CompletableFuture<ModelReply<String>> written = slaves == 0 ? this.workflow.run(session)
+                    : new MasterAgent(this.client, this.workflow, terms.settings(), session, slaves, safe(request.progress())).run();
+            return terms.access().isGuarded()
+                    ? written.thenApply(reply -> new ModelReply<>(CodeBlocks.remove(reply.data()), reply.usage())) : written;
         }).thenApply(reply -> new AgentReply(reply.data(), reply.usage().prompt(), reply.usage().completion(),
                 reply.usage().total()));
         answer.whenComplete((reply, error) -> over.set(true));
@@ -125,13 +136,14 @@ public final class AgentRunner {
                     ? this.keys.resolve(request.caller(), target.platform()) : CompletableFuture.completedFuture(request.token());
             return key.thenCompose(paying -> paying.isBlank()
                     ? CompletableFuture.failedFuture(new IllegalStateException(noKey(target.platform())))
-                    : this.accounts.mode(request.caller()).thenCombine(modelsOf(target.platform()), (mode, models) ->
-                            new Terms(access(target, paying), mode, this.settings.withModels(models))));
+                    : this.accounts.mode(request.caller()).thenCompose(mode -> this.accounts.limits(request.caller())
+                            .thenCombine(modelsOf(target.platform()), (limits, models) -> new Terms(
+                                    access(target, paying, request.caller()), mode, limits, this.settings.withModels(models)))));
         });
     }
 
-    private static ModelAccess access(AiPlatforms.Target target, String key) {
-        return new ModelAccess(target.platform().url(), target.model(), key);
+    private ModelAccess access(AiPlatforms.Target target, String key, ToolCaller caller) {
+        return new ModelAccess(target.platform().url(), target.model(), key, this.guard.apply(caller));
     }
 
     /** The configured models of one provider, as it names them. A key works at one provider only. */
@@ -163,7 +175,7 @@ public final class AgentRunner {
             return CompletableFuture.completedFuture(List.of());
         }
         return this.accounts.model(caller).thenCompose(this.platforms::resolve)
-                .thenCompose(target -> this.keys.resolve(caller, target.platform()).thenApply(key -> access(target, key)))
+                .thenCompose(target -> this.keys.resolve(caller, target.platform()).thenApply(key -> access(target, key, caller)))
                 .thenCompose(access -> access.key().isBlank() || access.model().isBlank()
                         ? CompletableFuture.completedFuture(List.<String>of())
                         : this.client.selectTools(access, prompt.prompt(), candidates).thenApply(picked -> candidates.stream()

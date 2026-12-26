@@ -3,6 +3,7 @@ package io.github.mcpaimon.mcagents.common.account;
 import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.common.AiPlatforms;
 import io.github.mcpaimon.mcagents.common.database.JdbcAgentDatabase;
@@ -16,6 +17,7 @@ import java.security.Provider;
 import java.security.Security;
 import java.util.Base64;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
@@ -45,7 +47,7 @@ class AccountStoreTest {
         this.platforms = new AiPlatforms(this.database, "https://openrouter.ai/api/v1");
         this.platform = this.platforms.named("").join();
         this.accounts = new AccountStore(this.database, new TokenCipher("a secret", Logger.getLogger("test")),
-                this.platforms, "a/default");
+                this.platforms, "a/default", 5);
     }
 
     @AfterEach
@@ -111,6 +113,15 @@ class AccountStoreTest {
         this.accounts.selectModel(this.player, "openai:gpt-5").join();
         assertEquals("openai:gpt-5", this.accounts.model(this.player).join());
         this.accounts.log(this.player, "openai:gpt-5", "text", 1).join();
+    }
+
+    @Test
+    void aPlayerStartsWithoutSlavesAndKeepsWhatTheyChoose() {
+        assertEquals(Map.of(AgentLimit.SLAVES, 0, AgentLimit.ITERATIONS, 5), this.accounts.limits(this.player).join());
+        this.accounts.saveLimit(this.player, AgentLimit.SLAVES, 3).join();
+        assertEquals(Map.of(AgentLimit.SLAVES, 3, AgentLimit.ITERATIONS, 5), this.accounts.limits(this.player).join());
+        assertThrows(RuntimeException.class, () -> this.accounts.saveLimit(this.player, AgentLimit.SLAVES, 11).join());
+        assertThrows(RuntimeException.class, () -> this.accounts.saveLimit(ToolCaller.SERVER, AgentLimit.SLAVES, 1).join());
     }
 
     @Test

@@ -15,8 +15,8 @@ updated: 2026-12-24
 
 ## Tech Stack
 
-- Java 25 toolchain, Gradle 9.9.4 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.5.1 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
-- MCLibs 0.9.0 (`mclibs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
+- Java 25 toolchain, Gradle 9.9.4 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.6.0 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
+- MCLibs 0.11.0 (`mclibs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
 - Spigot API (compileOnly), HikariCP, SQLite, MySQL, PostgreSQL and MongoDB storage backends (`common/`).
 - JUnit tests per module, run with `./gradlew test`.
 - Single version carrier: `project-version` in `gradle.properties`.
@@ -40,6 +40,8 @@ updated: 2026-12-24
 - `MCAgentsPlugin` holds only what the server calls and hands it to `MCAgentsLifecycle`. Put API in `MCAgentsProvider`, never in the plugin class.
 - `common/src/main/java/io/github/mcpaimon/mcagents/common/MCAgentsProvider.java` declares the whole API and holds no logic. `bukkit` reaches storage and the AI only through it. Tests enforce both. See [Module Structure](.agents/architecture/module-structure.md).
 - `/agents` sets how the AI works for a caller. No command here sends a prompt: `ask` and `chat` come from MCLibs and are run by MCAgentsChat. See [Provider Scope](.agents/architecture/provider-scope.md).
+- A master answers alone or gives scoped work to slaves; limits are per player, and normal players are guarded: [Decision 0014](.agents/decisions/0014-master-slaves-and-limits.md).
+- No class opens a file; `DiskAccess` gives each plugin its own folder: [Decision 0015](.agents/decisions/0015-no-files-and-disk-access.md).
 - The mode of the player decides which tools wait for a confirmation: [Decision 0011](.agents/decisions/0011-agent-mode-of-a-player.md).
 - No key ever reaches the AI or an event: [API Key Safety](.agents/security/api-key-safety.md).
 - `api`, `tools` and `common` stay pure Java with no Bukkit types.

@@ -10,11 +10,11 @@ import java.util.Map;
  * @param url                  The OpenRouter compatible API; blank for OpenRouter itself.
  * @param serverKey            The API key the server spends on OpenRouter, blank when there is none.
  * @param models               The model of each modality.
- * @param maxIterations        How many rounds a manager and each of its agents may take.
- * @param workerTimeoutSeconds How long one agent may work; 0 for no limit.
+ * @param maxIterations        How many rounds an agent may take for a caller that chose no number.
+ * @param slaveTimeoutSeconds  How long one slave may work; 0 for no limit.
  */
 public record ProviderSettings(String url, String serverKey, Map<Modality, String> models, int maxIterations,
-                               int workerTimeoutSeconds) {
+                               int slaveTimeoutSeconds) {
 
     /** The API that is used unless {@code openrouter.url} names another one. */
     public static final String DEFAULT_URL = "https://openrouter.ai/api/v1";
@@ -42,7 +42,7 @@ public record ProviderSettings(String url, String serverKey, Map<Modality, Strin
      * @return The changed settings.
      */
     public ProviderSettings withModels(Map<Modality, String> usable) {
-        return new ProviderSettings(this.url, this.serverKey, usable, this.maxIterations, this.workerTimeoutSeconds);
+        return new ProviderSettings(this.url, this.serverKey, usable, this.maxIterations, this.slaveTimeoutSeconds);
     }
 
     /** Leaves the key out, so logging the settings never exposes it. */

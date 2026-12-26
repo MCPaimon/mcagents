@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Stream;
 
-/** Adds tools to a saved prompt: the server's in prompts.json, an account's in the database. */
+/** Adds tools to a saved prompt: the server's in the settings, an account's in the database. */
 final class AddPromptToolsTool extends PromptTool {
 
     AddPromptToolsTool(MCAgentsProvider provider) {
@@ -25,7 +25,7 @@ final class AddPromptToolsTool extends PromptTool {
 
     @Override
     public String getDescription() {
-        return "Adds tools to an existing reusable prompt. Only name tools the owner asked for; the owner confirms the call. The server updates prompts.json; players update their own personal prompt.";
+        return "Adds tools to an existing reusable prompt. Only name tools the owner asked for; the owner confirms the call. The server updates its own prompts; players update their own personal prompt.";
     }
 
     @Override
@@ -51,7 +51,7 @@ final class AddPromptToolsTool extends PromptTool {
             return CompletableFuture.completedFuture("Error: 'tools' names no tools to add.");
         }
 
-        String missing = caller.isServer() ? "Error: Prompt '" + id + "' was not found in prompts.json."
+        String missing = caller.isServer() ? "Error: Prompt '" + id + "' was not found."
                 : "Error: You have no saved prompt named '" + id + "'.";
         return this.provider.savedPrompt(caller, id).thenCompose(found -> found
                 .map(prompt -> add(caller, prompt, added, missing))

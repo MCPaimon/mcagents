@@ -4,6 +4,7 @@ import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
@@ -98,6 +99,24 @@ public interface AgentDatabase {
      * @return A future holding the mode, empty when the account chose none.
      */
     CompletableFuture<Optional<AgentMode>> mode(Account account);
+
+    /**
+     * Saves a limit of the agents that work for an account.
+     *
+     * @param account The account.
+     * @param limit   Which limit.
+     * @param amount  The amount.
+     * @return A future that completes once it is stored.
+     */
+    CompletableFuture<Void> saveLimit(Account account, AgentLimit limit, int amount);
+
+    /**
+     * Reads the limits of the agents that work for an account.
+     *
+     * @param account The account.
+     * @return A future holding the limits the account chose.
+     */
+    CompletableFuture<Map<AgentLimit, Integer>> limits(Account account);
 
     /**
      * Saves a finished conversation.

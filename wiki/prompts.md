@@ -1,60 +1,36 @@
-# Prompts and data files
+# Prompts and categories
 
-## Data files (`plugins/MCAgents/`)
+MCAgents writes no file for its prompts and categories. Those of the server are in the settings, see
+[Configuration](configuration.md); those of a player are in the database.
 
-The plugin manages its registry files in the data folder, creating each with
-sensible defaults on first run:
+## Prompts of the server
 
-| File | Contents |
-|---|---|
-| `categories.json` | Tool category ids mapped to descriptions. |
-| `prompts.json` | The server prompts, free-form and tool-limited, as `"id": { "prompt", "tools": [ ... ] }`. |
+`prompts` in the settings holds each prompt below its id. A non-empty `tools` list limits the AI to exactly those tools, while
+an empty list runs the full workflow:
 
-## Server prompts (`prompts.json`)
-
-A non-empty `tools` array limits the AI to exactly those tools, while an empty
-array runs the full workflow. The default file ships examples for one, two, and
-three tools (`mcai_token_get`, `example_two_tools`, and `example_three_tools`):
-
-```json
-{
-  "example": {
-    "prompt": "What is the weather like in Bangkok right now?",
-    "tools": []
-  },
-  "mcai_token_get": {
-    "prompt": "What is my current AI token status?",
-    "tools": ["get_token"]
-  },
-  "example_two_tools": {
-    "prompt": "Register the OpenRouter model deepseek/deepseek-v4-flash, then tell me my current AI token status.",
-    "tools": ["create_model", "get_token"]
-  }
-}
+```yaml
+prompts:
+  example:
+    prompt: "What is the weather like in Bangkok right now, and what time is it on the server?"
+    tools: []
+  example_two_tools:
+    prompt: "Register the OpenRouter model deepseek/deepseek-v4-flash, then tell me my current AI token status."
+    tools: [create_model, get_token]
 ```
 
-The `tools` value must be a JSON array.
+Anything running as the server can ask the AI to save one with the built-in `create_prompt` tool. A prompt that was changed by
+command counts after a restart, or when a plugin calls `prompts().reload()` on the `AgentService`. When the settings cannot be
+read, the prompts in memory stay.
 
-The registry is read from disk when the plugin enables. Another plugin can have
-it reread without a restart by calling `prompts().reload()` on the
-`AgentService`.
+## Tool categories
 
-A file that is not valid JSON is reported and left as it is: the prompts already in
-memory stay, and nothing is saved to it until it is fixed. The same holds for
-`categories.json`.
+`categories` in the settings holds each category id with its description. The AI picks categories by their description, so change
+one when the AI picks the wrong ones. Another plugin adds a category with `registerCategory(id, description)` on the
+[`AgentService`](extensions.md). It is saved in the settings, and an id that already exists keeps its description.
 
-## Adding entries
+## Prompts of a player
 
-Another plugin adds a category with `registerCategory(id, description)` on the
-[`AgentService`](extensions.md). It is saved to `categories.json`, and an id that
-already exists keeps its description.
-
-Anything running as the server can ask the AI to save a server prompt with the
-built-in `create_prompt` tool.
-
-## Player prompts (database)
-
-`prompts.json` serves the server only. Players create their own prompts by
+Players create their own prompts by
 asking the AI to save one with the `create_prompt` tool. Player prompts use
 the same structure — a prompt text plus an optional comma-separated `tools`
 list — but are stored per account in the `ai_prompts` table of the configured

@@ -14,22 +14,22 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * The tool a manager hands work to its agents with.
+ * The tool a master hands work to its slaves with.
  *
- * <p>A manager never does the work itself: every piece of it goes to an agent
- * through this tool, and the agent's answer comes back as the tool's result.
+ * <p>A master never does the work itself: every piece of it goes to a slave
+ * through this tool, with a scope of its own, and the slave reports when it is done.
  * The arguments are checked here, so a missing field, an unknown type, or a
  * modality that is not available is answered without spawning anything.</p>
  */
-public final class SpawnAgentTool implements AgentTool {
+public final class SpawnSlaveTool implements AgentTool {
 
     /**
      * The name this tool is called by.
      */
-    public static final String NAME = "spawn_agent";
+    public static final String NAME = "spawn_slave";
 
     /**
-     * The argument naming the agent.
+     * The argument naming the slave.
      */
     public static final String AGENT_ID = "agent-id";
 
@@ -44,6 +44,11 @@ public final class SpawnAgentTool implements AgentTool {
     public static final String MODALITY_ARG = "modality";
 
     /**
+     * The argument limiting what the slave may work on.
+     */
+    public static final String SCOPE = "scope";
+
+    /**
      * The argument carrying the work.
      */
     public static final String TASK = "task";
@@ -53,16 +58,16 @@ public final class SpawnAgentTool implements AgentTool {
             List.of(Modality.TEXT, Modality.DECISIONS, Modality.EMBEDDINGS, Modality.RERANK);
 
     /**
-     * Runs the agents this tool spawns.
+     * Starts the slaves this tool spawns.
      */
-    private final AgentSpawner spawner;
+    private final SlaveSpawner spawner;
 
     /**
-     * Builds the tool for one manager.
+     * Builds the tool for one master.
      *
-     * @param spawner Runs each agent the manager asks for.
+     * @param spawner Starts each slave the master asks for.
      */
-    public SpawnAgentTool(AgentSpawner spawner) {
+    public SpawnSlaveTool(SlaveSpawner spawner) {
         this.spawner = spawner;
     }
 
@@ -75,8 +80,9 @@ public final class SpawnAgentTool implements AgentTool {
     /** {@inheritDoc} */
     @Override
     public String getDescription() {
-        return "Spawns an agent to do one task and returns its answer. Give every agent a new agent-id; "
-                + "an id is never reused within a session. Call it several times at once to run agents in parallel.";
+        return "Spawns a slave to do one task in a scope of its own. It reports to you when it is done. Give every slave a new "
+                + "agent-id; an id is never reused within a session. Call it several times at once only for work that "
+                + "splits into parts that do not depend on each other.";
     }
 
     /** {@inheritDoc} */
@@ -89,12 +95,13 @@ public final class SpawnAgentTool implements AgentTool {
         return "{"
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
-                + "    \"" + AGENT_ID + "\": { \"type\": \"string\", \"description\": \"A new id for this agent, unique within the session, such as executor-1.\" },"
+                + "    \"" + AGENT_ID + "\": { \"type\": \"string\", \"description\": \"A new id for this slave, unique within the session, such as executor-1.\" },"
                 + "    \"" + TYPE + "\": { \"type\": \"string\", \"enum\": " + keys(List.of(AGENT_TYPE.values())) + ", \"description\": \"" + escape(types.toString()) + "\" },"
-                + "    \"" + MODALITY_ARG + "\": { \"type\": \"string\", \"enum\": " + keys(AVAILABLE) + ", \"description\": \"The modality the agent runs on.\" },"
-                + "    \"" + TASK + "\": { \"type\": \"string\", \"description\": \"The complete task for the agent, with every detail it needs.\" }"
+                + "    \"" + MODALITY_ARG + "\": { \"type\": \"string\", \"enum\": " + keys(AVAILABLE) + ", \"description\": \"The modality the slave runs on.\" },"
+                + "    \"" + SCOPE + "\": { \"type\": \"string\", \"description\": \"Exactly what this slave may work on and what it must leave to others. It never overlaps with the scope of another slave.\" },"
+                + "    \"" + TASK + "\": { \"type\": \"string\", \"description\": \"The complete task for the slave, with every detail it needs.\" }"
                 + "  },"
-                + "  \"required\": [\"" + AGENT_ID + "\", \"" + TYPE + "\", \"" + MODALITY_ARG + "\", \"" + TASK + "\"]"
+                + "  \"required\": [\"" + AGENT_ID + "\", \"" + TYPE + "\", \"" + MODALITY_ARG + "\", \"" + SCOPE + "\", \"" + TASK + "\"]"
                 + "}";
     }
 
@@ -115,8 +122,9 @@ public final class SpawnAgentTool implements AgentTool {
     public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
         String agentId = ToolArguments.text(arguments, AGENT_ID);
         String task = ToolArguments.text(arguments, TASK);
-        if (agentId.isEmpty() || task.isEmpty()) {
-            return CompletableFuture.completedFuture("Error: spawn_agent needs both '" + AGENT_ID + "' and '" + TASK + "'.");
+        String scope = ToolArguments.text(arguments, SCOPE);
+        if (agentId.isEmpty() || scope.isEmpty() || task.isEmpty()) {
+            return CompletableFuture.completedFuture("Error: spawn_slave needs '" + AGENT_ID + "', '" + SCOPE + "' and '" + TASK + "'.");
         }
 
         String rawType = ToolArguments.text(arguments, TYPE);
@@ -132,7 +140,7 @@ public final class SpawnAgentTool implements AgentTool {
             return CompletableFuture.completedFuture("This " + (key.isEmpty() ? "unknown" : key) + " service is not available.");
         }
 
-        return this.spawner.spawn(agentId, type, modality.get(), task);
+        return CompletableFuture.completedFuture(this.spawner.spawn(agentId, type, modality.get(), scope, task));
     }
 
     /**

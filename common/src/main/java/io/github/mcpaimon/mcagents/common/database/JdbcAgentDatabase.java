@@ -6,6 +6,7 @@ import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.common.MCLibsProvider;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.api.database.SelectedModel;
@@ -19,7 +20,9 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -174,6 +177,23 @@ public final class JdbcAgentDatabase implements AgentDatabase {
     public CompletableFuture<Optional<AgentMode>> mode(Account account) {
         return first("SELECT agent_mode FROM ai_account_mode" + OF_ACCOUNT, row -> row.getString(1),
                 account.type(), this.dialect.uuid(account)).thenApply(stored -> stored.flatMap(AgentMode::of));
+    }
+
+    @Override
+    public CompletableFuture<Void> saveLimit(Account account, AgentLimit limit, int amount) {
+        return write(account, this.dialect.upsert("ai_account_limits", List.of("account_type", "account_uuid", "limit_name"), List.of("amount")),
+                account.type(), this.dialect.uuid(account), limit.key(), amount);
+    }
+
+    @Override
+    public CompletableFuture<Map<AgentLimit, Integer>> limits(Account account) {
+        return run(connection -> {
+            Map<AgentLimit, Integer> limits = new EnumMap<>(AgentLimit.class);
+            select(connection, "SELECT limit_name, amount FROM ai_account_limits" + OF_ACCOUNT,
+                    row -> Map.entry(row.getString(1), row.getInt(2)), account.type(), this.dialect.uuid(account))
+                    .forEach(row -> AgentLimit.of(row.getKey()).ifPresent(limit -> limits.put(limit, row.getValue())));
+            return limits;
+        });
     }
 
     @Override

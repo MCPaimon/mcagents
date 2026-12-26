@@ -12,7 +12,7 @@ updated: 2026-12-26
 
 - **Where:** `AgentDatabase#addLog` on SQLite, MySQL and PostgreSQL
 - **Symptom:** `ai_log` references `ai_models`, so `AgentService#log` fails for a model that is not registered.
-- **Workaround:** Register the model, under `agents`, in a `modalities/*.json` file or with the `create_model` tool.
+- **Workaround:** Register the model, under `agents`, under `modalities` in the settings or with the `create_model` tool.
 - **Evidence:** `common/src/main/resources/schema/mcagents/`.
 
 ## New Models and Providers Show in the Command After a Delay ^model-list-refresh
@@ -35,3 +35,17 @@ updated: 2026-12-26
 - **Symptom:** a player who writes a key into a conversation, without being asked by the game, sends it to the AI service. It is masked in `ai_log`.
 - **Workaround:** none. The tools tell the AI never to ask for a key.
 - **Evidence:** `bukkit/src/main/java/io/github/mcpaimon/mcagents/bukkit/tools/SaveTokenTool.java`.
+
+## The Guard Is a Prompt With Hard Limits Around It ^guard-is-a-prompt
+
+- **Where:** `guard.prompt`, `PlayerGuard`, `CodeBlocks`
+- **Symptom:** a player may still get code as plain text, because a model can be talked out of a rule. Code blocks are removed, and tools keep their permission checks. The guard does not reach the agent of the central server (`ask_global`).
+- **Workaround:** none needed for safety: nothing in MCAgents runs code.
+- **Evidence:** [[0014-master-slaves-and-limits]].
+
+## Scopes Are Compared as Text ^scope-as-text
+
+- **Where:** `SlaveCrew#spawn`
+- **Symptom:** two scopes that mean the same in other words are accepted. The master and each slave are told the scopes of the others.
+- **Workaround:** none.
+- **Evidence:** `common/src/main/java/io/github/mcpaimon/mcagents/common/workflow/SlaveCrew.java`.

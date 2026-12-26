@@ -5,8 +5,9 @@
 - `set_token`, `change_token`: Has you type an API key and stores it for an account. The AI never sees it, only whether it was saved.
 - `get_token`: Tells whether an account has a key set. It never returns the key, because what a tool answers is sent to the AI service.
 - `delete_token`: Removes a key from an account.
-- `get_ai_settings`: Shows your mode and model, the AI providers, and the models you can choose.
+- `get_ai_settings`: Shows your mode, your [limits](commands.md#limits-of-your-agents) and your model, the AI providers, and the models you can choose.
 - `set_agent_mode`: Sets your [mode](commands.md#agent-mode). It always asks you in the mode `filter`, so a text the AI reads cannot lift the check.
+- `set_slaves`, `set_iterations`: Set your [limits](commands.md#limits-of-your-agents).
 - `select_model`: Chooses the model that answers you.
 - `create_model`: Registers a model for the whole server (requires OP or `mcpaimon.mcagents.admin.model`).
 - `add_provider`: Adds an AI provider for the whole server (requires OP or `mcpaimon.mcagents.admin.provider`).
@@ -18,11 +19,11 @@ The four token tools act on the caller's own account freely; aiming one at
 another account requires OP or `mcpaimon.mcagents.admin.token`. See
 [Commands and permissions](commands.md#admin-nodes).
 
-- `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The server saves server prompts into `prompts.json`; players save personal prompts into the database. After saving, fitting tools may be suggested (see [Prompts](prompts.md)) but are never added automatically. An account has at most 50 prompts of 4000 characters, with ids of 1 to 64 lower case letters, digits, `_` or `-`.
-- `add_prompt_tools`: Adds tools to an existing prompt: `prompts.json` for the server, the account's database prompt for players. Tools are only added, never removed.
+- `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The server saves prompts of the server; players save personal ones. After saving, fitting tools may be suggested (see [Prompts](prompts.md)) but are never added automatically. An account has at most 50 prompts of 4000 characters, with ids of 1 to 64 lower case letters, digits, `_` or `-`.
+- `add_prompt_tools`: Adds tools to an existing prompt: one of the server for the server, one of their own for players. Tools are only added, never removed.
 - `ask_global`: Asks the central server's own agent a question (see [Two brains](#two-brains-ask_global)). Registered only when `database.type` is `central`.
 
-`delete_token`, `set_agent_mode`, `create_model`, `add_provider`, `create_prompt` and `add_prompt_tools`
+`delete_token`, `set_agent_mode`, `set_slaves`, `set_iterations`, `create_model`, `add_provider`, `create_prompt` and `add_prompt_tools`
 [wait for you](#tools-that-wait-for-you).
 
 See [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the rules and template for
@@ -67,14 +68,11 @@ refused with `Error: Access Denied`.
   `plugin.yml`. A node nobody declared is registered by MCAgents: with
   `default: true` when it is `mcpaimon.mcagents.tool.<tool_name>`, and with
   `default: op` when the tool names a node of its own.
-- A script tool takes an optional `[PERMISSION]:` line in its Markdown
-  definition, which keeps it for operators and players who hold that node;
-  without one it uses `mcpaimon.mcagents.tool.<name>`, which everyone has.
 
 ## Two brains: `ask_global`
 
-With `database.type: central`, MCAgents runs two brains. Its own manager and
-workers answer every prompt on the game server, as always. The central server
+With `database.type: central`, MCAgents runs two brains. Its own agents
+answer every prompt on the game server, as always. The central server
 ([`MCEngine/server-axum`](https://github.com/MCEngine/server-axum))
 runs a second agent with two tools of its own: a search over the network-wide
 knowledge store (MCLog's log from every server, plus knowledge pages added on
@@ -88,48 +86,48 @@ what every player wrote, so it is searched only for the server and for players
 who hold `mcvassago.mclog.search`; everyone else gets answers from the
 knowledge pages and the web. When the model belongs to another provider, or `openrouter.url` points at another service, that address goes along as
 `api_url` (see [Configuration](configuration.md#your-own-openrouter-compatible-service)). The answer comes back with its sources, for the local agent to use. It
-is listed under the `knowledge` category, which is added to `categories.json`
+is listed under the `knowledge` category, which is added to the `categories` of the settings
 the first time it is registered.
 
 With any other `database.type` the tool is not registered, so no agent ever sees
 it.
 
-## Custom external tools
+## The file tools
 
-Beyond the built-in set, the plugin dynamically loads and executes external
-scripts (`.py`, `.sh`, `.bat`) mapped through Markdown definitions, so a server
-can add its own tools without writing Java.
+`mcagents_read_file` and `mcagents_change_file` read and change the text files (`txt`, `md`, `json`, `yml`, `yaml`, `csv`) in
+`plugins/MCAgents/`. Every plugin has such a pair for its own folder, from MCLibs. They need `mcpaimon.mcagents.command.files`,
+which only operators have by default; nobody else is ever offered them. A change waits for a confirmation.
 
-A definition carries `[NAME]:`, `[DESCRIPTION]:`, `[CATEGORIES]:` and
-`[SCHEMA]:`, and may carry `[PERMISSION]:` to gate the tool on a node of the
-server's choosing.
+Tools written as scripts belong to [MCAgentsChat](https://github.com/MCPaimon/mcagents-chat).
 
-The script reads the arguments the AI chose from its standard input, as one JSON
-object, and what it prints is the answer. Read them with a JSON parser and never
-put them into a shell command: a player can ask the AI for any text. A script is
-stopped after 30 seconds, and the AI gets at most 64 KB of its output.
+## Master and slaves
 
-## Managers and agents
+Every message is answered by a **master**. By default it works alone: it uses the tools itself and writes the answer.
 
-Every prompt runs in a session of its own, with a **manager** agent that never
-does the work itself, even when the prompt is a single step. The manager is
-offered only two tools:
+With `/agents slave set 1` or more, the master never works itself. It gives every piece of the work to a **slave** and writes
+the answer from their reports. The number is the most that work at the same time. The master uses only as many as the task
+needs. With `unlimit` it may use any number, but never more than 50 at the same time.
 
-- `spawn_agent` — hands one task to a new agent. It takes `agent-id` (unique
-  within the session, so a problem can always be traced to one agent), `type`,
-  `modality` and `task`. Several calls in one turn run their agents in
-  parallel: at most 5 a turn, and 10 in a session.
-- `finish_task` — ends the session once the agents' reports answer the prompt.
+Every slave has a **scope**: what it may work on. Two slaves never have the same scope, each one is told what the others work
+on, and none may work outside its own, so no work is done twice. A slave that finds something outside its scope reports it to
+the master at once. The master then decides whether that slave takes it over, whether a new slave gets it, or whether the task
+does not need it.
 
-Each agent runs the tool workflow below on its own task, and answers only the
-manager. An agent that passes `worker_timeout` (see
-[Configuration](configuration.md#the-workflow)) is stopped and answers with a timeout message
-instead, so the final answer can mix answers and timeouts. The manager reads the reports, assigns more work if anything is
-missing, and writes the final answer. If its first round assigns nothing, the
-whole prompt goes to one `executor` agent. A caller can pass a progress
-listener (see [Extensions](extensions.md)) to hear when each agent is assigned
-and when it reports back. No two sessions share a manager, so no two players or
-operations do either.
+The master has three tools:
+
+- `spawn_slave` hands a task to a new slave. It takes `agent-id` (unique within the session), `type`, `modality`, `scope`
+  and `task`.
+- `continue_slave` gives a slave a new scope and more to do, also while it works.
+- `finish_task` ends the work.
+
+A slave has `report_to_master` and `finish_task`, beside the tools of the caller.
+
+You can write to the master while it works, if the plugin you talk through supports it, as MCAgentsChat does. It reads your
+message in its next round. A new message starts the count of rounds again.
+
+A slave that passes `slave_timeout` (see [Configuration](configuration.md#the-workflow)) is stopped and answers with a timeout
+message. A caller can pass a progress listener (see [Extensions](extensions.md)) to hear when each slave is assigned and when
+it reports. No two sessions share a master, so no two players do either.
 
 The agent types are listed in `AGENT_TYPE` in the `tools` module:
 
@@ -142,7 +140,7 @@ The agent types are listed in `AGENT_TYPE` in the `tools` module:
 The nine modalities are listed in `Modality` in MCLibs. MCAgents is chat based, so only
 `text`, `decisions`, `embeddings` and `rerank` are available. Asking for any
 other modality answers `This {modality} service is not available.` without
-spawning an agent.
+spawning a slave.
 
 ## The tool workflow
 
@@ -162,7 +160,7 @@ of sending every tool definition on every call:
    (name, description, and JSON schema), so the model produces concrete calls;
    the results are then summarised for the caller.
 
-Categories come from `categories.json`; see [Prompts](prompts.md).
+Categories come from the settings; see [Prompts](prompts.md).
 
 ## Prompt caching
 

@@ -14,6 +14,7 @@ import com.mongodb.client.model.Updates;
 import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.api.database.SelectedModel;
@@ -25,7 +26,9 @@ import org.bson.conversions.Bson;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Supplier;
@@ -134,6 +137,25 @@ public final class MongoAgentDatabase implements AgentDatabase {
     }
 
     @Override
+    public CompletableFuture<Void> saveLimit(Account account, AgentLimit limit, int amount) {
+        return run(() -> {
+            ensureAccount(account);
+            return upsert("ai_account_limits", Filters.and(ofAccount(account), Filters.eq("limit_name", limit.key())),
+                    Updates.set("amount", amount));
+        });
+    }
+
+    @Override
+    public CompletableFuture<Map<AgentLimit, Integer>> limits(Account account) {
+        return run(() -> {
+            Map<AgentLimit, Integer> limits = new EnumMap<>(AgentLimit.class);
+            collection("ai_account_limits").find(ofAccount(account)).forEach(row -> AgentLimit.of(row.getString("limit_name"))
+                    .ifPresent(limit -> limits.put(limit, row.getInteger("amount"))));
+            return limits;
+        });
+    }
+
+    @Override
     public CompletableFuture<Void> addLog(Account account, int platformId, String model, String transcript, int totalTokens) {
         return run(() -> {
             ensureAccount(account);
@@ -185,6 +207,7 @@ public final class MongoAgentDatabase implements AgentDatabase {
         uniqueIndex("ai_accounts", "account_type", "account_uuid", "platform_id");
         uniqueIndex("ai_account_active_session", "account_type", "account_uuid");
         uniqueIndex("ai_account_mode", "account_type", "account_uuid");
+        uniqueIndex("ai_account_limits", "account_type", "account_uuid", "limit_name");
         collection("ai_log").createIndex(Indexes.ascending("account_type", "account_uuid"));
         uniqueIndex("ai_prompts", "account_type", "account_uuid", "prompt_id");
     }

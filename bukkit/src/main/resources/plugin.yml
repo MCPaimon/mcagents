@@ -13,7 +13,7 @@ depend: [MCLibs]
 commands:
   agents:
     description: Core command for MCAgents
-    usage: /agents <ask <text>|chat [text]|token set [provider]|model <set|add> <model>|provider <list|add>|mode <agentic|filter|manual>|confirm <code>|deny <code>|version check>
+    usage: /agents <ask <text>|chat [text]|token set [provider]|model <set|add> <model>|provider <list|add>|mode <agentic|filter|manual>|slave set <0-10|unlimit>|iterations set <1-100|unlimit>|set unlimit|confirm <code>|deny <code>|version check>
     aliases: [mcagents]
     permission: mcpaimon.mcagents.command
     permission-message: You do not have permission to use the MCAgents command.
@@ -27,6 +27,10 @@ permissions:
       mcpaimon.mcagents.command.token: true
       mcpaimon.mcagents.command.model: true
       mcpaimon.mcagents.command.mode: true
+      mcpaimon.mcagents.command.slave: true
+      mcpaimon.mcagents.command.iterations: true
+      mcpaimon.mcagents.command.files: true
+      mcpaimon.mcagents.unguarded: true
       mcpaimon.mcagents.command.provider: true
       mcpaimon.mcagents.command.confirm: true
       mcpaimon.mcagents.command.ask: true
@@ -66,6 +70,18 @@ permissions:
   mcpaimon.mcagents.command.mode:
     description: Choose how often the AI asks you before it uses a tool with /agents mode or the set_agent_mode tool.
     default: true
+  mcpaimon.mcagents.command.slave:
+    description: Choose how many slaves your master may use with /agents slave, /agents set unlimit or the set_slaves tool.
+    default: true
+  mcpaimon.mcagents.command.iterations:
+    description: Choose how many rounds an agent may take for a message with /agents iterations or the set_iterations tool.
+    default: true
+  mcpaimon.mcagents.command.files:
+    description: Let the AI read and change the text files in the folder of MCAgents for you.
+    default: op
+  mcpaimon.mcagents.unguarded:
+    description: Talk to the AI without the guard prompt, as an operator does.
+    default: op
   mcpaimon.mcagents.command.provider:
     description: Show the AI providers with /agents provider list.
     default: true
@@ -94,7 +110,7 @@ permissions:
       mcpaimon.mcagents.tool.add_prompt_tools: true
       mcpaimon.mcagents.tool.ask_global: true
   mcpaimon.mcagents.tool.get_ai_settings:
-    description: Let the AI see your agent mode and model, and which models you can choose.
+    description: Let the AI see your agent mode, limits and model, and which models you can choose.
     default: true
   mcpaimon.mcagents.tool.change_token:
     description: Let the AI ask you for a new API key (another account also needs mcpaimon.mcagents.admin.token).

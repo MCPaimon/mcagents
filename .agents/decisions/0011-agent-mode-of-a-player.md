@@ -27,4 +27,4 @@ The owner wants a player to choose between an AI that never asks, one that asks 
 ## Consequences
 
 - In `AGENTIC` nothing protects a player from a text that makes the AI use a dangerous tool. The command and the wiki say so.
-- `worker_timeout` is 300 seconds, because the time a person needs counts.
+- `slave_timeout` is 300 seconds, because the time a person needs counts.

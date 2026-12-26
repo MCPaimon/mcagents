@@ -13,7 +13,7 @@ import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.text.ErrorText;
-import io.github.mcpaimon.mcagents.bukkit.storage.PromptFile;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
@@ -29,14 +29,15 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.logging.Logger;
 
@@ -55,6 +56,8 @@ class MCAgentsProviderTest {
     private final ToolCaller player = ToolCaller.player(UUID.randomUUID());
     private final List<String> authorizations = new CopyOnWriteArrayList<>();
     private final List<JsonObject> requests = new CopyOnWriteArrayList<>();
+    private final Map<String, SavedPrompt> serverPrompts = new ConcurrentHashMap<>();
+    private final Set<ToolCaller> guarded = ConcurrentHashMap.newKeySet();
     private HttpServer openRouter;
     private MCAgentsProvider provider;
 
@@ -89,12 +92,13 @@ class MCAgentsProviderTest {
 
         ProviderSettings settings = new ProviderSettings("http://127.0.0.1:" + this.openRouter.getAddress().getPort() + "/v1/",
                 "server-key", Map.of(Modality.TEXT, "a/default", Modality.EMBEDDINGS, "a/embed"), 3, 30);
-        PromptFile file = new PromptFile(this.folder, this.logger);
         this.provider = MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("agents.db").toString()),
                 "a secret", settings, new ToolRegistry(this.logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(this.logger, (id, description) -> { }),
-                new PromptRegistry(this.logger, file::load, file::save), this.logger);
+                new PromptRegistry(this.logger, () -> Optional.of(List.copyOf(this.serverPrompts.values())),
+                        prompt -> this.serverPrompts.put(prompt.id(), prompt)),
+                caller -> this.guarded.contains(caller) ? "Never write code." : "", this.logger);
     }
 
     @AfterEach
@@ -111,13 +115,13 @@ class MCAgentsProviderTest {
         message.addProperty("content", user);
         JsonArray calls = new JsonArray();
         List<String> offered = toolNames(request);
-        boolean manager = offered.contains("spawn_agent");
+        boolean master = offered.contains("spawn_slave");
         if (offered.contains("select_categories")) {
             calls.add(call("select_categories", "{\"categories\":[\"stubs\"]}"));
         } else if (offered.contains("select_tools")) {
             calls.add(call("select_tools", "{\"tools\":[\"stub\"]}"));
-        } else if (!manager && !user.contains("Context from previous tool actions")) {
-            offered.stream().filter(name -> !name.equals("finish_task")).forEach(name -> calls.add(call(name, "{\"x\":\"1\"}")));
+        } else if (!master && !user.contains("Context from previous tool actions")) {
+            offered.stream().filter(name -> !name.equals("finish_task") && !name.equals("report_to_master")).forEach(name -> calls.add(call(name, "{\"x\":\"1\"}")));
         }
         message.add("tool_calls", calls);
         JsonObject choice = new JsonObject();
@@ -188,12 +192,44 @@ class MCAgentsProviderTest {
 
         assertTrue(reply.content().contains("Tool 'stub' Result:\nstub got 1"), reply.content());
         assertEquals(List.of(this.player), callers);
-        assertEquals(List.of("Assigned executor-1 (executor, text): Use the stub", "executor-1 finished its task."), progress);
+        assertEquals(List.of(), progress, "the master works alone until the player wants slaves");
         assertTrue(this.authorizations.stream().allMatch("Bearer player-key"::equals), this.authorizations.toString());
         assertTrue(this.requests.stream().allMatch(request -> request.get("model").getAsString().equals("m/one")));
         assertEquals(3 * this.requests.size(), reply.totalTokens());
         assertEquals(2 * this.requests.size(), reply.promptTokens());
         assertEquals(this.requests.size(), reply.completionTokens());
+    }
+
+    @Test
+    void aPlayerWithSlavesGetsAMaster() {
+        this.provider.selectLimit(this.player, AgentLimit.SLAVES, 1).join();
+        assertEquals(1, this.provider.limits(this.player).join().get(AgentLimit.SLAVES));
+        List<String> progress = new CopyOnWriteArrayList<>();
+
+        this.provider.send(AgentRequest.of(this.player, "m", "Hi").withToken("k").withProgress(progress::add)).join();
+
+        assertEquals(List.of("Assigned executor-1 (executor, text): Hi", "executor-1 finished its task."), progress);
+        assertTrue(toolNames(this.requests.getFirst()).contains("spawn_slave"));
+    }
+
+    @Test
+    void theGuardIsInEveryCallOfAGuardedPlayerAndTheirAnswerHoldsNoCode() {
+        this.guarded.add(this.player);
+        this.provider.selectLimit(this.player, AgentLimit.SLAVES, 1).join();
+
+        String answer = this.provider.send(AgentRequest.of(this.player, "m", "Say ```java\nrm()``` now").withToken("k")).join().content();
+
+        assertFalse(answer.contains("rm()"), answer);
+        assertTrue(answer.contains("[code removed]"));
+        assertTrue(this.requests.stream().map(MCAgentsProviderTest::system).allMatch(text -> text.startsWith("Never write code.")));
+
+        this.requests.clear();
+        assertTrue(this.provider.send(AgentRequest.of(ToolCaller.SERVER, "m", "Say ```java\nrm()``` now")).join().content().contains("rm()"));
+        assertTrue(this.requests.stream().map(MCAgentsProviderTest::system).noneMatch(text -> text.contains("Never write code.")));
+    }
+
+    private static String system(JsonObject request) {
+        return request.getAsJsonArray("messages").get(0).getAsJsonObject().get("content").getAsString();
     }
 
     @Test
@@ -269,14 +305,11 @@ class MCAgentsProviderTest {
     }
 
     @Test
-    void readsTheServersAndTheAccountsPrompts() throws IOException {
-        assertTrue(this.provider.prompts().reload());
-        assertEquals(List.of("get_token"), this.provider.prompts().serverPrompt("mcai_token_get").orElseThrow().tools());
-        assertEquals(4, this.provider.prompts().serverPromptIds().size());
-
-        Files.writeString(this.folder.resolve("prompts.json"), "{\"daily\":{\"prompt\":\"Good morning\"}}");
+    void readsTheServersAndTheAccountsPrompts() {
+        this.serverPrompts.put("daily", new SavedPrompt("daily", "Good morning", List.of("get_token")));
         assertTrue(this.provider.prompts().reload());
         assertEquals(List.of("daily"), this.provider.prompts().serverPromptIds());
+        assertEquals(List.of("get_token"), this.provider.prompts().serverPrompt("daily").orElseThrow().tools());
 
         SavedPrompt own = new SavedPrompt("mine", "Text", List.of("stub"));
         assertTrue(this.provider.createPrompt(this.player, own).join());

@@ -50,6 +50,21 @@ public final class Permissions {
     public static final String COMMAND_MODE = COMMAND + ".mode";
 
     /**
+     * Grants {@code /agents slave} and {@code /agents set unlimit}, choosing how many slaves may work for the caller.
+     */
+    public static final String COMMAND_SLAVE = COMMAND + ".slave";
+
+    /**
+     * Grants {@code /agents iterations}, choosing how many rounds an agent of the caller may take.
+     */
+    public static final String COMMAND_ITERATIONS = COMMAND + ".iterations";
+
+    /**
+     * Frees a player from the guard prompt, as an operator is.
+     */
+    public static final String UNGUARDED = PREFIX + "unguarded";
+
+    /**
      * Grants {@code /agents provider list}, showing the AI providers.
      */
     public static final String COMMAND_PROVIDER = COMMAND + ".provider";

@@ -5,6 +5,7 @@ import com.zaxxer.hikari.HikariDataSource;
 import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.api.database.SelectedModel;
@@ -19,6 +20,7 @@ import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -86,6 +88,16 @@ class DatabaseContractTest {
         this.database.saveMode(this.account, AgentMode.AGENTIC).join();
         assertEquals(AgentMode.AGENTIC, this.database.mode(this.account).join().orElseThrow());
         assertTrue(this.database.mode(new Account("player", UUID.randomUUID())).join().isEmpty());
+    }
+
+    @Test
+    void eachLimitIsKeptByItselfAndReplaced() {
+        assertEquals(Map.of(), this.database.limits(this.account).join());
+        this.database.saveLimit(this.account, AgentLimit.SLAVES, 3).join();
+        this.database.saveLimit(this.account, AgentLimit.SLAVES, AgentLimit.UNLIMITED).join();
+        this.database.saveLimit(this.account, AgentLimit.ITERATIONS, 7).join();
+        assertEquals(Map.of(AgentLimit.SLAVES, AgentLimit.UNLIMITED, AgentLimit.ITERATIONS, 7), this.database.limits(this.account).join());
+        assertEquals(Map.of(), this.database.limits(new Account("player", UUID.randomUUID())).join());
     }
 
     @Test

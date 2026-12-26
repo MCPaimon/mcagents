@@ -1,7 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit;
 
 import io.github.mcengine.mclibs.api.agent.AgentService;
-import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.api.disk.DiskAccess;
 import io.github.mcengine.mclibs.bukkit.agent.AgentCommands;
 import io.github.mcengine.mclibs.bukkit.agent.AgentServices;
 import io.github.mcengine.mclibs.bukkit.settings.PluginSettings;
@@ -11,14 +11,14 @@ import io.github.mcpaimon.mcagents.bukkit.command.AgentsCommand;
 import io.github.mcpaimon.mcagents.bukkit.command.ConfirmationMessage;
 import io.github.mcpaimon.mcagents.bukkit.command.KeyQuestion;
 import io.github.mcpaimon.mcagents.bukkit.config.DatabaseOptions;
-import io.github.mcpaimon.mcagents.bukkit.config.ModalityFiles;
 import io.github.mcpaimon.mcagents.bukkit.config.ProviderConfig;
 import io.github.mcpaimon.mcagents.bukkit.config.TokenSecret;
-import io.github.mcpaimon.mcagents.bukkit.storage.CategoryFile;
-import io.github.mcpaimon.mcagents.bukkit.storage.PromptFile;
+import io.github.mcpaimon.mcagents.bukkit.disk.PluginDiskAccess;
+import io.github.mcpaimon.mcagents.bukkit.guard.PlayerGuard;
+import io.github.mcpaimon.mcagents.bukkit.storage.CategorySettings;
+import io.github.mcpaimon.mcagents.bukkit.storage.PromptSettings;
 import io.github.mcpaimon.mcagents.bukkit.tools.BuiltInTools;
 import io.github.mcpaimon.mcagents.bukkit.tools.BukkitToolAccess;
-import io.github.mcpaimon.mcagents.bukkit.tools.script.ScriptFolder;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
@@ -29,9 +29,6 @@ import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
-import java.io.File;
-import java.nio.file.Path;
-import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
@@ -57,16 +54,18 @@ final class MCAgentsLifecycle {
     void start() {
         PluginSettings saved = PluginSettings.load(plugin);
 
-        Path folder = plugin.getDataFolder().toPath();
-        CategoryFile categoryFile = new CategoryFile(folder, plugin.getLogger());
-        CategoryRegistry categories = new CategoryRegistry(plugin.getLogger(), categoryFile::save);
-        categoryFile.load().forEach(categories::load);
+        CategorySettings categorySettings = new CategorySettings(plugin.getConfig(), saved::change, plugin.getLogger());
+        CategoryRegistry categories = new CategoryRegistry(plugin.getLogger(), categorySettings::save);
+        categorySettings.load().forEach(categories::load);
         BukkitToolAccess access = new BukkitToolAccess();
         ToolRegistry tools = new ToolRegistry(plugin.getLogger(), access, access::declare,
                 new ToolConfirmations(new ConfirmationMessage()));
 
-        PromptFile promptFile = new PromptFile(folder, plugin.getLogger());
-        PromptRegistry serverPrompts = new PromptRegistry(plugin.getLogger(), promptFile::load, promptFile::save);
+        PromptSettings promptSettings = new PromptSettings(() -> {
+            PluginSettings.load(plugin);
+            return plugin.getConfig();
+        }, saved::change, plugin.getLogger());
+        PromptRegistry serverPrompts = new PromptRegistry(plugin.getLogger(), promptSettings::load, promptSettings::save);
         ProviderSettings settings = ProviderConfig.read(plugin.getConfig());
 
         try {
@@ -84,10 +83,9 @@ final class MCAgentsLifecycle {
         serverPrompts.reload();
         plugin.getServer().getServicesManager().register(AgentService.class, this.provider, plugin, ServicePriority.Normal);
         plugin.getServer().getServicesManager().register(MCAgentsProvider.class, this.provider, plugin, ServicePriority.Normal);
+        plugin.getServer().getServicesManager().register(DiskAccess.class, new PluginDiskAccess(), plugin, ServicePriority.Normal);
         // After the service: these go through it, so the AI of /agents ask and chat gets them.
-        List<AgentTool> own = BuiltInTools.create(this.provider, question);
-        new ScriptFolder(new File(plugin.getDataFolder(), "tools"), plugin.getLogger()).registerInto(own::add);
-        AgentServices.register(plugin, own);
+        AgentServices.register(plugin, BuiltInTools.create(this.provider, question));
         AgentCommands.enable(plugin, "agents", Permissions.COMMAND);
         plugin.getLogger().info("MCAgents Plugin has been successfully enabled!");
     }
@@ -102,15 +100,15 @@ final class MCAgentsLifecycle {
         plugin.getLogger().info("Using " + type + " storage...");
         return MCAgentsProviderFactory.create(type, DatabaseOptions.read(plugin.getConfig(), type, plugin.getDataFolder()),
                 TokenSecret.resolve(plugin.getConfig().getString("token.secret"), saved),
-                settings, tools, categories, serverPrompts, plugin.getLogger());
+                settings, tools, categories, serverPrompts, new PlayerGuard(plugin.getConfig().getString("guard.prompt", "")),
+                plugin.getLogger());
     }
 
     /** Stores the models the owner named, so accounts can choose them from the first moment. */
     private void registerModels(ProviderSettings settings) {
         try {
             List<String> existing = this.provider.models().join();
-            Stream.concat(settings.models().values().stream(),
-                            ModalityFiles.load(plugin.getDataFolder().toPath(), plugin.getLogger()).values().stream().flatMap(Collection::stream))
+            Stream.concat(settings.models().values().stream(), ProviderConfig.alternatives(plugin.getConfig()).stream())
                     .distinct().filter(model -> existing.stream().noneMatch(model::equalsIgnoreCase))
                     .forEach(model -> {
                         this.provider.addModel(model).join();

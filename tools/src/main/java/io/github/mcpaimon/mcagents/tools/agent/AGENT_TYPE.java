@@ -3,11 +3,11 @@ package io.github.mcpaimon.mcagents.tools.agent;
 import java.util.Locale;
 
 /**
- * The kinds of agent a manager may spawn with {@code spawn_agent}.
+ * The kinds of slave a master may spawn with {@code spawn_slave}.
  *
- * <p>Each type carries the description the manager reads when it decides
- * which agent fits a piece of work. New types are added here, and the
- * {@code spawn_agent} schema picks them up on its own.</p>
+ * <p>Each type carries the description the master reads when it decides
+ * which slave fits a piece of work. New types are added here, and the
+ * {@code spawn_slave} schema picks them up on its own.</p>
  */
 public enum AGENT_TYPE {
 
@@ -47,7 +47,7 @@ public enum AGENT_TYPE {
     CRITIC("Identifies flaws or weaknesses in outputs and provides constructive feedback for further refinement.");
 
     /**
-     * What this type of agent does, as the manager reads it.
+     * What this type of agent does, as the master reads it.
      */
     private final String description;
 

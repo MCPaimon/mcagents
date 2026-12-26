@@ -15,6 +15,9 @@ MCAgents connects other plugins to the AI. It has no conversation of its own: `/
 | `/agents provider list` | Lists the AI providers. |
 | `/agents provider add <name> <url>` | Adds an AI provider for the whole server. |
 | `/agents mode [agentic\|filter\|manual]` | Shows or sets how often the AI asks you, see [Agent mode](#agent-mode). |
+| `/agents slave set <0-10\|unlimit>` | Sets how many slaves your master may use at once, see [Limits](#limits-of-your-agents). |
+| `/agents set unlimit` | The same as `/agents slave set unlimit`. |
+| `/agents iterations set <1-100\|unlimit>` | Sets how many rounds an agent may take for a message. |
 | `/agents confirm <code>` | Runs a tool call that waits for you. |
 | `/agents deny <code>` | Refuses it. |
 | `/agents ask <text>` | Asks the AI one question or gives it one task. |
@@ -47,6 +50,22 @@ rights: a tool still needs its permission. The console and everything that runs 
 When the AI wants a tool you must confirm, you see the tool and all its arguments. Click or type `/agents confirm <code>`
 or `/agents deny <code>`. The AI waits up to two minutes and then goes on with your answer.
 
+## Limits of your agents
+
+Each player has their own limits. They count in every plugin that uses MCAgents, from the next message on.
+`/agents slave` and `/agents iterations` show them.
+
+| Limit | Default | What it means |
+|---|---|---|
+| Slaves | `0` | With `0` the master does the work itself. With `1` or more it only gives work to slaves. The number is the most that work at once: the master uses only as many as the task needs. See [Master and slaves](tools.md#master-and-slaves). |
+| Iterations | `5` | How many rounds of tools an agent may take for one message. An agent stops earlier when it is done. |
+
+> [!WARNING]
+> Every slave and every round spends tokens of your key. With `unlimit`, one big task can use up all of them. Go back with
+> `/agents slave set 0` and `/agents iterations set 5`.
+
+The console has no slaves, and `max_workflow_iterations` of the [settings](configuration.md#the-workflow) as its limit.
+
 ## Other AI providers
 
 An operator adds a service that speaks chat completions as OpenAI does, and then its models:
@@ -63,8 +82,8 @@ stored keys for it; add it again under another name.
 ## Ask the AI about MCAgents
 
 `/agents ask` and `/agents chat` need MCAgentsChat and a key. The AI gets only the tools of MCAgents that you may use, so an
-answer costs few tokens. Examples: "use the manual mode", "add the provider openai", "save my key", "let a prompt loop ten
-times". For a key, the game asks you, and the AI only hears whether it was saved. Wait for an answer before you send the
+answer costs few tokens. Examples: "use the manual mode", "add the provider openai", "save my key", "use up to three
+slaves". For a key, the game asks you, and the AI only hears whether it was saved. Wait for an answer before you send the
 next message.
 
 ## Permissions
@@ -79,11 +98,15 @@ nodes for your own account default to `true`, and a confirmed tool call still ne
 | `mcpaimon.mcagents.command.token` | `/agents token set` | `true` |
 | `mcpaimon.mcagents.command.model` | `/agents model set` and the `select_model` tool | `true` |
 | `mcpaimon.mcagents.command.mode` | `/agents mode` and the `set_agent_mode` tool | `true` |
+| `mcpaimon.mcagents.command.slave` | `/agents slave`, `/agents set unlimit` and the `set_slaves` tool | `true` |
+| `mcpaimon.mcagents.command.iterations` | `/agents iterations` and the `set_iterations` tool | `true` |
 | `mcpaimon.mcagents.command.provider` | `/agents provider list` | `true` |
 | `mcpaimon.mcagents.command.confirm` | `/agents confirm` and `/agents deny` | `true` |
 | `mcpaimon.mcagents.command.ask` | `/agents ask` | `true` |
 | `mcpaimon.mcagents.command.chat` | `/agents chat` | `true` |
 | `mcpaimon.mcagents.command.settings` | Lets the AI read and change the settings of MCAgents for you. | `op` |
+| `mcpaimon.mcagents.command.files` | Lets the AI read and change the text files in the folder of MCAgents for you. | `op` |
+| `mcpaimon.mcagents.unguarded` | Talk to the AI without the [guard](configuration.md#the-guard-for-normal-players). | `op` |
 | `mcpaimon.mcagents.command.version` | `/agents version check` | `op` |
 
 ### Admin nodes
@@ -100,7 +123,7 @@ who is not one. Anything running as the server is always allowed.
 | `mcpaimon.mcagents.admin` | All admin nodes above. | `op` |
 | `mcpaimon.mcagents.*` | Every node on this page. | `op` |
 
-Tab completes the subcommands, the modes, the registered models and the names of the providers. The usage listing and
+Tab completes the subcommands, the modes, the limits, the registered models and the names of the providers. The usage listing and
 tab completion show only the subcommands the sender holds
 a node for, so revoking one hides it as well as blocking it.
 

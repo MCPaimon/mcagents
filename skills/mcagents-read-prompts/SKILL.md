@@ -8,12 +8,12 @@ metadata:
 
 # Read Saved Prompts with MCAgents
 
-Lists and finds prompts that are saved in MCAgents. The prompts of the server are in its `prompts.json`; those of an account are in its database.
+Lists and finds prompts that are saved in MCAgents. The prompts of the server are in its settings; those of an account are in its database.
 
 ## When to Use
 
 - A command of your plugin offers the saved prompts of a player to choose from.
-- Your plugin runs a prompt the server owner wrote in `prompts.json`.
+- Your plugin runs a prompt the server owner wrote in the settings of MCAgents.
 
 Not for saving or changing a prompt.
 
@@ -33,8 +33,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
 }
 ```
 
@@ -111,7 +111,7 @@ public final class SavedPromptReader {
 | `Optional<SavedPrompt> serverPrompt(String id)` | One of them, from memory. |
 | `CompletableFuture<List<SavedPrompt>> accountPrompts(ToolCaller caller)` | The prompts an account saved. |
 | `CompletableFuture<Optional<SavedPrompt>> accountPrompt(ToolCaller caller, String id)` | One of them. |
-| `boolean reload()` | Reads `prompts.json` again. False when the file is not valid JSON; the prompts in memory stay. It reads a file, so call it off the game thread. |
+| `boolean reload()` | Reads the settings again. False when they cannot be read; the prompts in memory stay. It waits for the database, so call it off the game thread. |
 
 `ToolCaller(String accountType, String accountUuid)` names the account. Use `ToolCaller.player(UUID playerUuid)` for something a player asked for and `ToolCaller.SERVER` for what the server does by itself. Another kind of owner, such as a town, is `new ToolCaller("town", townUuid.toString())`; the identifier must be a UUID.
 
@@ -127,4 +127,4 @@ Every list is empty and nothing fails. Look the service up on each use, as above
 ## Verification
 
 1. Without MCAgents, `serverPromptIds()` is empty and the log has no error.
-2. With MCAgents enabled, `serverPromptIds()` holds `example`, which its first start writes into `plugins/MCAgents/prompts.json`.
+2. With MCAgents enabled, `serverPromptIds()` holds `example`, which is in its default settings.
