@@ -4,6 +4,7 @@ import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.agent.FunctionTool;
 import io.github.mcengine.mclibs.common.agent.ToolArguments;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.bukkit.Permissions;
@@ -21,6 +22,7 @@ import java.util.stream.Collectors;
 final class AgentSettingTools {
 
     private static final String CATEGORY = "account_management";
+    private static final String UNLIMIT = "unlimit";
     private static final String NO_ARGUMENTS = "{\"type\":\"object\",\"properties\":{}}";
 
     private final MCAgentsProvider provider;
@@ -34,7 +36,7 @@ final class AgentSettingTools {
         String modes = Arrays.stream(AgentMode.values()).map(AgentMode::key).collect(Collectors.joining("\",\"", "\"", "\""));
         return List.of(
                 new FunctionTool("get_ai_settings",
-                        "Shows the agent mode and the AI model of the caller, the AI providers, and every model they can choose.",
+                        "Shows the agent mode, the agent limits and the AI model of the caller, the AI providers, and every model they can choose.",
                         NO_ARGUMENTS, CATEGORY, ToolAccess.defaultPermission("get_ai_settings"), false,
                         (arguments, caller) -> tools.show(caller)),
                 // Confirmed, so a text the AI reads cannot make it lift its own check.
@@ -43,6 +45,10 @@ final class AgentSettingTools {
                                 + "tool. manual: before every tool. Use it only when the caller asked for it.",
                         "{\"type\":\"object\",\"properties\":{\"mode\":{\"type\":\"string\",\"enum\":[" + modes + "]}},\"required\":[\"mode\"]}",
                         CATEGORY, Permissions.COMMAND_MODE, true, tools::mode),
+                limit("set_slaves", "Sets how many slaves the master of the caller may use at the same time; 0 lets the master do the "
+                        + "work itself.", AgentLimit.SLAVES, Permissions.COMMAND_SLAVE, tools),
+                limit("set_iterations", "Sets how many rounds an agent of the caller may take for one message.",
+                        AgentLimit.ITERATIONS, Permissions.COMMAND_ITERATIONS, tools),
                 new FunctionTool("select_model",
                         "Sets the AI model that answers the caller. The model must be one get_ai_settings lists.",
                         "{\"type\":\"object\",\"properties\":{\"model\":{\"type\":\"string\"}},\"required\":[\"model\"]}",
@@ -57,9 +63,11 @@ final class AgentSettingTools {
     }
 
     private CompletableFuture<String> show(ToolCaller caller) {
-        return this.provider.mode(caller).thenCompose(mode -> this.provider.resolveCredential(caller).thenCompose(credential ->
+        return this.provider.mode(caller).thenCombine(this.provider.limits(caller), (mode, limits) -> "Mode: " + mode.key()
+                + "\nSlaves: " + amount(limits.get(AgentLimit.SLAVES)) + "\nIterations: " + amount(limits.get(AgentLimit.ITERATIONS)))
+                .thenCompose(chosen -> this.provider.resolveCredential(caller).thenCompose(credential ->
                 this.provider.providers().thenCompose(providers -> this.provider.models().thenApply(models ->
-                        "Mode: " + mode.key()
+                        chosen
                                 + "\nModel: " + credential.map(found -> found.model() + (found.hasKey() ? "" : " (no API key stored for it)")).orElse("none")
                                 + "\nProviders: " + providers.stream().map(AiPlatform::name).collect(Collectors.joining(", "))
                                 + "\nModels: " + String.join(", ", models)))));
@@ -70,6 +78,25 @@ final class AgentSettingTools {
         return mode.isEmpty() ? CompletableFuture.completedFuture("Error: There is no such mode.")
                 : this.provider.selectMode(caller, mode.get()).thenApply(saved ->
                         "The mode is now " + mode.get().key() + ". It counts from the next message.");
+    }
+
+    /** Confirmed, because a higher limit spends more tokens of the caller. */
+    private static AgentTool limit(String name, String description, AgentLimit limit, String permission, AgentSettingTools tools) {
+        return new FunctionTool(name, description + " Unlimited can use up every token of the caller, so tell them. Use it only "
+                + "when the caller asked for it.",
+                "{\"type\":\"object\",\"properties\":{\"amount\":{\"type\":\"string\",\"description\":\"" + limit.least() + " to "
+                        + limit.most() + ", or unlimit\"}},\"required\":[\"amount\"]}",
+                CATEGORY, permission, true, (arguments, caller) -> tools.limit(limit, ToolArguments.text(arguments, "amount"), caller));
+    }
+
+    private CompletableFuture<String> limit(AgentLimit limit, String written, ToolCaller caller) {
+        int amount = written.equalsIgnoreCase(UNLIMIT) ? AgentLimit.UNLIMITED : written.matches("\\d{1,9}") ? Integer.parseInt(written) : -1;
+        return this.provider.selectLimit(caller, limit, amount).thenApply(saved ->
+                limit.key() + " is now " + amount(amount) + ". It counts from the next message.");
+    }
+
+    private static String amount(int amount) {
+        return amount == AgentLimit.UNLIMITED ? UNLIMIT : String.valueOf(amount);
     }
 
     private CompletableFuture<String> model(Map<String, Object> arguments, ToolCaller caller) {

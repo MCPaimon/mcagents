@@ -31,9 +31,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
-    compileOnly 'io.github.mcengine:mclibs-common:0.9.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-common:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
 }
 ```
 

@@ -74,14 +74,14 @@ public final class SavedPrompts implements PromptLibrary {
      * @param caller The server or an account.
      * @param prompt The prompt.
      * @return A future holding false when the id is taken. It fails when the
-     *         prompt of an account is over a limit.
+     *         id is not allowed or the prompt of an account is over a limit.
      */
     public CompletableFuture<Boolean> create(ToolCaller caller, SavedPrompt prompt) {
-        if (caller.isServer()) {
-            return CompletableFuture.completedFuture(this.serverPrompts.register(prompt));
-        }
         if (prompt.id() == null || !ID.matcher(prompt.id()).matches()) {
             return refused("The id of a prompt has 1 to 64 lower case letters, digits, '_' or '-'.");
+        }
+        if (caller.isServer()) {
+            return CompletableFuture.completedFuture(this.serverPrompts.register(prompt));
         }
         if (prompt.prompt().length() > MAX_LENGTH) {
             return refused("A prompt has at most " + MAX_LENGTH + " characters.");

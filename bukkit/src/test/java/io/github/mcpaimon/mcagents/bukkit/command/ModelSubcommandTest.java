@@ -39,7 +39,7 @@ class ModelSubcommandTest {
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), logger);
+                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", logger);
         try {
             provider.addModel("a/one").join();
             ModelSubcommand command = new ModelSubcommand(provider);

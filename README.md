@@ -23,10 +23,12 @@ universal `MCAgents.jar`.
   same API with `/agents provider add`.
 - **You choose how free the AI is.** `/agents mode` has `agentic` (never asks you), `filter` (asks before a dangerous
   tool, the default) and `manual` (asks before every tool). Each player has their own mode, and every plugin follows it.
+- **You choose how many agents work.** One master answers alone, or `/agents slave set` lets it share the work among
+  slaves, each in a scope of its own.
 - **Keys resolved by caller type.** A player spends their own key, a guild the
   guild's, and anything running as the server spends `agents.token`. Any other kind
   of owner spends the key stored for it.
-- **Tools, not just answers.** Built-in tools, external scripts, and tools
+- **Tools, not just answers.** Built-in tools and tools
   registered by other plugins, resolved through a staged workflow with prompt
   caching.
 - **Keys stay with you.** When the AI helps you with a key, the game asks you for it. The AI only hears whether it was saved.

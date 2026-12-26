@@ -21,3 +21,5 @@ updated: 2026-12-26
 - [[0011-agent-mode-of-a-player|0011 Agent Mode of a Player]]: accepted
 - [[0012-ai-providers|0012 AI Providers]]: accepted
 - [[0013-settings-and-ask-from-mclibs|0013 Settings and Ask From MCLibs]]: accepted
+- [[0014-master-slaves-and-limits|0014 Master, Slaves, Limits and Guard]]: accepted
+- [[0015-no-files-and-disk-access|0015 No Files, and a Disk Function for Every Plugin]]: accepted

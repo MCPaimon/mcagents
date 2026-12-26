@@ -61,7 +61,7 @@ class KeyQuestionTest {
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), logger);
+                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", logger);
         this.question = new KeyQuestion(this.provider, this.settings::put);
     }
 

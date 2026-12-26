@@ -33,9 +33,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
-    compileOnly 'io.github.mcengine:mclibs-common:0.9.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-common:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
 }
 ```
 
@@ -170,7 +170,7 @@ Read arguments with `io.github.mcengine.mclibs.common.agent.ToolArguments`, whic
 The functions that register, on `io.github.mcengine.mclibs.api.agent.AgentService`:
 
 - `void registerTool(AgentTool tool)`: a tool with the same name is replaced.
-- `void registerCategory(String id, String description)`: saved in `categories.json`. An existing id keeps its description.
+- `void registerCategory(String id, String description)`: saved in the settings of MCAgents. An existing id keeps its description.
 - `Optional<AgentTool> tool(String name)`: finds a registered tool.
 
 `static boolean AgentServices.register(Plugin plugin, List<? extends AgentTool> tools)` registers them all and logs the result.

@@ -10,6 +10,7 @@ import io.github.mcengine.mclibs.api.agent.PromptLibrary;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
@@ -20,6 +21,7 @@ import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import io.github.mcpaimon.mcagents.common.workflow.AgentRunner;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -97,7 +99,7 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
-     * Adds a tool category and saves it to {@code categories.json}. A blank or
+     * Adds a tool category and saves it to the settings. A blank or
      * taken id changes nothing.
      *
      * @param id          The category id.
@@ -160,6 +162,31 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
+     * Gets the limits of the agents that work for a caller. Every request a plugin sends follows them.
+     *
+     * @param caller The caller.
+     * @return A future holding every limit: what the player chose, else no slaves and the
+     *         {@code max_workflow_iterations} of the settings. {@link AgentLimit#UNLIMITED} means no limit.
+     */
+    public CompletableFuture<Map<AgentLimit, Integer>> limits(ToolCaller caller) {
+        return this.accounts.limits(caller);
+    }
+
+    /**
+     * Chooses a limit of the agents that work for a player. It counts from the next request. An AI tool that
+     * calls this needs a confirmation, because more agents spend more tokens of the player.
+     *
+     * @param caller The player.
+     * @param limit  Which limit.
+     * @param amount The amount, or {@link AgentLimit#UNLIMITED}.
+     * @return A future that completes once it is stored. It fails for a caller that is no player, and for an
+     *         amount the limit does not allow.
+     */
+    public CompletableFuture<Void> selectLimit(ToolCaller caller, AgentLimit limit, int amount) {
+        return this.accounts.saveLimit(caller, limit, amount);
+    }
+
+    /**
      * Refuses a tool call that waits for a person. The AI is told and goes on without it.
      *
      * @param caller Who refuses; only the caller the AI acted for can.
@@ -197,7 +224,9 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
-     * Has an agent answer a request, which may call tools and take minutes.
+     * Has an agent answer a request, which may call tools and take minutes. Messages offered to the
+     * follow-ups of the request meanwhile are part of the same answer. For a caller that is not trusted
+     * the guard prompt counts, and code blocks are taken out of the answer.
      *
      * @param request The request.
      * @return A future holding the answer. It fails with a message to show when
@@ -247,8 +276,8 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
-     * Saves a new prompt. The server's go to {@code prompts.json} before this
-     * returns, an account's to the database. A taken id is never overwritten.
+     * Saves a new prompt. The server's go to the settings, an account's
+     * to the database. A taken id is never overwritten.
      *
      * @param caller Whose prompt it is.
      * @param prompt The prompt, with an id that is not blank.

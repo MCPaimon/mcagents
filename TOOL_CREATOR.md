@@ -19,11 +19,11 @@ repositories {
 
 dependencies {
     // AgentTool and ToolCaller (pure Java, no platform types)
-    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
     // ToolArguments, which reads what the AI passed
-    compileOnly 'io.github.mcengine:mclibs-common:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-common:0.11.0'
     // AgentServices, which registers the tools
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
 }
 ```
 
@@ -37,7 +37,7 @@ In `plugin.yml`, add `depend: [MCLibs]` and `softdepend: [MCAgents]`.
   - `getName()`: unique snake_case tool name the AI calls.
   - `getDescription()`: what the tool does, written for the AI model.
   - `getParametersJsonSchema()`: a valid JSON schema string for the arguments.
-  - `getCategories()`: category IDs from `categories.json`. Add your own with `AgentService#registerCategory`.
+  - `getCategories()`: category IDs from `categories` in the settings of MCAgents. Add your own with `AgentService#registerCategory`.
   - `getPermission()`: the node a player needs before the tool is offered to the AI or run for them (operators always pass, the server is never restricted). Declare the node in your `plugin.yml` with `default: true` for player tools or `default: op` for admin tools. A node of your own that nobody declared is for operators. A built-in tool returns `ToolAccess.defaultPermission(getName())`, which is `mcpaimon.mcagents.tool.<name>`.
   - `needsConfirmation()`: return `true` for a tool that installs, deletes or changes something that matters. In the mode `filter`, the default, the person is shown each call and has to confirm it before it runs; `/agents mode` lets them choose to be asked for every tool, or for none. The default is `false`.
   - `execute(Map<String, Object> arguments, ToolCaller caller)`: the tool logic; returns a `CompletableFuture<String>`. It may run on any thread, so never touch the world or an inventory in it directly.
@@ -95,7 +95,7 @@ final class UniversalCustomTool implements AgentTool {
 
     @Override
     public List<String> getCategories() {
-        // Specify relevant categories from categories.json
+        // Specify relevant categories
         return List.of("custom_category");
     }
 

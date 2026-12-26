@@ -16,7 +16,8 @@ final class ChatRequest {
 
     private final JsonObject body = new JsonObject();
 
-    ChatRequest(ModelAccess access, String system, String user) {
+    ChatRequest(ModelAccess access, String instructions, String user) {
+        String system = access.isGuarded() ? access.guard().trim() + "\n\n" + instructions : instructions;
         this.body.addProperty("model", access.model());
         JsonArray messages = new JsonArray();
         messages.add(message("system", supportsExplicitCaching(access) ? cached(system) : new JsonPrimitive(system)));

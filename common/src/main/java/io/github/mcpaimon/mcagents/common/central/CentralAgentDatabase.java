@@ -7,6 +7,7 @@ import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.common.central.CentralHttpClient;
 import io.github.mcengine.mclibs.common.central.CentralServerException;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.api.database.SelectedModel;
@@ -16,7 +17,9 @@ import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
@@ -125,6 +128,24 @@ public final class CentralAgentDatabase implements AgentDatabase {
     public CompletableFuture<Optional<AgentMode>> mode(Account account) {
         return find("/modes" + query(account), row -> row.get("agent_mode").getAsString())
                 .thenApply(stored -> stored.flatMap(AgentMode::of));
+    }
+
+    @Override
+    public CompletableFuture<Void> saveLimit(Account account, AgentLimit limit, int amount) {
+        JsonObject body = body(account);
+        body.addProperty("limit_name", limit.key());
+        body.addProperty("amount", amount);
+        return this.http.write("POST", ROOT + "/limits", body);
+    }
+
+    @Override
+    public CompletableFuture<Map<AgentLimit, Integer>> limits(Account account) {
+        return list("/limits" + query(account), Function.identity()).thenApply(rows -> {
+            Map<AgentLimit, Integer> limits = new EnumMap<>(AgentLimit.class);
+            rows.forEach(row -> AgentLimit.of(row.get("limit_name").getAsString())
+                    .ifPresent(limit -> limits.put(limit, row.get("amount").getAsInt())));
+            return limits;
+        });
     }
 
     @Override

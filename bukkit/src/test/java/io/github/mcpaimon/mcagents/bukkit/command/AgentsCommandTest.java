@@ -1,5 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit.command;
 
+import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
@@ -10,6 +12,7 @@ import io.github.mcpaimon.mcagents.common.tool.ToolConfirmations;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
+import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -20,11 +23,14 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -47,7 +53,7 @@ class AgentsCommandTest {
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), logger);
+                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", logger);
         this.provider.addModel("a/one").join();
         this.command = new AgentsCommand(this.provider, new KeyQuestion(this.provider, (key, value) -> { }));
     }
@@ -69,11 +75,15 @@ class AgentsCommandTest {
 
     @Test
     void completesEverySubcommandAndItsArguments() throws InterruptedException {
-        assertEquals(List.of("token", "model", "mode", "provider", "confirm", "deny"), complete(this.operator, ""));
+        assertEquals(List.of("token", "model", "mode", "slave", "set", "iterations", "provider", "confirm", "deny"), complete(this.operator, ""));
         assertEquals(List.of("model", "mode"), complete(this.operator, "MO"));
         assertEquals(List.of("set"), complete(this.operator, "token", ""));
         assertEquals(List.of("set", "add"), complete(this.operator, "model", ""));
         assertEquals(List.of("agentic", "filter", "manual"), complete(this.operator, "mode", ""));
+        assertEquals(List.of("set"), complete(this.operator, "slave", ""));
+        assertEquals(List.of("unlimit"), complete(this.operator, "slave", "set", "u"));
+        assertEquals(List.of("1", "10"), complete(this.operator, "iterations", "set", "1"));
+        assertEquals(List.of("unlimit"), complete(this.operator, "set", ""));
         assertEquals(List.of("list", "add"), complete(this.operator, "provider", ""));
         assertEquals(List.of("a/one"), completeOnceRead("model", "set", ""));
         assertEquals(List.of("openrouter"), completeOnceRead("token", "set", ""));
@@ -90,6 +100,31 @@ class AgentsCommandTest {
         assertEquals(List.of("model"), complete(player, ""));
         assertEquals(List.of("set"), complete(player, "model", ""));
         assertEquals(List.of(), complete(player, "mode", ""));
+    }
+
+    @Test
+    void aPlayerChoosesHowManySlavesAndIsWarnedAboutNoLimit() {
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(UUID.randomUUID());
+        when(player.hasPermission(anyString())).thenReturn(true);
+        ToolCaller caller = ToolCaller.player(player.getUniqueId());
+
+        this.command.onCommand(player, null, "agents", new String[] {"slave", "set", "3"});
+        verify(player, timeout(5000)).sendMessage(contains("up to 3 slaves"));
+        assertEquals(3, this.provider.limits(caller).join().get(AgentLimit.SLAVES));
+
+        this.command.onCommand(player, null, "agents", new String[] {"slave", "set", "11"});
+        verify(player).sendMessage(contains("Usage: /agents slave set <0-10|unlimit>"));
+
+        this.command.onCommand(player, null, "agents", new String[] {"set", "unlimit"});
+        verify(player, timeout(5000)).sendMessage(contains("can use up all your tokens"));
+        assertEquals(AgentLimit.UNLIMITED, this.provider.limits(caller).join().get(AgentLimit.SLAVES));
+
+        this.command.onCommand(player, null, "agents", new String[] {"iterations", "set", "8"});
+        verify(player, timeout(5000)).sendMessage(contains("up to 8 rounds"));
+
+        this.command.onCommand(this.operator, null, "agents", new String[] {"slave", "set", "3"});
+        verify(this.operator).sendMessage(contains("Only a player has this limit"));
     }
 
     /** What the database holds is read in the background, so it may come a moment later. */

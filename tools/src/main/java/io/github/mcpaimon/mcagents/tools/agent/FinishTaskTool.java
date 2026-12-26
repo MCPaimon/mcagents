@@ -11,7 +11,7 @@ import java.util.concurrent.CompletableFuture;
 /**
  * The tool an agent calls when it has nothing left to do.
  *
- * <p>With {@code max_workflow_iterations: infinite} a workflow loops for as
+ * <p>A player who allows unlimited iterations lets a workflow loop for as
  * long as it needs, so this call is what ends it. The workflow watches for it
  * by {@link #NAME}; running it only acknowledges the call.</p>
  */
@@ -31,7 +31,8 @@ public final class FinishTaskTool implements AgentTool {
     /** {@inheritDoc} */
     @Override
     public String getDescription() {
-        return "Call this when the task is complete and nothing else needs to be done. It ends the workflow, and the answer is written from what has been gathered.";
+        return "Stops the work. Call it as soon as nothing is left to do: when what was gathered answers the request, or when "
+                + "no other tool can help. Every further round spends tokens of the person. The answer is written after it.";
     }
 
     /** {@inheritDoc} */

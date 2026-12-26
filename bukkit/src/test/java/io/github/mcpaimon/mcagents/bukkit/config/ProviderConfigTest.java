@@ -23,7 +23,7 @@ class ProviderConfigTest {
         assertEquals("", settings.serverKey());
         assertEquals(ProviderSettings.DEFAULT_URL, settings.url());
         assertEquals(ProviderConfig.DEFAULT_ITERATIONS, settings.maxIterations());
-        assertEquals(ProviderConfig.DEFAULT_WORKER_TIMEOUT, settings.workerTimeoutSeconds());
+        assertEquals(ProviderConfig.DEFAULT_SLAVE_TIMEOUT, settings.slaveTimeoutSeconds());
         for (Modality modality : Modality.values()) {
             assertEquals("openrouter/free", settings.model(modality));
         }
@@ -47,14 +47,14 @@ class ProviderConfigTest {
     @Test
     void readsTheIterationLimit() throws InvalidConfigurationException {
         assertEquals(8, read("max_workflow_iterations: 8\n").maxIterations());
-        assertEquals(Integer.MAX_VALUE, read("max_workflow_iterations: Infinite\n").maxIterations());
+        assertEquals(Integer.MAX_VALUE, read("max_workflow_iterations: Unlimit\n").maxIterations());
         assertEquals(ProviderConfig.DEFAULT_ITERATIONS, read("max_workflow_iterations: 0\n").maxIterations());
         assertEquals(ProviderConfig.DEFAULT_ITERATIONS, read("max_workflow_iterations: lots\n").maxIterations());
     }
 
     @Test
-    void readsTheWorkerTimeout() throws InvalidConfigurationException {
-        assertEquals(30, read("worker_timeout: 30\n").workerTimeoutSeconds());
-        assertEquals(0, read("worker_timeout: -5\n").workerTimeoutSeconds());
+    void readsTheSlaveTimeout() throws InvalidConfigurationException {
+        assertEquals(30, read("slave_timeout: 30\n").slaveTimeoutSeconds());
+        assertEquals(0, read("slave_timeout: -5\n").slaveTimeoutSeconds());
     }
 }

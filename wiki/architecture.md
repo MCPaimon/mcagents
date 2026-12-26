@@ -61,12 +61,12 @@ unchanged on SpigotMC, PaperMC and Folia.
 
 ## Core features built into the plugin
 
-- **`/agents` command** — key, model, providers, mode and confirmations. See [Commands](commands.md).
+- **`/agents` command** — key, model, providers, mode, limits and confirmations. See [Commands](commands.md).
 - **Caller-type API key resolution** — one rule deciding whose key a request spends. See [API key resolution](keys.md).
 - **Account management tools** — setting, changing, getting, and deleting API keys per caller type and provider.
 - **System configuration tools** — registering new models and providers.
-- **Managers and agents** — a manager per prompt that hands the work to agents through `spawn_agent` and ends with `finish_task`. See [Tools](tools.md#managers-and-agents).
+- **Master and slaves** — a master per message that works alone or hands the work to slaves, each in a scope of its own. See [Tools](tools.md#master-and-slaves).
 - **The staged tool workflow** — category selection, tool selection, execution, and prompt caching, run by every agent and shared by every plugin that uses MCAgents.
-- **Dynamic categories** — management categories created automatically from `categories.json`.
-- **Custom external tools** — external scripts (`.py`, `.sh`, `.bat`) mapped via Markdown definitions.
-- **Reusable prompt registry** — JSON-backed server prompts and per-account prompts, optionally limited to specific tools.
+- **Guard** — rules in front of the system prompt when a normal player talks to the AI. See [Configuration](configuration.md#the-guard-for-normal-players).
+- **File access** — every plugin can open its own folder, and no other. See [Extending MCAgents](extensions.md#files-of-your-plugin).
+- **Reusable prompts and categories** — those of the server in the settings, those of an account in the database.

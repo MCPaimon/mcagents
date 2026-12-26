@@ -16,13 +16,15 @@ updated: 2026-12-26
 - Connectivity to OpenRouter and other providers ([[0012-ai-providers]]), the tool registry, the staged tool workflow and prompt caching, offered as `AgentService`: complete, see [[provider-scope]].
 - Storage backends SQLite, MySQL, PostgreSQL, MongoDB and the central API server: complete, see [[module-structure]].
 - API keys encrypted with AES-256-GCM and a generated secret: complete, see [[api-key-safety]].
-- `/agents token`, `/agents model` and `/agents confirm` with permission nodes: complete, see [[0003-gate-admin-actions-by-op-or-node]].
+- Every `/agents` subcommand with permission nodes: complete, see [[0003-gate-admin-actions-by-op-or-node]].
 - Tool calls that wait for a person, and the mode of each player: complete, see [[0011-agent-mode-of-a-player]].
 - `/agents ask` and `chat`, settings in the database of MCLibs: complete, see [[0013-settings-and-ask-from-mclibs]].
 - Per-tool permission nodes and per-player tool filtering: complete, see [[0004-default-true-for-undeclared-tool-nodes]].
 - Shared `accounts` table on every backend: complete, see [[0005-key-accounts-to-shared-accounts-table]].
 - Universal `MCAgents` jar for SpigotMC, PaperMC and FoliaMC: complete, see [[module-structure]].
 - Ten published skills for developers of other plugins in `skills/`: complete, see [[2026-12-24-provider-api]].
+- One master per message, slaves with scopes, limits of each player and the guard: complete, see [[0014-master-slaves-and-limits]].
+- No files, and `DiskAccess` for every plugin: complete, see [[0015-no-files-and-disk-access]].
 - Tab completion of every `/agents` subcommand, registered by `AgentsCommand#register`: complete, see [[2026-12-26-tab-completion]].
 - `/agents version check` and one check after every server start, through `PluginVersions` of MCLibs.
 
@@ -37,12 +39,12 @@ updated: 2026-12-26
 
 - Project version `9.0.1`: `gradle.properties` (`project-version`).
 - Gradle 9.9.4: `gradle/wrapper/gradle-wrapper.properties`.
-- Java 25 toolchain from `io.github.mcengine.build-logic` `0.5.1`: `build.gradle`.
+- Java 25 toolchain from `io.github.mcengine.build-logic` `0.6.0`: `build.gradle`.
 - foojay resolver `1.0.0`: `settings.gradle`.
-- MCLibs `mclibs-*` `0.9.0` (compileOnly): the module `build.gradle` files.
+- MCLibs `mclibs-*` `0.11.0` (compileOnly): the module `build.gradle` files.
 - Spigot API `26.4-R0.1-SNAPSHOT` (compileOnly), HikariCP `7.1.0`, MongoDB driver `5.17.0`: `common/build.gradle`.
 - `api-version: '1.20'` in `bukkit/src/main/resources/plugin.yml`.
 
 ## Last Change
 
-- [[2026-12-26-tab-completion|Tab Completion]]
+- [[2026-12-26-master-slaves-and-no-files|Master, Slaves, Guard and No Files]]

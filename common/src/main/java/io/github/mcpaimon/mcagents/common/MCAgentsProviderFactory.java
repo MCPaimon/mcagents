@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.common;
 
 import io.github.mcengine.mclibs.api.agent.Modality;
+import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
 import io.github.mcpaimon.mcagents.common.account.ApiKeyResolver;
 import io.github.mcpaimon.mcagents.common.account.TokenCipher;
@@ -14,6 +15,7 @@ import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 import io.github.mcpaimon.mcagents.common.workflow.AgentRunner;
 
 import java.util.Map;
+import java.util.function.Function;
 import java.util.logging.Logger;
 
 /** Connects the storage and the parts of MCAgents, and puts the {@link MCAgentsProvider} in front of them. */
@@ -32,21 +34,23 @@ public final class MCAgentsProviderFactory {
      * @param tools           The registered tools.
      * @param categories      The registered categories.
      * @param serverPrompts   The server's prompts.
+     * @param guard           The rules a caller is held to in every AI call, blank for one who is trusted.
      * @param logger          Where problems are reported.
      * @return The provider.
      * @throws IllegalArgumentException When the database settings are not valid.
      */
     public static MCAgentsProvider create(String databaseType, Map<String, Object> databaseOptions, String secret,
                                           ProviderSettings settings, ToolRegistry tools, CategoryRegistry categories,
-                                          PromptRegistry serverPrompts, Logger logger) {
+                                          PromptRegistry serverPrompts, Function<ToolCaller, String> guard,
+                                          Logger logger) {
         Storage storage = Storage.open(databaseType, databaseOptions);
         AiPlatforms platforms = new AiPlatforms(storage.database(), settings.url());
         AccountStore accounts = new AccountStore(storage.database(), new TokenCipher(secret, logger), platforms,
-                settings.model(Modality.TEXT));
+                settings.model(Modality.TEXT), settings.maxIterations());
         ApiKeyResolver keys = new ApiKeyResolver(settings.serverKey(), accounts::storedKey);
         return new MCAgentsProvider(settings, tools, categories,
                 new SavedPrompts(serverPrompts, new AccountPrompts(storage.database())), platforms, accounts,
-                new AgentRunner(settings, new OpenRouterClient(), platforms, accounts, keys, tools, categories),
+                new AgentRunner(settings, new OpenRouterClient(), platforms, accounts, keys, tools, categories, guard),
                 new GlobalQuestions(storage.globalAgent(), platforms, accounts, keys), storage.database());
     }
 }

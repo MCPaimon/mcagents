@@ -8,7 +8,7 @@ metadata:
 
 # Save a Prompt with MCAgents
 
-Saves a prompt under a name, for the server in `prompts.json` or for an account in the database of MCAgents.
+Saves a prompt under a name, for the server in the settings of MCAgents or for an account in the database of MCAgents.
 
 ## When to Use
 
@@ -38,8 +38,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
     compileOnly 'io.github.mcpaimon:mcagents-common:9.0.1'
 }
 ```
@@ -138,5 +138,5 @@ Nothing is saved, and the text says that MCAgents is not running.
 ## Verification
 
 1. Without MCAgents, save a prompt. You read `MCAgents is not running.` and the log has no `NoClassDefFoundError`.
-2. With it, save one for `ToolCaller.SERVER`. It is in `plugins/MCAgents/prompts.json`.
+2. With it, save one for `ToolCaller.SERVER`. `/mclibs settings get MCAgents` shows it below `prompts`.
 3. Save the same name again. You read that it exists, and the first text is unchanged.
