@@ -58,7 +58,9 @@ class MCAgentsProviderTest {
     private final List<JsonObject> requests = new CopyOnWriteArrayList<>();
     private final Map<String, SavedPrompt> serverPrompts = new ConcurrentHashMap<>();
     private final Set<ToolCaller> guarded = ConcurrentHashMap.newKeySet();
+    private final Set<ToolCaller> operators = ConcurrentHashMap.newKeySet();
     private HttpServer openRouter;
+    private ProviderSettings settings;
     private MCAgentsProvider provider;
 
     private record StubTool(String getName, List<ToolCaller> callers) implements AgentTool {
@@ -90,15 +92,20 @@ class MCAgentsProviderTest {
         });
         this.openRouter.start();
 
-        ProviderSettings settings = new ProviderSettings("http://127.0.0.1:" + this.openRouter.getAddress().getPort() + "/v1/",
-                "server-key", Map.of(Modality.TEXT, "a/default", Modality.EMBEDDINGS, "a/embed"), 3, 30);
-        this.provider = MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("agents.db").toString()),
+        this.settings = new ProviderSettings("http://127.0.0.1:" + this.openRouter.getAddress().getPort() + "/v1/",
+                Map.of(Modality.TEXT, "a/default", Modality.EMBEDDINGS, "a/embed"), 3, 30);
+        this.provider = open(this.settings);
+        this.provider.saveKey(ToolCaller.SERVER, "", "server-key").join();
+    }
+
+    private MCAgentsProvider open(ProviderSettings settings) {
+        return MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("agents.db").toString()),
                 "a secret", settings, new ToolRegistry(this.logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(this.logger, (id, description) -> { }),
                 new PromptRegistry(this.logger, () -> Optional.of(List.copyOf(this.serverPrompts.values())),
                         prompt -> this.serverPrompts.put(prompt.id(), prompt)),
-                caller -> this.guarded.contains(caller) ? "Never write code." : "", this.logger);
+                caller -> this.guarded.contains(caller) ? "Never write code." : "", this.operators::contains, this.logger);
     }
 
     @AfterEach
@@ -271,6 +278,40 @@ class MCAgentsProviderTest {
     void theServerSpendsTheConfiguredKey() {
         this.provider.send(AgentRequest.of(ToolCaller.SERVER, "m", "Hi")).join();
         assertTrue(this.authorizations.stream().allMatch("Bearer server-key"::equals), this.authorizations.toString());
+    }
+
+    @Test
+    void anOperatorUsesTheKeyAndTheModelOfTheServer() {
+        this.provider.addModel("b/server").join();
+        this.provider.selectModel(ToolCaller.SERVER, "b/server").join();
+        this.provider.saveKey(this.player, "", "player-key").join();
+        assertEquals("b/server", this.provider.model(Modality.TEXT));
+        assertEquals(Optional.of(new AgentCredential("a/default", true)), this.provider.resolveCredential(this.player).join());
+
+        this.operators.add(this.player);
+        assertEquals(Optional.of(new AgentCredential("b/server", true)), this.provider.resolveCredential(this.player).join());
+        this.provider.send(AgentRequest.of(this.player, "b/server", "Hi")).join();
+        assertTrue(this.authorizations.stream().allMatch("Bearer server-key"::equals), this.authorizations.toString());
+
+        this.provider.saveKey(ToolCaller.SERVER, "", "").join();
+        this.authorizations.clear();
+        assertEquals(Optional.of(new AgentCredential("a/default", true)), this.provider.resolveCredential(this.player).join());
+        this.provider.send(AgentRequest.of(this.player, "a/default", "Hi")).join();
+        assertTrue(this.authorizations.stream().allMatch("Bearer player-key"::equals), this.authorizations.toString());
+    }
+
+    @Test
+    void aRefusedKeyIsReadAgain() {
+        this.provider.saveKey(ToolCaller.SERVER, "", "bad-key").join();
+        // Another server changes the key: the plugin that sends the request still holds the old one.
+        MCAgentsProvider other = open(this.settings);
+        other.saveKey(ToolCaller.SERVER, "", "new-key").join();
+        other.close().join();
+        assertEquals("bad-key", this.provider.token());
+
+        this.provider.send(AgentRequest.of(ToolCaller.SERVER, "m", "Hi").withToken(this.provider.token())).join();
+        assertEquals("Bearer bad-key", this.authorizations.getFirst());
+        assertEquals("Bearer new-key", this.authorizations.get(1));
     }
 
     @Test

@@ -10,6 +10,7 @@ updated: 2026-12-26
 
 ## 2026
 
+- 2026-12-26: [[2026-12-26-server-key|Server Key]]
 - 2026-12-26: [[2026-12-26-master-slaves-and-no-files|Master, Slaves, Guard and No Files]]
 - 2026-12-26: [[2026-12-26-tab-completion|Tab Completion]]
 - 2026-12-26: [[2026-12-26-agent-mode-and-providers|Agent Mode, Providers, Ask and Settings]]

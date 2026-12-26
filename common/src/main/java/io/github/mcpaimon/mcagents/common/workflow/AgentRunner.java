@@ -13,7 +13,8 @@ import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.common.AiPlatforms;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
-import io.github.mcpaimon.mcagents.common.account.ApiKeyResolver;
+import io.github.mcpaimon.mcagents.common.account.ServerAccess;
+import io.github.mcpaimon.mcagents.common.account.Spending;
 import io.github.mcpaimon.mcagents.common.client.CodeBlocks;
 import io.github.mcpaimon.mcagents.common.client.ModelAccess;
 import io.github.mcpaimon.mcagents.common.client.ModelClient;
@@ -29,6 +30,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /** Answers requests: finds the key that pays and the limits of the caller, then runs a master. */
 public final class AgentRunner {
@@ -41,7 +43,8 @@ public final class AgentRunner {
     private final ModelClient client;
     private final AiPlatforms platforms;
     private final AccountStore accounts;
-    private final ApiKeyResolver keys;
+    private final Spending spending;
+    private final ServerAccess server;
     private final ToolRegistry tools;
     private final AgentWorkflow workflow;
     private final Function<ToolCaller, String> guard;
@@ -52,19 +55,21 @@ public final class AgentRunner {
      * @param settings   The limits and models.
      * @param client     The client of the AI calls.
      * @param platforms  The provider of each model.
-     * @param accounts   The selected model of each account.
-     * @param keys       The key each caller spends.
+     * @param accounts   The mode and the limits of each account.
+     * @param spending   The key and the model of each caller.
+     * @param server     The key of the server.
      * @param tools      The registered tools.
      * @param categories The registered categories.
      * @param guard      The rules a caller is held to, blank for one who is trusted.
      */
     public AgentRunner(ProviderSettings settings, ModelClient client, AiPlatforms platforms, AccountStore accounts,
-                       ApiKeyResolver keys, ToolRegistry tools, CategoryRegistry categories, Function<ToolCaller, String> guard) {
+                       Spending spending, ServerAccess server, ToolRegistry tools, CategoryRegistry categories, Function<ToolCaller, String> guard) {
         this.settings = settings;
         this.client = client;
         this.platforms = platforms;
         this.accounts = accounts;
-        this.keys = keys;
+        this.spending = spending;
+        this.server = server;
         this.tools = tools;
         this.workflow = new AgentWorkflow(client, tools, categories);
         this.guard = guard;
@@ -78,9 +83,9 @@ public final class AgentRunner {
      *         when the caller has no model.
      */
     public CompletableFuture<Optional<AgentCredential>> resolveCredential(ToolCaller caller) {
-        return this.accounts.model(caller).thenCompose(model -> model.isBlank()
+        return this.spending.model(caller).thenCompose(model -> model.isBlank()
                 ? CompletableFuture.completedFuture(Optional.empty())
-                : this.platforms.resolve(model).thenCompose(target -> this.keys.hasKey(caller, target.platform()))
+                : this.platforms.resolve(model).thenCompose(target -> this.spending.hasKey(caller, target.platform()))
                         .thenApply(paid -> Optional.of(new AgentCredential(model, paid))));
     }
 
@@ -92,7 +97,7 @@ public final class AgentRunner {
      * @return A future holding false when there is none. It fails when there is no such provider.
      */
     public CompletableFuture<Boolean> hasKey(ToolCaller caller, String provider) {
-        return this.platforms.named(provider).thenCompose(platform -> this.keys.hasKey(caller, platform));
+        return this.platforms.named(provider).thenCompose(platform -> this.spending.hasKey(caller, platform));
     }
 
     /**
@@ -132,18 +137,28 @@ public final class AgentRunner {
 
     private CompletableFuture<Terms> terms(AgentRequest request) {
         return this.platforms.resolve(request.model()).thenCompose(target -> {
+            Supplier<CompletableFuture<String>> recheck = recheck(request, target.platform());
             CompletableFuture<String> key = request.token().isBlank()
-                    ? this.keys.resolve(request.caller(), target.platform()) : CompletableFuture.completedFuture(request.token());
+                    ? recheck.get() : CompletableFuture.completedFuture(request.token());
             return key.thenCompose(paying -> paying.isBlank()
                     ? CompletableFuture.failedFuture(new IllegalStateException(noKey(target.platform())))
                     : this.accounts.mode(request.caller()).thenCompose(mode -> this.accounts.limits(request.caller())
                             .thenCombine(modelsOf(target.platform()), (limits, models) -> new Terms(
-                                    access(target, paying, request.caller()), mode, limits, this.settings.withModels(models)))));
+                                    access(target, paying, recheck, request.caller()), mode, limits, this.settings.withModels(models)))));
         });
     }
 
-    private ModelAccess access(AiPlatforms.Target target, String key, ToolCaller caller) {
-        return new ModelAccess(target.platform().url(), target.model(), key, this.guard.apply(caller));
+    /** Reads the key of a request from the storage. A key that a plugin named stays, unless it is the one of the server. */
+    private Supplier<CompletableFuture<String>> recheck(AgentRequest request, AiPlatform platform) {
+        if (request.token().isBlank()) {
+            return () -> this.spending.key(request.caller(), platform);
+        }
+        return request.token().equals(this.server.key()) ? () -> this.spending.key(ToolCaller.SERVER, platform)
+                : () -> CompletableFuture.completedFuture(request.token());
+    }
+
+    private ModelAccess access(AiPlatforms.Target target, String key, Supplier<CompletableFuture<String>> recheck, ToolCaller caller) {
+        return new ModelAccess(target.platform().url(), target.model(), key, recheck, this.guard.apply(caller));
     }
 
     /** The configured models of one provider, as it names them. A key works at one provider only. */
@@ -174,8 +189,9 @@ public final class AgentRunner {
         if (candidates.isEmpty()) {
             return CompletableFuture.completedFuture(List.of());
         }
-        return this.accounts.model(caller).thenCompose(this.platforms::resolve)
-                .thenCompose(target -> this.keys.resolve(caller, target.platform()).thenApply(key -> access(target, key, caller)))
+        return this.spending.model(caller).thenCompose(this.platforms::resolve)
+                .thenCompose(target -> this.spending.key(caller, target.platform())
+                        .thenApply(key -> access(target, key, () -> this.spending.key(caller, target.platform()), caller)))
                 .thenCompose(access -> access.key().isBlank() || access.model().isBlank()
                         ? CompletableFuture.completedFuture(List.<String>of())
                         : this.client.selectTools(access, prompt.prompt(), candidates).thenApply(picked -> candidates.stream()

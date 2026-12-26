@@ -38,8 +38,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.12.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.12.0'
     compileOnly 'io.github.mcpaimon:mcagents-common:10.0.0'
 }
 ```
@@ -109,7 +109,7 @@ On `io.github.mcpaimon.mcagents.common.MCAgentsProvider`:
 
 - Let a player change only their own key. Check a permission before you change the key of anyone else.
 - Never log the key, show it or keep it. Never take it from a command: the server writes every command to its log. Ask for it in a chat message that you cancel.
-- A key stored for `ToolCaller.SERVER` and OpenRouter is never used. The server pays with `agents.token` in the settings of MCAgents.
+- A key stored for `ToolCaller.SERVER` is the key of the server. The console, every operator and every plugin without a key of its own spend it, on each server with the same database. Let only an operator set it.
 
 ## Failures and Threads
 

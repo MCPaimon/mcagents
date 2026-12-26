@@ -3,8 +3,7 @@ package io.github.mcpaimon.mcagents.common.central;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.common.AiPlatforms;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
-import io.github.mcpaimon.mcagents.common.account.AccountStore;
-import io.github.mcpaimon.mcagents.common.account.ApiKeyResolver;
+import io.github.mcpaimon.mcagents.common.account.Spending;
 import io.github.mcpaimon.mcagents.common.workflow.AgentRunner;
 
 import java.util.concurrent.CompletableFuture;
@@ -14,22 +13,19 @@ public final class GlobalQuestions {
 
     private final GlobalAgent agent;
     private final AiPlatforms platforms;
-    private final AccountStore accounts;
-    private final ApiKeyResolver keys;
+    private final Spending spending;
 
     /**
      * Creates the questions.
      *
      * @param agent    The agent; null when the storage is not the central server.
      * @param platforms The provider of each model.
-     * @param accounts The model of each caller.
-     * @param keys     The key each caller spends.
+     * @param spending The key and the model of each caller.
      */
-    public GlobalQuestions(GlobalAgent agent, AiPlatforms platforms, AccountStore accounts, ApiKeyResolver keys) {
+    public GlobalQuestions(GlobalAgent agent, AiPlatforms platforms, Spending spending) {
         this.agent = agent;
         this.platforms = platforms;
-        this.accounts = accounts;
-        this.keys = keys;
+        this.spending = spending;
     }
 
     /** {@return whether there is an agent to ask} */
@@ -51,8 +47,8 @@ public final class GlobalQuestions {
         if (!available()) {
             return CompletableFuture.failedFuture(new IllegalStateException("There is no central server to ask."));
         }
-        return this.accounts.model(caller).thenCompose(this.platforms::resolve).thenCompose(target ->
-                this.keys.resolve(caller, target.platform()).thenCompose(key -> key.isBlank()
+        return this.spending.model(caller).thenCompose(this.platforms::resolve).thenCompose(target ->
+                this.spending.key(caller, target.platform()).thenCompose(key -> key.isBlank()
                         ? CompletableFuture.completedFuture("Error: " + AgentRunner.noKey(target.platform()))
                         : this.agent.ask(question, key, target.model(), apiUrl(target), includeLogs)));
     }

@@ -9,7 +9,7 @@ import org.bukkit.command.CommandSender;
 
 import java.util.List;
 
-/** {@code /agents model set <model>} chooses the model that answers the sender, and {@code add} registers one. */
+/** {@code model set <model>} chooses the model that answers the sender or the server, and {@code add} registers one. */
 final class ModelSubcommand {
 
     private final MCAgentsProvider provider;
@@ -46,10 +46,22 @@ final class ModelSubcommand {
         }
         this.provider.selectModel(caller, model).whenComplete((selected, error) -> {
             if (error == null) {
-                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Active model successfully set to: " + model);
+                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Active model successfully set to: " + model + "."
+                        + (caller.isServer() ? " The server and its operators use it now." : sender.isOp() ? TokenSubcommand.OPERATOR_NOTE : ""));
+                warnWithoutKey(sender, caller);
                 refresh();
             } else {
                 sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Failed to set the model. " + ErrorText.of(error));
+            }
+        });
+    }
+
+    private void warnWithoutKey(CommandSender sender, ToolCaller caller) {
+        this.provider.resolveCredential(caller).thenAccept(credential -> {
+            if (credential.isPresent() && !credential.get().hasKey()) {
+                sender.sendMessage(ChatColor.YELLOW + "[MCAgents] There is no API key for this model yet. Type "
+                        + (caller.isServer() ? "/agents server token set" : "/agents token set") + ", with the name of the provider"
+                        + " when it is not OpenRouter.");
             }
         });
     }

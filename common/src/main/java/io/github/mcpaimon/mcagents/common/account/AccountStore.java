@@ -10,6 +10,7 @@ import io.github.mcpaimon.mcagents.common.AiPlatforms;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
  * What is stored about each account: its API keys, always encrypted, the model, the
@@ -22,6 +23,7 @@ public final class AccountStore {
     private final AiPlatforms platforms;
     private final String defaultModel;
     private final int defaultIterations;
+    private volatile Supplier<CompletableFuture<Void>> serverChange = () -> CompletableFuture.completedFuture(null);
 
     /**
      * Creates the store.
@@ -42,6 +44,19 @@ public final class AccountStore {
     }
 
     /**
+     * Has something run after every new key and model of the server.
+     *
+     * @param action What runs; the change completes after it.
+     */
+    void onServerChange(Supplier<CompletableFuture<Void>> action) {
+        this.serverChange = action;
+    }
+
+    private CompletableFuture<Void> changed(ToolCaller caller) {
+        return caller.isServer() ? this.serverChange.get() : CompletableFuture.completedFuture(null);
+    }
+
+    /**
      * Saves an account's API key for a provider, replacing the earlier one.
      *
      * @param caller The account.
@@ -56,7 +71,7 @@ public final class AccountStore {
                     "The API key holds a space or a character that no key has. Copy it again."));
         }
         return Accounts.with(caller, account -> this.platforms.named(provider).thenCompose(platform ->
-                this.database.saveKey(account, platform.id(), this.cipher.encrypt(key, account, platform.id()))));
+                this.database.saveKey(account, platform.id(), this.cipher.encrypt(key, account, platform.id())))).thenCompose(saved -> changed(caller));
     }
 
     /**
@@ -80,7 +95,7 @@ public final class AccountStore {
      */
     public CompletableFuture<Void> selectModel(ToolCaller caller, String model) {
         return Accounts.with(caller, account -> this.platforms.resolve(model).thenCompose(target ->
-                this.database.selectModel(account, target.platform().id(), target.model())));
+                this.database.selectModel(account, target.platform().id(), target.model()))).thenCompose(saved -> changed(caller));
     }
 
     /**

@@ -23,7 +23,7 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 | Path | Tests |
 |---|---|
 | `common/src/test/java/io/github/mcpaimon/mcagents/common/` | `ArchitectureBoundaryTest`, `ProviderApiFileTest`, `DatabaseContractTest`, `SetupTest`, `SQLiteSharedAccountsTest`, `AiPlatformsTest` |
-| `common/.../account/` | `ApiKeyResolverTest`, `AccountStoreTest` |
+| `common/.../account/` | `AccountStoreTest` |
 | `common/.../central/` | `CentralAgentDatabaseTest`, `GlobalAgentTest` |
 | `common/.../tool/` | `ToolRegistryTest`, `ToolConfirmationsTest` |
 | `common/.../workflow/` | `MasterAgentTest`, `ToolAccessFilteringTest`, with the fake model client `ScriptedAnswers` |
@@ -42,7 +42,7 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 - `ProviderApiFileTest` reads the source of `MCAgentsProvider` and fails when it holds logic.
 - `MCAgentsProviderTest` runs the whole provider on a temporary SQLite file and a local HTTP server that answers like OpenRouter.
 - `ToolRegistryTest` covers tools that throw, return null or fail, and the permission check at execution.
-- `ApiKeyResolverTest` pins whose key a request spends, `AccountStoreTest` that a key never reaches the database in plain text, `TokenSecretTest` that a public secret is never used and `GetTokenToolTest` that no tool returns a key ([[api-key-safety]]).
+- `MCAgentsProviderTest` pins whose key a request spends and that a refused key is read again, `AccountStoreTest` that a key never reaches the database in plain text, `TokenSecretTest` that a public secret is never used and `GetTokenToolTest` that no tool returns a key ([[api-key-safety]]).
 
 ## Rules and Invariants
 

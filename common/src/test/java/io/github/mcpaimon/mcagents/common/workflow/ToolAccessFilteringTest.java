@@ -96,7 +96,7 @@ class ToolAccessFilteringTest {
     }
 
     private static AgentTask task(List<AgentTool> tools, int iterations, FollowUps followUps, BooleanSupplier stopped) {
-        return new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key", ""), PLAYER, AgentMode.FILTER, "p", tools,
+        return new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key", () -> CompletableFuture.completedFuture("key"), ""), PLAYER, AgentMode.FILTER, "p", tools,
                 List.of(), iterations, followUps, stopped);
     }
 

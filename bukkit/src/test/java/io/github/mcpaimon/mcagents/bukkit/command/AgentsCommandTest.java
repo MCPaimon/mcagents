@@ -1,5 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.command;
 
+import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.bukkit.Permissions;
@@ -30,6 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,13 +51,13 @@ class AgentsCommandTest {
         when(this.operator.hasPermission(anyString())).thenReturn(true);
         Logger logger = Logger.getLogger("test");
         this.provider = MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("a.db").toString()),
-                "a secret", new ProviderSettings(null, "", Map.of(), 1, 1),
+                "a secret", new ProviderSettings(null, Map.of(), 1, 1),
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", logger);
+                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", caller -> false, logger);
         this.provider.addModel("a/one").join();
-        this.command = new AgentsCommand(this.provider, new KeyQuestion(this.provider, (key, value) -> { }));
+        this.command = new AgentsCommand(this.provider, new KeyQuestion(this.provider));
     }
 
     @AfterEach
@@ -75,7 +77,7 @@ class AgentsCommandTest {
 
     @Test
     void completesEverySubcommandAndItsArguments() throws InterruptedException {
-        assertEquals(List.of("token", "model", "mode", "slave", "set", "iterations", "provider", "confirm", "deny"), complete(this.operator, ""));
+        assertEquals(List.of("token", "model", "server", "mode", "slave", "set", "iterations", "provider", "confirm", "deny"), complete(this.operator, ""));
         assertEquals(List.of("model", "mode"), complete(this.operator, "MO"));
         assertEquals(List.of("set"), complete(this.operator, "token", ""));
         assertEquals(List.of("set", "add"), complete(this.operator, "model", ""));
@@ -87,6 +89,10 @@ class AgentsCommandTest {
         assertEquals(List.of("list", "add"), complete(this.operator, "provider", ""));
         assertEquals(List.of("a/one"), completeOnceRead("model", "set", ""));
         assertEquals(List.of("openrouter"), completeOnceRead("token", "set", ""));
+        assertEquals(List.of("token", "model"), complete(this.operator, "server", ""));
+        assertEquals(List.of("set"), complete(this.operator, "server", "model", ""));
+        assertEquals(List.of("a/one"), completeOnceRead("server", "model", "set", ""));
+        assertEquals(List.of("openrouter"), completeOnceRead("server", "token", "set", ""));
         assertEquals(List.of(), complete(this.operator, "mode", "manual", ""));
     }
 
@@ -100,6 +106,25 @@ class AgentsCommandTest {
         assertEquals(List.of("model"), complete(player, ""));
         assertEquals(List.of("set"), complete(player, "model", ""));
         assertEquals(List.of(), complete(player, "mode", ""));
+    }
+
+    @Test
+    void anOperatorChoosesTheModelOfTheServer() {
+        while (complete(this.operator, "server", "model", "set", "").isEmpty()) {
+            Thread.onSpinWait();
+        }
+        this.command.onCommand(this.operator, null, "agents", new String[] {"server", "model", "set", "a/one"});
+        verify(this.operator, timeout(5000)).sendMessage(contains("The server and its operators use it now"));
+        verify(this.operator, timeout(5000)).sendMessage(contains("/agents server token set"));
+        assertEquals("a/one", this.provider.model(Modality.TEXT));
+
+        this.command.onCommand(this.operator, null, "agents", new String[] {"server", "token", "set", "sk-or-v1-0123456789abcdef0123456789"});
+        verify(this.operator).sendMessage(contains("The key was not saved"));
+
+        CommandSender player = mock(CommandSender.class);
+        when(player.hasPermission(Permissions.COMMAND)).thenReturn(true);
+        this.command.onCommand(player, null, "agents", new String[] {"server", "model", "set", "a/one"});
+        verify(player, never()).sendMessage(contains("now"));
     }
 
     @Test

@@ -14,6 +14,7 @@ import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
+import io.github.mcpaimon.mcagents.common.account.ServerAccess;
 import io.github.mcpaimon.mcagents.common.central.GlobalQuestions;
 import io.github.mcpaimon.mcagents.common.prompt.SavedPrompts;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
@@ -49,12 +50,13 @@ public final class MCAgentsProvider implements AgentService {
     private final SavedPrompts prompts;
     private final AiPlatforms platforms;
     private final AccountStore accounts;
+    private final ServerAccess server;
     private final AgentRunner runner;
     private final GlobalQuestions globalQuestions;
     private final AgentDatabase database;
 
     MCAgentsProvider(ProviderSettings settings, ToolRegistry tools, CategoryRegistry categories, SavedPrompts prompts,
-                     AiPlatforms platforms, AccountStore accounts, AgentRunner runner,
+                     AiPlatforms platforms, AccountStore accounts, ServerAccess server, AgentRunner runner,
                      GlobalQuestions globalQuestions, AgentDatabase database) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.tools = Objects.requireNonNull(tools, "tools");
@@ -62,30 +64,33 @@ public final class MCAgentsProvider implements AgentService {
         this.prompts = Objects.requireNonNull(prompts, "prompts");
         this.platforms = Objects.requireNonNull(platforms, "platforms");
         this.accounts = Objects.requireNonNull(accounts, "accounts");
+        this.server = Objects.requireNonNull(server, "server");
         this.runner = Objects.requireNonNull(runner, "runner");
         this.globalQuestions = Objects.requireNonNull(globalQuestions, "globalQuestions");
         this.database = Objects.requireNonNull(database, "database");
     }
 
     /**
-     * Gets the model the settings name for a kind of work.
+     * Gets the OpenRouter model of the server for a kind of work: for text the one chosen with
+     * {@code /agents server model set}, else the one the settings name.
      *
      * @param modality The kind of work.
      * @return The model, blank when none is configured.
      */
     @Override
     public String model(Modality modality) {
-        return this.settings.model(modality);
+        return modality == Modality.TEXT && !this.server.model().isBlank() ? this.server.model() : this.settings.model(modality);
     }
 
     /**
-     * Gets the server's own API key. Never show, log or store it.
+     * Gets the server's own API key for OpenRouter. Never show, log or store it, and ask again for each
+     * request: another server may have changed it.
      *
      * @return The key, blank when none is configured.
      */
     @Override
     public String token() {
-        return this.settings.serverKey();
+        return this.server.key();
     }
 
     /**

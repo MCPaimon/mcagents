@@ -15,6 +15,7 @@ import io.github.mcpaimon.mcagents.bukkit.config.ProviderConfig;
 import io.github.mcpaimon.mcagents.bukkit.config.TokenSecret;
 import io.github.mcpaimon.mcagents.bukkit.disk.PluginDiskAccess;
 import io.github.mcpaimon.mcagents.bukkit.guard.PlayerGuard;
+import io.github.mcpaimon.mcagents.bukkit.guard.ServerOperators;
 import io.github.mcpaimon.mcagents.bukkit.storage.CategorySettings;
 import io.github.mcpaimon.mcagents.bukkit.storage.PromptSettings;
 import io.github.mcpaimon.mcagents.bukkit.tools.BuiltInTools;
@@ -75,8 +76,11 @@ final class MCAgentsLifecycle {
             plugin.getServer().getPluginManager().disablePlugin(plugin);
             return;
         }
+        if (this.provider.token().isBlank()) {
+            plugin.getLogger().info("The server has no API key for OpenRouter. An operator sets one with /agents server token set.");
+        }
         registerModels(settings);
-        KeyQuestion question = new KeyQuestion(this.provider, saved::set);
+        KeyQuestion question = new KeyQuestion(this.provider);
         new AgentsCommand(this.provider, question).register(plugin.getCommand("agents"));
         PluginVersions.enable(plugin, "agents", Permissions.COMMAND_VERSION);
 
@@ -92,16 +96,12 @@ final class MCAgentsLifecycle {
 
     private MCAgentsProvider connect(PluginSettings saved, ProviderSettings settings, ToolRegistry tools,
                                      CategoryRegistry categories, PromptRegistry serverPrompts) {
-        if (settings.serverKey().isBlank()) {
-            plugin.getLogger().warning("No usable 'agents.token' is set. "
-                    + "Anything running as the server (console, admin actions) cannot reach the AI until one is.");
-        }
         String type = plugin.getConfig().getString("database.type", "sqlite");
         plugin.getLogger().info("Using " + type + " storage...");
         return MCAgentsProviderFactory.create(type, DatabaseOptions.read(plugin.getConfig(), type, plugin.getDataFolder()),
                 TokenSecret.resolve(plugin.getConfig().getString("token.secret"), saved),
                 settings, tools, categories, serverPrompts, new PlayerGuard(plugin.getConfig().getString("guard.prompt", "")),
-                plugin.getLogger());
+                new ServerOperators(), plugin.getLogger());
     }
 
     /** Stores the models the owner named, so accounts can choose them from the first moment. */

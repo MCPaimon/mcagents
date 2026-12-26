@@ -5,15 +5,18 @@ is the whole rule for deciding who.
 
 ## The rule
 
-A request names the **caller type** it is made for. That type — not the sender,
-not their permissions — decides which key is spent:
+A request names the **caller type** it is made for, which decides whose key is spent:
 
-| Caller type | Key spent | Where it comes from |
-|---|---|---|
-| `player` | That player's own key | Stored by `/agents token set`, encrypted in the database. |
-| `guild` | That guild's key | Stored under the guild's own identifier, exactly like a player's. |
-| `server` | `agents.token` on OpenRouter, else the key stored for `server` | A setting of MCAgents, stored encrypted. |
-| anything else | That owner's own key | Read from storage under its own type and identifier. |
+| Caller type | Key spent |
+|---|---|
+| `player` | That player's own key, stored with `/agents token set`. |
+| `player` who is an operator | The key of the server. Their own only when the server has none. |
+| `guild` | That guild's key, stored under the guild's own identifier. |
+| `server` | The key of the server, stored with `/agents server token set`. |
+| anything else | That owner's own key, stored under its own type and identifier. |
+
+Every key is in the database of MCAgents, encrypted. The model follows the same rule: an operator gets the model of the
+server when the server has a key for it.
 
 A caller with no key resolves to a blank key rather than to an error, and the
 request that needed it reports "no API key" instead of failing somewhere deeper.
@@ -24,11 +27,9 @@ model without a provider in front the one for OpenRouter. A key is only ever sen
 
 ## What runs as the server
 
-Everything acting on the server's own behalf resolves to `server` and therefore
-spends `agents.token`:
+Everything acting on the server's own behalf resolves to `server`:
 
 - the **console**,
-- an **operator command** run for the server rather than for a person,
 - an **administrative action** a plugin performs itself,
 - **scheduled or automated** work with no human behind it.
 
@@ -36,28 +37,29 @@ A plugin says who a request is for with a `ToolCaller` of MCLibs:
 `ToolCaller.player(uuid)` for something a player asked for, and
 `ToolCaller.SERVER` for everything above.
 
-### An operator is still a player
+### Operators
 
-Holding a permission node does not change whose key is spent. An operator who
-runs a command *as themselves* is a `player` caller and pays with their own key,
-exactly like everybody else. The server key is for what the server does, not for
-who is allowed to do it.
+An operator who asks the AI in the game uses the key and the model of the server, in every plugin. Being an operator counts,
+not a permission node, and only while the operator is online. Every other player always spends their own key, never the one of the server.
 
-## Configuring the server key
+## The key and the model of the server
 
-```yaml
-agents:
-  # Anything acting for the server itself — the console, an operator command run
-  # on the server's behalf, an administrative action, any scheduled work —
-  # resolves to the 'server' caller type and spends this key.
-  token: openrouter_api_key
-```
+* `/agents server token set [provider]` asks you for the key. Your next chat message is taken as the key; it reaches no other
+  player, no log and no AI. Without a provider it is the key for OpenRouter.
+* `/agents server model set <model>` chooses the model.
 
-Type `/agents token set` in the console, or ask the AI as an operator: the game asks you for the key, stores it encrypted
-and uses it after a restart. `/agents token set openai` in the console stores the server's key for another provider. Leaving it
-as the placeholder `openrouter_api_key` is allowed: only requests that actually run as the server
-fail, and players keep working on their own keys. MCAgents logs one warning at
-startup when it is unset.
+Both need `mcpaimon.mcagents.command.server`, for operators by default. In the console, `/agents token set` and `/agents model
+set` do the same.
+
+They are stored under the account `server`. **Every server with the same database uses them, without a restart.** To share them,
+set `database.type` of MCAgents to a database all servers reach, and let the servers share the settings of MCLibs, which hold the
+secret the keys are encrypted with ([Key encryption](configuration.md#key-encryption)).
+
+MCAgents reads the key from the database for each request. When the AI provider refuses it, MCAgents reads it once more and
+tries again when it changed.
+
+Plugins that work in the background or set their own `agents` block to `global` use the OpenRouter key and model of the server.
+A model of another provider counts for the console and operators only; these plugins then use `agents.text`.
 
 ## Keys of other owners
 
@@ -80,9 +82,8 @@ A plugin that keeps keys somewhere else passes the key with the request instead:
 
 | Piece | Location |
 |---|---|
-| The rule itself | `ApiKeyResolver` in `common.account`. |
+| The rule itself | `Spending` in `common.account`. |
 | Who a request is for | `ToolCaller` in MCLibs. |
-| The configured key | The setting `agents.token`, read when the plugin enables. |
+| The key of the server for other plugins | `ServerAccess` in `common.account`, read again at most every 30 seconds. |
 
-Every path that needs a key goes through `ApiKeyResolver`, so the rule is stated
-once. `ApiKeyResolverTest` pins it.
+Every path that needs a key goes through `Spending`, so the rule is stated once.

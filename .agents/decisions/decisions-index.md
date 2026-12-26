@@ -23,3 +23,4 @@ updated: 2026-12-26
 - [[0013-settings-and-ask-from-mclibs|0013 Settings and Ask From MCLibs]]: accepted
 - [[0014-master-slaves-and-limits|0014 Master, Slaves, Limits and Guard]]: accepted
 - [[0015-no-files-and-disk-access|0015 No Files, and a Disk Function for Every Plugin]]: accepted
+- [[0016-server-key-for-operators|0016 Server Key for Operators]]: accepted

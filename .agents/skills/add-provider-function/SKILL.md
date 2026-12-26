@@ -28,7 +28,7 @@ All are below `common/src/main/java/io/github/mcpaimon/mcagents/common/`.
 | Concern | Class |
 |---|---|
 | Key, chosen model and log of an account | `account/AccountStore` |
-| Whose key a caller spends | `account/ApiKeyResolver` |
+| Whose key and model a caller uses | `account/Spending` |
 | AI providers and models | `AiPlatforms` |
 | Saved prompts | `prompt/SavedPrompts` |
 | Tools and categories | `tool/ToolRegistry`, `tool/CategoryRegistry` |

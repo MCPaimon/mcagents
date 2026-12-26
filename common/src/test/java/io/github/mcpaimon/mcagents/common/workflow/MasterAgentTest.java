@@ -125,10 +125,10 @@ class MasterAgentTest {
             Logger logger = Logger.getLogger("test");
             AgentWorkflow workflow = new AgentWorkflow(client, new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                     new ToolConfirmations((asked, code, lines) -> false)), new CategoryRegistry(logger, (id, description) -> { }));
-            AgentTask session = new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "openai/gpt-5", "key", ""),
+            AgentTask session = new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "openai/gpt-5", "key", () -> CompletableFuture.completedFuture("key"), ""),
                     new ToolCaller("player", "uuid"), AgentMode.FILTER, this.prompt, this.tools, List.of(), this.iterations,
                     this.followUps, () -> false);
-            return new MasterAgent(client, workflow, new ProviderSettings("", "", Map.of(Modality.RERANK, "cohere/rerank"), 5,
+            return new MasterAgent(client, workflow, new ProviderSettings("", Map.of(Modality.RERANK, "cohere/rerank"), 5,
                     this.timeoutSeconds), session, this.mostSlaves, this.progress::add).run().join();
         }
     }
