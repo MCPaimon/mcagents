@@ -76,6 +76,7 @@ class AgentsCommandTest {
         assertEquals(List.of("agentic", "filter", "manual"), complete(this.operator, "mode", ""));
         assertEquals(List.of("list", "add"), complete(this.operator, "provider", ""));
         assertEquals(List.of("a/one"), completeOnceRead("model", "set", ""));
+        assertEquals(List.of("openrouter"), completeOnceRead("token", "set", ""));
         assertEquals(List.of(), complete(this.operator, "mode", "manual", ""));
     }
 

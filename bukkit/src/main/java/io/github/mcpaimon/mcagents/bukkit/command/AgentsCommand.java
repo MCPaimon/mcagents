@@ -157,6 +157,8 @@ public final class AgentsCommand implements TabExecutor {
                         ? List.of("set", "add") : List.of("set");
             } else if (args.length == 3 && args[0].equalsIgnoreCase("model") && args[1].equalsIgnoreCase("set")) {
                 suggestions = this.model.models();
+            } else if (args.length == 3 && args[0].equalsIgnoreCase("token") && args[1].equalsIgnoreCase("set")) {
+                suggestions = this.provider.names();
             }
         }
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);

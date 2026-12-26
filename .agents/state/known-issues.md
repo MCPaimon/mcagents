@@ -15,10 +15,10 @@ updated: 2026-12-26
 - **Workaround:** Register the model, under `agents`, in a `modalities/*.json` file or with the `create_model` tool.
 - **Evidence:** `common/src/main/resources/schema/mcagents/`.
 
-## New Models Show in the Command After a Delay ^model-list-refresh
+## New Models and Providers Show in the Command After a Delay ^model-list-refresh
 
-- **Where:** `ModelSubcommand`
-- **Symptom:** `/agents model set` does not offer a model that `create_model` just registered, because the list is only read when the plugin enables and after a successful selection.
+- **Where:** `ModelSubcommand`, `ProviderSubcommand`
+- **Symptom:** `/agents model set` does not offer a model that `create_model` just registered, because the list is only read when the plugin enables and after `/agents model` changed something. The same holds for `/agents token set` and a provider that the `add_provider` tool added.
 - **Workaround:** Restart the server.
 - **Evidence:** `bukkit/src/main/java/io/github/mcpaimon/mcagents/bukkit/command/ModelSubcommand.java`.
 
