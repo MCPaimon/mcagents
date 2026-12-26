@@ -14,6 +14,7 @@ import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.text.ErrorText;
 import io.github.mcpaimon.mcagents.api.database.AgentLimit;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
@@ -278,6 +279,16 @@ class MCAgentsProviderTest {
     void theServerSpendsTheConfiguredKey() {
         this.provider.send(AgentRequest.of(ToolCaller.SERVER, "m", "Hi")).join();
         assertTrue(this.authorizations.stream().allMatch("Bearer server-key"::equals), this.authorizations.toString());
+    }
+
+    @Test
+    void theConsoleHasAModeOfItsOwn() {
+        assertEquals(AgentMode.FILTER, this.provider.mode(ToolCaller.SERVER).join());
+        this.provider.selectMode(ToolCaller.SERVER, AgentMode.MANUAL).join();
+        assertEquals(AgentMode.MANUAL, this.provider.mode(ToolCaller.SERVER).join());
+        assertEquals(AgentMode.FILTER, this.provider.mode(this.player).join());
+        assertEquals(AgentMode.FILTER, this.provider.mode(new ToolCaller("town", this.player.accountUuid())).join());
+        assertThrows(CompletionException.class, () -> this.provider.selectMode(new ToolCaller("town", this.player.accountUuid()), AgentMode.AGENTIC).join());
     }
 
     @Test

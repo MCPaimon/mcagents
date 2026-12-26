@@ -42,8 +42,12 @@ Without a selected model you run on the server default, `agents.text`.
 | `filter` | Before a dangerous tool, such as one that deletes something. This is the default. |
 | `manual` | Before every tool. |
 
-Each player has their own mode. It counts in every plugin that uses MCAgents, from the next message on. A mode gives no
-rights: a tool still needs its permission. The console and everything that runs as the server always use `filter`.
+Each player has their own mode, and so has the console. It counts in every plugin that uses MCAgents, from the next message on. A mode gives no
+rights: a tool still needs its permission.
+
+The mode of the console is chosen with `/agents mode` in the console. It is in the database, so it counts on every server with the
+same database, and also for plugins that use the AI in the background, such as MCLog. With `manual` the console is asked for each
+tool of those plugins too.
 
 > [!WARNING]
 > The AI reads what other players write. In `agentic` mode such a text can make it use a dangerous tool in your name, and

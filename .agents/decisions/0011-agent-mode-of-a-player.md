@@ -18,7 +18,7 @@ The owner wants a player to choose between an AI that never asks, one that asks 
 ## Decision
 
 - `AgentMode` has `AGENTIC`, `FILTER` (the default) and `MANUAL`. `ai_account_mode` keeps it for each player. `AgentRunner` reads it for every request.
-- A caller that is no player always has `FILTER`.
+- The console has a mode too, stored for the account `server`. It counts for everything that runs as the server. Any other caller has `FILTER`.
 - `AgentTool#needsConfirmation` marks a dangerous tool.
 - The AI waits for the answer, up to 2 minutes, and gets the result of the call or the refusal (`/agents deny`).
 - `set_agent_mode` needs a confirmation, so a text the AI reads cannot lift the check.
