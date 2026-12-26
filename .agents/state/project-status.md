@@ -33,8 +33,8 @@ updated: 2026-12-26
 
 | Check | Command | Last Result | Verified |
 |-------|---------|-------------|----------|
-| Tests | `./gradlew test` | pass, 123 tests | 2026-12-25 |
-| Build | `./gradlew build` | pass | 2026-12-25 |
+| Tests | `./gradlew test` | pass, 146 tests | 2026-12-26 |
+| Build | `./gradlew build` | pass | 2026-12-26 |
 
 ## Versions and Environment
 
@@ -48,4 +48,4 @@ updated: 2026-12-26
 
 ## Last Change
 
-- [[2026-12-26-server-key|Server Key]]
+- [[2026-12-26-sqlite-folder|SQLite Folder]]

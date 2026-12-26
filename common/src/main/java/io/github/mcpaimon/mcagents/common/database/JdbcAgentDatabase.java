@@ -44,12 +44,14 @@ public final class JdbcAgentDatabase implements AgentDatabase {
     }
 
     /**
-     * Opens a SQLite file, creating it when it is missing.
+     * Opens a SQLite file, creating it and its folder when they are missing.
      *
      * @param file The database file.
      * @return The database.
      */
     public static JdbcAgentDatabase sqlite(File file) {
+        // SQLite creates the file, but not the folder it is in.
+        file.getAbsoluteFile().getParentFile().mkdirs();
         return new JdbcAgentDatabase(SqlDialect.SQLITE, sqliteConfig(file));
     }
 
