@@ -47,6 +47,13 @@ class SQLiteSharedAccountsTest {
         this.database.close().join();
     }
 
+    @Test
+    void createsTheFolderOfTheFile() {
+        File file = this.folder.resolve("plugins/MCAgents/mcagents.db").toFile();
+        JdbcAgentDatabase.sqlite(file).close().join();
+        assertTrue(file.isFile());
+    }
+
     @RepeatedTest(20)
     void closingRightAfterOpeningWaitsForTheTables() throws SQLException {
         File file = this.folder.resolve("quick.db").toFile();
