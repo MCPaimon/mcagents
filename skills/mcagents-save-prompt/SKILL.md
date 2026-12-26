@@ -3,7 +3,7 @@ name: mcagents-save-prompt
 description: Lets another plugin save a reusable AI prompt for the server or a player in MCAgents, change the tools it is limited to, and get suggestions for fitting tools. Use it when your plugin has its own editor or command for prompts.
 metadata:
   tags: agents/skill plugin/mcagents
-  updated: "2026-12-24"
+  updated: "2026-12-26"
 ---
 
 # Save a Prompt with MCAgents
@@ -38,9 +38,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
-    compileOnly 'io.github.mcpaimon:mcagents-common:8.4.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
+    compileOnly 'io.github.mcpaimon:mcagents-common:9.0.0'
 }
 ```
 

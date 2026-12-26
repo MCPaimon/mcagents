@@ -25,8 +25,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
 }
 ```
 
@@ -98,7 +98,7 @@ it as well:
 
 ```gradle
 // repositories: https://maven.pkg.github.com/MCPaimon/mcagents, with the same login
-compileOnly 'io.github.mcpaimon:mcagents-common:8.4.0'
+compileOnly 'io.github.mcpaimon:mcagents-common:9.0.0'
 ```
 
 ```java
@@ -109,9 +109,15 @@ It is null while MCAgents is not enabled. A class that names `MCAgentsProvider`
 must only be loaded when MCAgents is installed. [Architecture](architecture.md)
 lists the functions, and their Javadoc is the reference.
 
+## The mode of the player
+
+Every request follows the [mode](commands.md#agent-mode) of its caller, so a plugin has no setting for it. Return true from
+`needsConfirmation()` of a tool that is dangerous, such as one that deletes something, costs money or cannot be undone.
+`MCAgentsProvider.mode(caller)` tells the mode, should you need it. When a call waits for a person, `send` takes that much longer.
+
 ## The global agents settings
 
-A plugin that uses MCAgents carries its own `agents` block in its own `config.yml`,
+A plugin that uses MCAgents carries its own `agents` block in its own settings,
 where `global` means "use whatever MCAgents is configured with":
 
 ```yaml
@@ -132,7 +138,7 @@ agents:
 
 | Call | Returns |
 |---|---|
-| `model(modality)` | `agents.{modality}` from `plugins/MCAgents/config.yml`. `TEXT` is the server default model. |
+| `model(modality)` | `agents.{modality}` from the settings of MCAgents. `TEXT` is the server default model. |
 | `token()` | `agents.token`, the server's OpenRouter API key; blank when none is set. |
 | `url()` | `openrouter.url`. |
 
@@ -142,10 +148,14 @@ MCAgents fires a cancellable event before one of its own tools touches a key or 
 model: `SetTokenEvent`, `ChangeTokenEvent`, `GetTokenEvent`, `DeleteTokenEvent` and
 `CreateModelEvent`, in `io.github.mcpaimon.mcagents.bukkit.event`. They are
 asynchronous. `getCaller()` is who the AI acts for, `getTarget()` is the account whose
-key it is, and `setCancelReason(text)` is what the AI is told. Listening to them is the
+key it is, and `setCancelReason(text)` is what the AI is told. No event holds a key. Listening to them is the
 one reason to compile against `io.github.mcpaimon:mcagents-bukkit`.
 
 ## Migration notes
+
+> **As of 9.0.0 there can be more than one AI provider.** `saveKey` and `hasKey` of `MCAgentsProvider` take the name of the provider,
+> blank for OpenRouter. `SetTokenEvent` and `ChangeTokenEvent` hold no key, because the AI and other plugins never see it. A tool
+> call that waits for a person answers the AI once the person decided, so `send` can take up to two minutes longer for each.
 
 > **As of 8.0.0 `MCAgentsProvider` is an API again.** It implements `AgentService`
 > and is registered with Bukkit's services manager under its own class too. Plugins

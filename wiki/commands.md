@@ -1,75 +1,107 @@
 # Commands and permissions
 
-`/agents` (alias `/mcagents`) is the plugin's only command, and it has
-four subcommands: two for your own requests, one that confirms a tool call, and one for the version check.
+`/agents` (alias `/mcagents`) is the plugin's only command. It sets how the AI works for you.
 
-MCAgents is the provider the ecosystem is built on — AI connectivity, tool
-registration, and prompt caching — so the only things a caller sets here are the
-two that decide how their requests reach OpenRouter. **There is no way to talk
-to the AI from MCAgents itself.** Sending a prompt belongs to the plugin that
-owns the feature asking for it; see [Extensions](extensions.md) for the service
-it calls.
+MCAgents connects other plugins to the AI. It has no conversation of its own: `/agents ask` and `/agents chat` are run by
+[MCAgentsChat](https://github.com/MCPaimon/mcagents-chat) and only cover MCAgents itself.
 
 ## Subcommands
 
-- `/agents token set`: Store your own OpenRouter API key. MCAgents asks for it, and your next chat message is taken as the key: it reaches no other player and no log. Type `cancel` to stop. The key is encrypted before it reaches the database, and every request you make spends it. Get one at <https://openrouter.ai/keys>. A key typed behind the command is refused, because the server writes every command to its log: delete such a key and make a new one.
-- `/agents model set <openrouter model>`: Choose which of the server's registered OpenRouter models answers you. Run it with no model to list what is on offer. Without a selection you run on the server default, `agents.text`.
-- `/agents confirm <code>`: Run a tool call the AI made for you, see [Tools that wait for you](tools.md#tools-that-wait-for-you).
-- `/agents version check`: Check for a newer version, see [Version check](#version-check).
+| Command | What it does |
+|---|---|
+| `/agents token set [provider]` | Stores your API key for a provider, OpenRouter without a name. |
+| `/agents model set <model>` | Chooses the model that answers you. Without a model it lists what is on offer. |
+| `/agents model add <model>` | Registers a model for the whole server. |
+| `/agents provider list` | Lists the AI providers. |
+| `/agents provider add <name> <url>` | Adds an AI provider for the whole server. |
+| `/agents mode [agentic\|filter\|manual]` | Shows or sets how often the AI asks you, see [Agent mode](#agent-mode). |
+| `/agents confirm <code>` | Runs a tool call that waits for you. |
+| `/agents deny <code>` | Refuses it. |
+| `/agents ask <text>` | Asks the AI one question or gives it one task. |
+| `/agents chat [text]` | Starts a conversation. Write in the chat, and type `exit` to end it. |
+| `/agents version check` | Checks for a newer version, see [Version check](#version-check). |
 
-The server does not store a key with this command. Anything running as the
-server spends `agents.token` from `config.yml` — see
-[API key resolution](keys.md).
+After `/agents token set` your next chat message is taken as the key: it reaches no other player and no log. Type
+`cancel` to stop. The key is encrypted before it reaches the database, and every request you make spends it. Get one at
+<https://openrouter.ai/keys>. A key typed behind the command is refused, because the server writes every command to its
+log: delete such a key and make a new one. In the console the command stores `agents.token`, which everything running as
+the server spends, see [API key resolution](keys.md).
+
+Without a selected model you run on the server default, `agents.text`.
+
+## Agent mode
+
+| Mode | The AI asks you |
+|---|---|
+| `agentic` | Never. It uses every tool you may use, also a dangerous one. |
+| `filter` | Before a dangerous tool, such as one that deletes something. This is the default. |
+| `manual` | Before every tool. |
+
+Each player has their own mode. It counts in every plugin that uses MCAgents, from the next message on. A mode gives no
+rights: a tool still needs its permission. The console and everything that runs as the server always use `filter`.
+
+> [!WARNING]
+> The AI reads what other players write. In `agentic` mode such a text can make it use a dangerous tool in your name, and
+> nobody asks you. Operators should think twice.
+
+When the AI wants a tool you must confirm, you see the tool and all its arguments. Click or type `/agents confirm <code>`
+or `/agents deny <code>`. The AI waits up to two minutes and then goes on with your answer.
+
+## Other AI providers
+
+An operator adds a service that speaks chat completions as OpenAI does, and then its models:
+
+```text
+/agents provider add openai https://api.openai.com/v1
+/agents model add openai:gpt-5
+```
+
+Each player stores a key for it with `/agents token set openai` and chooses `/agents model set openai:gpt-5`. A model of
+another provider is always written `{provider}:{model}`. The address of a provider cannot be changed or removed, because people
+stored keys for it; add it again under another name.
+
+## Ask the AI about MCAgents
+
+`/agents ask` and `/agents chat` need MCAgentsChat and a key. The AI gets only the tools of MCAgents that you may use, so an
+answer costs few tokens. Examples: "use the manual mode", "add the provider openai", "save my key", "let a prompt loop ten
+times". For a key, the game asks you, and the AI only hears whether it was saved. Wait for an answer before you send the
+next message.
 
 ## Permissions
 
 Every node is declared in `plugin.yml` and named once in the `Permissions`
 class, so a server can hand out or withhold each subcommand individually. The
-first four default to `true`: setting a key and choosing a model only ever affect the
-caller's own account, and a confirmed tool call still needs the permission of the tool.
+nodes for your own account default to `true`, and a confirmed tool call still needs the permission of the tool.
 
 | Node | Grants | Default |
 |---|---|---|
 | `mcpaimon.mcagents.command` | Use `/agents` at all; required alongside each node below. | `true` |
 | `mcpaimon.mcagents.command.token` | `/agents token set` | `true` |
-| `mcpaimon.mcagents.command.model` | `/agents model set` | `true` |
-| `mcpaimon.mcagents.command.confirm` | `/agents confirm` | `true` |
+| `mcpaimon.mcagents.command.model` | `/agents model set` and the `select_model` tool | `true` |
+| `mcpaimon.mcagents.command.mode` | `/agents mode` and the `set_agent_mode` tool | `true` |
+| `mcpaimon.mcagents.command.provider` | `/agents provider list` | `true` |
+| `mcpaimon.mcagents.command.confirm` | `/agents confirm` and `/agents deny` | `true` |
+| `mcpaimon.mcagents.command.ask` | `/agents ask` | `true` |
+| `mcpaimon.mcagents.command.chat` | `/agents chat` | `true` |
+| `mcpaimon.mcagents.command.settings` | Lets the AI read and change the settings of MCAgents for you. | `op` |
 | `mcpaimon.mcagents.command.version` | `/agents version check` | `op` |
 
 ### Admin nodes
 
-MCAgents has no admin command, but two of its built-in AI tools reach past the
-caller's own account. Any plugin that runs the AI for a player — MCAgentsChat,
-for example — can call them, so they are guarded by nodes that default to `op`.
-An operator passes without the node; granting it opens the action to a player
+What changes the server or somebody else's account is guarded by nodes that default to `op`. They cover the commands and the
+AI tools alike. An operator passes without the node; granting it opens the action to a player
 who is not one. Anything running as the server is always allowed.
 
 | Node | Grants | Default |
 |---|---|---|
-| `mcpaimon.mcagents.admin.model` | The `create_model` tool: register a model every account on the server can then select. | `op` |
+| `mcpaimon.mcagents.admin.model` | `/agents model add` and the `create_model` tool: register a model every account on the server can then select. | `op` |
+| `mcpaimon.mcagents.admin.provider` | `/agents provider add` and the `add_provider` tool: add an AI provider. Keys are sent to its address. | `op` |
 | `mcpaimon.mcagents.admin.token` | The `get_token`, `set_token`, `change_token`, and `delete_token` tools on another account's key. A player's own key needs no node. | `op` |
-| `mcpaimon.mcagents.admin` | Both admin nodes above. | `op` |
+| `mcpaimon.mcagents.admin` | All admin nodes above. | `op` |
 | `mcpaimon.mcagents.*` | Every node on this page. | `op` |
 
 The usage listing and tab completion show only the subcommands the sender holds
 a node for, so revoking one hides it as well as blocking it.
-
-## Migrating from `/ai`
-
-The two settings MCAgents still owns were renamed:
-
-| Before | Now |
-|---|---|
-| `/ai token set <token>` | `/agents token set` |
-| `/ai active set <model>` | `/agents model set <openrouter model>` |
-| `/ai help` | `/agents` with no arguments, which lists what you may run |
-
-Every other `/ai` subcommand sent a prompt — ask mode, chat mode, running a
-saved prompt, and the automated tester — and none of them is part of MCAgents
-any more. What backed them is still here and reachable through the
-`AgentService`: the tools, the categories, the prompt registry, and the
-staged workflow. A server that wants those features in game installs a plugin
-that provides them.
 
 ## Version check
 

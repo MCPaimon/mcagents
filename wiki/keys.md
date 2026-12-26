@@ -1,6 +1,6 @@
 # API key resolution
 
-Every request MCAgents sends to OpenRouter is paid for by somebody. This page
+Every request MCAgents sends to an AI provider is paid for by somebody. This page
 is the whole rule for deciding who.
 
 ## The rule
@@ -12,12 +12,15 @@ not their permissions — decides which key is spent:
 |---|---|---|
 | `player` | That player's own key | Stored by `/agents token set`, encrypted in the database. |
 | `guild` | That guild's key | Stored under the guild's own identifier, exactly like a player's. |
-| `server` | `agents.token` | Read from `config.yml` on every start; never stored in the database. |
+| `server` | `agents.token` on OpenRouter, else the key stored for `server` | A setting of MCAgents, stored encrypted. |
 | anything else | That owner's own key | Read from storage under its own type and identifier. |
 
 A caller with no key resolves to a blank key rather than to an error, and the
 request that needed it reports "no API key" instead of failing somewhere deeper.
 When the database cannot be read, the request reports that instead.
+
+The key also depends on the **AI provider** of the model. A model `openai:gpt-5` spends the key stored for `openai`, any
+model without a provider in front the one for OpenRouter. A key is only ever sent to the provider it was stored for.
 
 ## What runs as the server
 
@@ -50,8 +53,8 @@ agents:
   token: openrouter_api_key
 ```
 
-It is read fresh from the file on every start, so an edit plus a restart takes
-effect immediately and no server key is ever written to the database. Leaving it
+Type `/agents token set` in the console, or ask the AI as an operator: the game asks you for the key, stores it encrypted
+and uses it after a restart. `/agents token set openai` in the console stores the server's key for another provider. Leaving it
 as the placeholder `openrouter_api_key` is allowed: only requests that actually run as the server
 fail, and players keep working on their own keys. MCAgents logs one warning at
 startup when it is unset.
@@ -79,7 +82,7 @@ A plugin that keeps keys somewhere else passes the key with the request instead:
 |---|---|
 | The rule itself | `ApiKeyResolver` in `common.account`. |
 | Who a request is for | `ToolCaller` in MCLibs. |
-| The configured key | `agents.token` in `config.yml`, read when the plugin enables. |
+| The configured key | The setting `agents.token`, read when the plugin enables. |
 
 Every path that needs a key goes through `ApiKeyResolver`, so the rule is stated
 once. `ApiKeyResolverTest` pins it.

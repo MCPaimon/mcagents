@@ -2,11 +2,17 @@
 
 ## Built-in AI tools
 
-- `set_token`: Sets an AI token for an account.
-- `change_token`: Changes an existing AI token.
-- `get_token`: Tells whether an account has a token set. It never returns the token, because what a tool answers is sent to the AI service.
-- `delete_token`: Removes a token from an account.
-- `create_model`: Registers a new OpenRouter model (requires OP or `mcpaimon.mcagents.admin.model`).
+- `set_token`, `change_token`: Has you type an API key and stores it for an account. The AI never sees it, only whether it was saved.
+- `get_token`: Tells whether an account has a key set. It never returns the key, because what a tool answers is sent to the AI service.
+- `delete_token`: Removes a key from an account.
+- `get_ai_settings`: Shows your mode and model, the AI providers, and the models you can choose.
+- `set_agent_mode`: Sets your [mode](commands.md#agent-mode). It always asks you in the mode `filter`, so a text the AI reads cannot lift the check.
+- `select_model`: Chooses the model that answers you.
+- `create_model`: Registers a model for the whole server (requires OP or `mcpaimon.mcagents.admin.model`).
+- `add_provider`: Adds an AI provider for the whole server (requires OP or `mcpaimon.mcagents.admin.provider`).
+
+The token tools take a `provider`, OpenRouter without one. Operators also get the tools that read and change the settings, see
+[Configuration](configuration.md).
 
 The four token tools act on the caller's own account freely; aiming one at
 another account requires OP or `mcpaimon.mcagents.admin.token`. See
@@ -16,7 +22,8 @@ another account requires OP or `mcpaimon.mcagents.admin.token`. See
 - `add_prompt_tools`: Adds tools to an existing prompt: `prompts.json` for the server, the account's database prompt for players. Tools are only added, never removed.
 - `ask_global`: Asks the central server's own agent a question (see [Two brains](#two-brains-ask_global)). Registered only when `database.type` is `central`.
 
-All of them except `get_token` and `ask_global` [wait for you](#tools-that-wait-for-you).
+`delete_token`, `set_agent_mode`, `create_model`, `add_provider`, `create_prompt` and `add_prompt_tools`
+[wait for you](#tools-that-wait-for-you).
 
 See [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the rules and template for
 creating new tools.
@@ -24,11 +31,16 @@ creating new tools.
 ## Tools that wait for you
 
 The AI reads text that players wrote: chat, signs, stories, logs. Such a text can tell it to
-use a tool. A tool whose `needsConfirmation()` is true never runs when the AI calls it. MCAgents shows the player, or the console for the server, the tool and all its arguments, with a code that works once and for 2 minutes. `/agents confirm <code>` runs it, checks the permission again and shows the result to that person. The AI is only told that the call waits.
+use a tool. A tool whose `needsConfirmation()` is true counts as dangerous. Your [mode](commands.md#agent-mode) decides which
+tools wait: the dangerous ones, every tool, or none.
+
+MCAgents shows the player, or the console for the server, the tool and all its arguments, with a code that works once and for
+2 minutes. `/agents confirm <code>` runs it, after the permission was checked again, and `/agents deny <code>` refuses it. The
+AI waits, and goes on with the result or with your refusal.
 
 Only the caller the AI acted for can confirm. At most 5 calls wait for one person, and a call whose
 arguments are too long to show is refused. API keys in the arguments are shown shortened. If you did
-not ask for what you see, do nothing.
+not ask for what you see, refuse it.
 
 ## Tool permissions
 
@@ -48,8 +60,9 @@ refused with `Error: Access Denied`.
 - A tool names its node with `AgentTool#getPermission()`. If that is blank, the
   node is `mcpaimon.mcagents.tool.<tool_name>`.
 - The built-in tools use `mcpaimon.mcagents.tool.<name>` (`default: true`,
-  children of `mcpaimon.mcagents.tool.*`), except `create_model`, which uses
-  `mcpaimon.mcagents.admin.model` (`default: op`).
+  children of `mcpaimon.mcagents.tool.*`), except `create_model` and `add_provider`, which use the
+  [admin nodes](commands.md#admin-nodes), and `set_agent_mode` and `select_model`, which use the nodes of `/agents mode` and
+  `/agents model`.
 - A plugin chooses who gets its tools by declaring their nodes in its
   `plugin.yml`. A node nobody declared is registered by MCAgents: with
   `default: true` when it is `mcpaimon.mcagents.tool.<tool_name>`, and with
@@ -68,12 +81,12 @@ knowledge store (MCLog's log from every server, plus knowledge pages added on
 the central server) and a web search.
 
 `ask_global(question)` hands one question from the first brain to the second,
-with the caller's own OpenRouter key and model, at
+with the caller's own key and model, at
 `POST /api/mcagents/ask_global`. The central server spends that key for the one
 request and never stores it, so the tool is open to every caller. The log holds
 what every player wrote, so it is searched only for the server and for players
 who hold `mcvassago.mclog.search`; everyone else gets answers from the
-knowledge pages and the web. When `openrouter.url` points at another service, that URL goes along as
+knowledge pages and the web. When the model belongs to another provider, or `openrouter.url` points at another service, that address goes along as
 `api_url` (see [Configuration](configuration.md#your-own-openrouter-compatible-service)). The answer comes back with its sources, for the local agent to use. It
 is listed under the `knowledge` category, which is added to `categories.json`
 the first time it is registered.

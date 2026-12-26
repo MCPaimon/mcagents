@@ -3,7 +3,7 @@ name: mcagents-ask-agent
 description: Lets another plugin send a prompt or the next message of a conversation to an AI agent through MCAgents and show the answer, paid with the player's own key. Use it when a feature of your plugin needs an answer of an AI, on SpigotMC, PaperMC or Folia.
 metadata:
   tags: agents/skill plugin/mcagents
-  updated: "2026-12-24"
+  updated: "2026-12-26"
 ---
 
 # Ask an AI Agent with MCAgents
@@ -31,9 +31,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
-    compileOnly 'io.github.mcengine:mclibs-common:0.8.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-common:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
 }
 ```
 
@@ -45,7 +45,7 @@ depend: [MCLibs]
 softdepend: [MCAgents]
 ```
 
-- Each caller pays with a key of their own. A player stores one with `/agents token set`. The server uses `agents.token` in the `config.yml` of MCAgents.
+- Each caller pays with a key of their own. A player stores one with `/agents token set`. The server uses `agents.token` in the settings of MCAgents.
 
 ## Steps
 

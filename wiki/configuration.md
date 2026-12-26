@@ -1,13 +1,26 @@
 # Configuration
 
-Everything on this page lives in `plugins/MCAgents/config.yml`.
+MCAgents has no `config.yml`. MCLibs keeps the settings of every plugin in one database, and all servers that
+share this database have the same settings. Without any setup, MCAgents runs on the defaults below.
 
-## The AI platform
+There are two ways to change a setting:
 
-MCAgents talks to exactly one AI provider: **OpenRouter**, or any service that
-speaks the same API. Nothing has to be registered and no command takes a platform
-argument. Models remain configurable, because OpenRouter serves many of them
-behind that single endpoint:
+* **Ask the AI:** `/agents chat` or `/agents ask <text>`, such as "use openai/gpt-5 as the default model". This needs MCAgents and
+  MCAgentsChat, and the node `mcpaimon.mcagents.command.settings`, which operators have. The AI never gets a password, token or key:
+  you type it in the chat when you are asked, and it goes straight into the database, encrypted.
+* **By hand:** write only the keys you want to change into a new `plugins/MCAgents/config.yml` and restart. The plugin
+  moves them into the database and renames the file to `config.yml.moved`. An old `config.yml` moves the same way.
+
+A change counts after a restart. [Settings of every plugin](https://github.com/MCEngine/mclibs/blob/master/wiki/guides/settings.md)
+explains how servers share settings, the key file, and settings of one server only.
+
+When MCLibs uses a shared database, MCAgents keeps its data there too. Set `database.type` only when MCAgents should use
+another one.
+
+## The AI models
+
+OpenRouter is built in and serves many models behind one address. Other providers are added in the game, see
+[Other AI providers](commands.md#other-ai-providers). A model of another provider is written `{provider}:{model}`.
 
 ```yaml
 agents:
@@ -27,7 +40,8 @@ agents:
 ```
 
 `openrouter/free` is OpenRouter's free router, which picks a free model for each
-request. Model identifiers are lower-cased when they are read.
+request. OpenRouter models are lower-cased when they are read; those of another provider are used as written. A modality
+is used only when its provider also answers the request, because a key works at one provider only.
 
 A modality that is missing runs on `openrouter/free`. Every modality's model is registered on startup.
 
@@ -40,9 +54,9 @@ openrouter:
   url: "https://openrouter.ai/api/v1"
 ```
 
-Point it at your own service, or any other that serves the same API
-(`/chat/completions`, `/models`, `/embeddings`), and every request goes there
-instead: player keys set with `/agents token set` and `agents.token` are sent to
+To offer another service beside OpenRouter, add it as a provider instead. This setting replaces OpenRouter: point it at your own
+service, or any other that serves the same API (`/chat/completions`, `/models`, `/embeddings`), and every request for
+OpenRouter goes there: player keys set with `/agents token set` and `agents.token` are sent to
 that service, and the model names under `agents` must be ones it knows. A
 trailing slash is ignored, and a blank or missing value means OpenRouter. The
 URL is read on start; the platform row in storage keeps the URL it was first
@@ -57,7 +71,7 @@ reach works for MCAgents' own agents but not for `ask_global`.
 
 ## Alternative models per modality
 
-The `modalities` folder next to `config.yml` holds one JSON file per modality:
+The folder `plugins/MCAgents/modalities` holds one JSON file per modality:
 `text.json`, `image.json`, `video.json`, `speech.json`, `decisions.json`,
 `embeddings.json`, `rerank.json`, `transcription.json` and `audio.json`. Each is
 written on first start and never overwritten:
@@ -85,28 +99,14 @@ alternatives until it is fixed.
 
 ## API keys
 
-Every caller authenticates with its own OpenRouter API key, and which key that
-is follows from the caller's type. Players store theirs with
-`/agents token set`; anything running as the server uses the
-one configured here:
-
-```yaml
-agents:
-  # Anything acting for the server itself — the console, an operator command run
-  # on the server's behalf, an administrative action, any scheduled work —
-  # resolves to the 'server' caller type and spends this key.
-  token: openrouter_api_key
-```
-
-It is read from the file on every start and never written to the database, so
-an edit plus a restart takes effect immediately. Leaving it as the placeholder
-`openrouter_api_key` is allowed: only requests that actually run as the server
-fail, and players keep working on their own keys.
+Players store their own keys with `/agents token set`. Anything running as the server spends `agents.token`: type the same
+command in the console. Leaving it as the placeholder `openrouter_api_key` is allowed: only requests that run as the server
+fail, and players keep working on their own keys. See [API key resolution](keys.md).
 
 ## Plugins that say `global`
 
 Plugins that use MCAgents carry an `agents` block of their own. Wherever one of
-them sets a modality or `token` to `global`, it uses the same key from this file —
+them sets a modality or `token` to `global`, it uses the same setting of MCAgents —
 see [Extending MCAgents](extensions.md#the-global-agents-settings).
 
 Players are unaffected by it and always spend their own key — the server key is
@@ -123,18 +123,15 @@ token:
 Every stored key is encrypted with this secret before it reaches the database, so a
 backend never holds a key in plain text. A key that cannot be encrypted is not saved.
 
-- **Blank**, or the old default `secretkey`: MCAgents generates a random secret once
-  and keeps it in `plugins/MCAgents/secret.key`. Back that file up together with the
-  database, and keep it private. The log names the file, never the secret.
-- **Your own value**: used as written. Set a long random one when several servers share
-  one database or the central server, because all of them need the same secret.
+- **Blank**: MCAgents makes a random secret once and saves it with the settings, encrypted. Servers that share the settings
+  share it.
+- **Your own value**: used as written. Needed only when servers share the data of MCAgents but not the settings.
 
 Keys are encrypted with AES-256-GCM and bound to their account, so a value that is changed or
 copied to another account in the database does not work. A secret of your own is run through
-PBKDF2 (600,000 rounds) once at the start; `secret.key` and any other 32 random bytes in Base64
-are used as they are.
+PBKDF2 (600,000 rounds) once at the start; 32 random bytes in Base64 are used as they are.
 
-Changing the secret, or losing `secret.key`, makes every stored key unreadable. Such a
+Changing the secret, or losing the settings or the `settings.key` of MCLibs, makes every stored key unreadable. Such a
 key counts as not set, the log says so, and its owner runs
 `/agents token set` again.
 
@@ -142,7 +139,7 @@ key counts as not set, the log says so, and its owner runs
 
 ```yaml
 max_workflow_iterations: 5        # or: infinite
-worker_timeout: 120               # seconds; 0 waits for ever
+worker_timeout: 300               # seconds; 0 waits for ever
 ```
 
 Every prompt is answered by a manager and the agents it spawns (see
@@ -158,7 +155,7 @@ that uses MCAgents, because they all run through the same engine.
 `worker_timeout` is how long one agent may spend on its task. An agent that
 runs out of time sends its manager `Timeout: worker '{id}' did not finish its
 task within {n}s, so it has no answer.` instead of an answer, so the final
-answer can combine real answers with timeouts; the manager may also retry that
+answer can combine real answers with timeouts. The time a player takes to confirm a tool counts, at most 120 seconds for each. The manager may also retry that
 work with a new agent. A negative value is read as `0`, which waits for ever.
 One call to the AI service ends after 120 seconds in any case, and is not repeated then.
 
@@ -200,6 +197,7 @@ The statement comes from MCLibs. MCAgents never creates `account_property`, whic
 | `ai_platforms` | `id`, unique `display_name` | None. |
 | `ai_models` | `(platform_id, model_id)` | `ai_platforms`. |
 | `ai_accounts` | `(account_type, account_uuid, platform_id)` | `accounts` (`ON DELETE CASCADE`), `ai_platforms`. |
+| `ai_account_mode` | `(account_type, account_uuid)` | `accounts` (`ON DELETE CASCADE`). |
 | `ai_log` | `id` | `accounts` (`ON DELETE RESTRICT`), `ai_accounts`, `ai_models`. |
 | `ai_account_active_session` | `(account_type, account_uuid)` | `accounts` (`ON DELETE CASCADE`), `ai_models`. |
 | `ai_prompts` | `(account_type, account_uuid, prompt_id)` | `accounts` (`ON DELETE CASCADE`). |
