@@ -41,7 +41,7 @@ repositories {
 dependencies {
     compileOnly 'io.github.mcengine:mclibs-api:0.11.0'
     compileOnly 'io.github.mcengine:mclibs-bukkit:0.11.0'
-    compileOnly 'io.github.mcpaimon:mcagents-common:9.0.1'
+    compileOnly 'io.github.mcpaimon:mcagents-common:10.0.0'
 }
 ```
 

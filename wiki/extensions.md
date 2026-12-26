@@ -99,7 +99,7 @@ it as well:
 
 ```gradle
 // repositories: https://maven.pkg.github.com/MCPaimon/mcagents, with the same login
-compileOnly 'io.github.mcpaimon:mcagents-common:9.0.1'
+compileOnly 'io.github.mcpaimon:mcagents-common:10.0.0'
 ```
 
 ```java
