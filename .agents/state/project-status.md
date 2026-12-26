@@ -23,6 +23,7 @@ updated: 2026-12-26
 - Shared `accounts` table on every backend: complete, see [[0005-key-accounts-to-shared-accounts-table]].
 - Universal `MCAgents` jar for SpigotMC, PaperMC and FoliaMC: complete, see [[module-structure]].
 - Ten published skills for developers of other plugins in `skills/`: complete, see [[2026-12-24-provider-api]].
+- Tab completion of every `/agents` subcommand, registered by `AgentsCommand#register`: complete, see [[2026-12-26-tab-completion]].
 - `/agents version check` and one check after every server start, through `PluginVersions` of MCLibs.
 
 ## Build and Test Health
@@ -44,4 +45,4 @@ updated: 2026-12-26
 
 ## Last Change
 
-- [[2026-12-26-agent-mode-and-providers|Agent Mode, Providers, Ask and Settings]]
+- [[2026-12-26-tab-completion|Tab Completion]]

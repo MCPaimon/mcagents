@@ -6,6 +6,7 @@ import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.ChatColor;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
+import org.bukkit.command.PluginCommand;
 import org.bukkit.command.TabExecutor;
 import org.bukkit.entity.Player;
 import org.jetbrains.annotations.NotNull;
@@ -38,6 +39,17 @@ public final class AgentsCommand implements TabExecutor {
         this.provider = new ProviderSubcommand(provider);
         this.confirm = new ConfirmSubcommand(provider);
         this.deny = new DenySubcommand(provider);
+    }
+
+    /**
+     * Makes this run and complete a command.
+     *
+     * @param command The command of {@code plugin.yml}.
+     */
+    public void register(PluginCommand command) {
+        command.setExecutor(this);
+        // Set as well as the executor: MCLibs wraps both, and takes a missing completer as "completes nothing".
+        command.setTabCompleter(this);
     }
 
     @Override

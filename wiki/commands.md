@@ -100,7 +100,8 @@ who is not one. Anything running as the server is always allowed.
 | `mcpaimon.mcagents.admin` | All admin nodes above. | `op` |
 | `mcpaimon.mcagents.*` | Every node on this page. | `op` |
 
-The usage listing and tab completion show only the subcommands the sender holds
+Tab completes the subcommands, the modes and the registered models. The usage listing and
+tab completion show only the subcommands the sender holds
 a node for, so revoking one hides it as well as blocking it.
 
 ## Version check
