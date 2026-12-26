@@ -9,20 +9,9 @@
 license: "free"
 
 token:
-  # The secret every stored API key is encrypted with before it reaches the
-  # database, and decrypted with on the way out, so a backend never holds a key
-  # in plain text.
-  #
-  # Leave it blank and MCAgents generates a random secret on the first start and
-  # keeps it in 'secret.key' next to this file. Back that file up and keep it
-  # private. The old default "secretkey" counts as blank.
-  #
-  # Set a long random secret of your own when several servers share one
-  # database or the central server: they all need the same one.
-  #
-  # A secret of your own is made slow to guess, but only a long one is safe.
-  # Changing the secret makes every already stored key unreadable, and their
-  # owners have to set them again with '/agents token set'.
+  # Encrypts every stored API key of a player. Leave it blank: MCAgents makes a random one at the
+  # first start and saves it here. Another secret makes every stored key unreadable, and their
+  # owners have to set them again with /agents token set.
   secret: ""
 
 # How many rounds a prompt's workflow may loop.
@@ -38,14 +27,16 @@ token:
 # as they need, until they call the 'finish_task' tool.
 #
 # It runs inside MCAgents for every plugin built on it, so it does not belong
-# in a consumer plugin's config: a conversation in MCAgentsChat, an NPC
+# in a consumer plugin's settings: a conversation in MCAgentsChat, an NPC
 # instruction, and a prompt sent by your own plugin all use this one value.
 max_workflow_iterations: 5
 
 # Seconds one worker agent may spend on its task. A worker that runs out of
 # time sends its manager a timeout message instead of an answer, so the final
-# answer can combine real answers with timeouts. 0 waits for ever.
-worker_timeout: 120
+# answer can combine real answers with timeouts. The time a player takes to
+# confirm a tool counts too, which is at most 120 seconds for each tool.
+# 0 waits for ever.
+worker_timeout: 300
 
 # -----------------------------------------------------------------------------
 #  The server's own OpenRouter API key and models
@@ -60,13 +51,17 @@ worker_timeout: 120
 #         These are the values plugins built on MCAgents resolve their
 #         'global' modalities against.
 #
-#         Alternative models per modality live in the 'modalities' folder next
-#         to this file: modalities/text.json, image.json, video.json,
+#         Alternative models per modality live in the 'modalities' folder of
+#         MCAgents: modalities/text.json, image.json, video.json,
 #         speech.json, decisions.json, embeddings.json, rerank.json,
 #         transcription.json and audio.json. Each is written on first start as
 #           { "model": "openrouter/free" }
 #         and never overwritten. Name one model with "model", or several with a
 #         "models" list; every model named there is registered on start.
+#
+#         A model of another provider is written {provider}:{model}, such as
+#         'openai:gpt-5'. Add the provider with '/agents provider add'. A
+#         modality is used only when its provider also answers the request.
 #
 #  token  The OpenRouter API key everything running as the server spends.
 #         MCAgents resolves which key a request spends from the *caller type*
@@ -86,8 +81,7 @@ worker_timeout: 120
 #         Leave it as the placeholder 'openrouter_api_key' if no server-side
 #         request ever needs the AI; only those requests fail, and players keep
 #         working on their own keys. Get a key at https://openrouter.ai/keys —
-#         it is stored only in this file, never in the database, and it is read
-#         fresh on every start.
+#         it is saved encrypted, and read on every start.
 #
 #  Plugins built on MCAgents (MCPackage, MCAgentsChat, ...) carry an 'agents'
 #  block of their own. Wherever one of them says 'global', it uses the value

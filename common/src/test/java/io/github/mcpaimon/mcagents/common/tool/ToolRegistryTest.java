@@ -2,6 +2,7 @@ package io.github.mcpaimon.mcagents.common.tool;
 
 import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.common.client.ToolCall;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +35,7 @@ class ToolRegistryTest {
 
     private String run(Supplier<CompletableFuture<String>> work) {
         this.registry.register(new StubTool(work));
-        return this.registry.execute(new ToolCall("stub", null), ToolCaller.SERVER, List.of()).join();
+        return this.registry.execute(new ToolCall("stub", null), ToolCaller.SERVER, AgentMode.FILTER, List.of()).join();
     }
 
     @Test
@@ -51,7 +52,7 @@ class ToolRegistryTest {
     @Test
     void anUnknownToolAnswersWithAnError() {
         assertEquals("Error: Unknown Tool 'missing'",
-                this.registry.execute(new ToolCall("missing", Map.of()), ToolCaller.SERVER, List.of()).join());
+                this.registry.execute(new ToolCall("missing", Map.of()), ToolCaller.SERVER, AgentMode.FILTER, List.of()).join());
     }
 
     @Test

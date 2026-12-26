@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** What {@code config.yml} turns into, with a default for everything missing or unusable. */
+/** What the settings turn into, with a default for everything missing or unusable. */
 class ProviderConfigTest {
 
     private static ProviderSettings read(String yaml) throws InvalidConfigurationException {

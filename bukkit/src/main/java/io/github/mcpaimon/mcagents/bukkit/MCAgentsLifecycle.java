@@ -1,6 +1,10 @@
 package io.github.mcpaimon.mcagents.bukkit;
 
 import io.github.mcengine.mclibs.api.agent.AgentService;
+import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.bukkit.agent.AgentCommands;
+import io.github.mcengine.mclibs.bukkit.agent.AgentServices;
+import io.github.mcengine.mclibs.bukkit.settings.PluginSettings;
 import io.github.mcengine.mclibs.bukkit.version.PluginVersions;
 import io.github.mcengine.mclibs.common.text.ErrorText;
 import io.github.mcpaimon.mcagents.bukkit.command.AgentsCommand;
@@ -26,7 +30,6 @@ import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
 
 import java.io.File;
-import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.List;
@@ -52,7 +55,7 @@ final class MCAgentsLifecycle {
 
     /** Starts the plugin. */
     void start() {
-        plugin.saveDefaultConfig();
+        PluginSettings saved = PluginSettings.load(plugin);
 
         Path folder = plugin.getDataFolder().toPath();
         CategoryFile categoryFile = new CategoryFile(folder, plugin.getLogger());
@@ -67,41 +70,38 @@ final class MCAgentsLifecycle {
         ProviderSettings settings = ProviderConfig.read(plugin.getConfig());
 
         try {
-            this.provider = connect(settings, tools, categories, serverPrompts);
+            this.provider = connect(saved, settings, tools, categories, serverPrompts);
         } catch (IllegalArgumentException e) {
-            plugin.getLogger().severe("The database settings in config.yml are not valid: " + e.getMessage());
-            plugin.getServer().getPluginManager().disablePlugin(plugin);
-            return;
-        } catch (UncheckedIOException e) {
-            plugin.getLogger().severe("Stored API keys cannot be protected. " + e.getMessage());
+            plugin.getLogger().severe("The database settings are not valid: " + e.getMessage());
             plugin.getServer().getPluginManager().disablePlugin(plugin);
             return;
         }
         registerModels(settings);
-        KeyQuestion question = new KeyQuestion(this.provider);
-        plugin.getServer().getPluginManager().registerEvents(question, plugin);
+        KeyQuestion question = new KeyQuestion(this.provider, saved::set);
         plugin.getCommand("agents").setExecutor(new AgentsCommand(this.provider, question));
         PluginVersions.enable(plugin, "agents", Permissions.COMMAND_VERSION);
 
         serverPrompts.reload();
-        BuiltInTools.register(this.provider);
-        new ScriptFolder(new File(plugin.getDataFolder(), "tools"), plugin.getLogger()).registerInto(this.provider::registerTool);
-
         plugin.getServer().getServicesManager().register(AgentService.class, this.provider, plugin, ServicePriority.Normal);
         plugin.getServer().getServicesManager().register(MCAgentsProvider.class, this.provider, plugin, ServicePriority.Normal);
+        // After the service: these go through it, so the AI of /agents ask and chat gets them.
+        List<AgentTool> own = BuiltInTools.create(this.provider, question);
+        new ScriptFolder(new File(plugin.getDataFolder(), "tools"), plugin.getLogger()).registerInto(own::add);
+        AgentServices.register(plugin, own);
+        AgentCommands.enable(plugin, "agents", Permissions.COMMAND);
         plugin.getLogger().info("MCAgents Plugin has been successfully enabled!");
     }
 
-    private MCAgentsProvider connect(ProviderSettings settings, ToolRegistry tools, CategoryRegistry categories,
-                                     PromptRegistry serverPrompts) {
+    private MCAgentsProvider connect(PluginSettings saved, ProviderSettings settings, ToolRegistry tools,
+                                     CategoryRegistry categories, PromptRegistry serverPrompts) {
         if (settings.serverKey().isBlank()) {
-            plugin.getLogger().warning("No usable 'agents.token' is set in config.yml. "
+            plugin.getLogger().warning("No usable 'agents.token' is set. "
                     + "Anything running as the server (console, admin actions) cannot reach the AI until one is.");
         }
         String type = plugin.getConfig().getString("database.type", "sqlite");
         plugin.getLogger().info("Using " + type + " storage...");
         return MCAgentsProviderFactory.create(type, DatabaseOptions.read(plugin.getConfig(), type, plugin.getDataFolder()),
-                TokenSecret.resolve(plugin.getConfig().getString("token.secret"), plugin.getDataFolder().toPath(), plugin.getLogger()),
+                TokenSecret.resolve(plugin.getConfig().getString("token.secret"), saved),
                 settings, tools, categories, serverPrompts, plugin.getLogger());
     }
 
@@ -114,7 +114,7 @@ final class MCAgentsLifecycle {
                     .distinct().filter(model -> existing.stream().noneMatch(model::equalsIgnoreCase))
                     .forEach(model -> {
                         this.provider.addModel(model).join();
-                        plugin.getLogger().info("Auto-registered OpenRouter model: " + model);
+                        plugin.getLogger().info("Registered AI model: " + model);
                     });
         } catch (RuntimeException e) {
             plugin.getLogger().severe("Could not register the configured models: " + ErrorText.of(e));

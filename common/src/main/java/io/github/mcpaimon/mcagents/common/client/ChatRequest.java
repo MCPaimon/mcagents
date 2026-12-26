@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonPrimitive;
 import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcpaimon.mcagents.common.ProviderSettings;
 
 import java.util.List;
 import java.util.Locale;
@@ -15,10 +16,10 @@ final class ChatRequest {
 
     private final JsonObject body = new JsonObject();
 
-    ChatRequest(String model, String system, String user) {
-        this.body.addProperty("model", model);
+    ChatRequest(ModelAccess access, String system, String user) {
+        this.body.addProperty("model", access.model());
         JsonArray messages = new JsonArray();
-        messages.add(message("system", supportsExplicitCaching(model) ? cached(system) : new JsonPrimitive(system)));
+        messages.add(message("system", supportsExplicitCaching(access) ? cached(system) : new JsonPrimitive(system)));
         messages.add(message("user", new JsonPrimitive(user)));
         this.body.add("messages", messages);
     }
@@ -59,11 +60,11 @@ final class ChatRequest {
     /**
      * Whether the model reuses a cached prompt prefix only when it is marked, as
      * Anthropic Claude and Google Gemini do on OpenRouter. The others cache an
-     * identical prefix by themselves.
+     * identical prefix by themselves, and another provider may refuse the mark.
      */
-    private static boolean supportsExplicitCaching(String model) {
-        String name = model.toLowerCase(Locale.ROOT);
-        return name.contains("claude") || name.contains("anthropic") || name.contains("gemini");
+    private static boolean supportsExplicitCaching(ModelAccess access) {
+        String name = access.model().toLowerCase(Locale.ROOT);
+        return ProviderSettings.DEFAULT_URL.equals(access.url()) && (name.contains("claude") || name.contains("anthropic") || name.contains("gemini"));
     }
 
     private static JsonArray cached(String content) {

@@ -4,6 +4,7 @@ import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.agent.ToolArguments;
 import io.github.mcpaimon.mcagents.bukkit.Permissions;
+import io.github.mcpaimon.mcagents.bukkit.command.KeyQuestion;
 import io.github.mcpaimon.mcagents.bukkit.event.TokenActionEvent;
 import io.github.mcpaimon.mcagents.tools.ToolAccess;
 import org.bukkit.Bukkit;
@@ -43,10 +44,6 @@ abstract class TokenTool implements AgentTool {
 
     @Override
     public final CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
-        Optional<String> missing = missingArgument(arguments);
-        if (missing.isPresent()) {
-            return CompletableFuture.completedFuture("Error: '" + missing.get() + "' parameter is missing.");
-        }
         String type = ToolArguments.text(arguments, "targetAccountType");
         String uuid = ToolArguments.text(arguments, "targetAccountUuid");
         ToolCaller target = new ToolCaller(type.isEmpty() ? caller.accountType() : type,
@@ -63,17 +60,12 @@ abstract class TokenTool implements AgentTool {
         if (event.isCancelled()) {
             return CompletableFuture.completedFuture("Error: " + event.getCancelReason());
         }
-        return run(caller, target, arguments);
-    }
-
-    /** {@return the name of a required argument that is missing} */
-    Optional<String> missingArgument(Map<String, Object> arguments) {
-        return Optional.empty();
+        return run(caller, target, KeyQuestion.nameOf(ToolArguments.text(arguments, "provider")));
     }
 
     abstract TokenActionEvent event(ToolCaller caller, ToolCaller target, Map<String, Object> arguments);
 
-    abstract CompletableFuture<String> run(ToolCaller caller, ToolCaller target, Map<String, Object> arguments);
+    abstract CompletableFuture<String> run(ToolCaller caller, ToolCaller target, String provider);
 
     private static boolean isSame(ToolCaller caller, ToolCaller target) {
         return target.accountType() != null && target.accountUuid() != null

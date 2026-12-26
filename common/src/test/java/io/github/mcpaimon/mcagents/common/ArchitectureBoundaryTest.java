@@ -44,7 +44,7 @@ class ArchitectureBoundaryTest {
      * pieces the provider hands over to, and the packages they live in.
      */
     private static final Pattern FORBIDDEN = Pattern.compile(
-        "\\b(AgentDatabase|OpenRouterPlatform|AccountPrompts|SavedPrompts)\\b"
+        "\\b(AgentDatabase|AiPlatforms|AccountPrompts|SavedPrompts)\\b"
         + "|io\\.github\\.mcpaimon\\.mcagents\\.common\\.(account|central|client|database|workflow)\\b");
 
     /**

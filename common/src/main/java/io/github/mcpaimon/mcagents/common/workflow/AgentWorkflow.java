@@ -131,7 +131,7 @@ final class AgentWorkflow {
         if (task.tools() != null && task.tools().stream().noneMatch(tool -> tool.getName().equals(call.toolName()))) {
             return CompletableFuture.completedFuture("Error: Unknown Tool '" + call.toolName() + "'");
         }
-        return this.tools.execute(call, task.caller(), offered);
+        return this.tools.execute(call, task.caller(), task.mode(), offered);
     }
 
     /** Offers only the categories that hold a usable tool, so no tokens go on dead ends. */

@@ -4,8 +4,12 @@ import io.github.mcengine.mclibs.api.agent.AgentCredential;
 import io.github.mcengine.mclibs.api.agent.AgentReply;
 import io.github.mcengine.mclibs.api.agent.AgentRequest;
 import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
+import io.github.mcpaimon.mcagents.api.database.AiPlatform;
+import io.github.mcpaimon.mcagents.common.AiPlatforms;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
 import io.github.mcpaimon.mcagents.common.account.ApiKeyResolver;
@@ -14,7 +18,9 @@ import io.github.mcpaimon.mcagents.common.client.ModelClient;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 
+import java.util.EnumMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -23,11 +29,13 @@ import java.util.function.Consumer;
 /** Answers requests: finds the key that pays, then runs a manager agent. */
 public final class AgentRunner {
 
-    /** What a caller without a key is told. */
-    public static final String NO_KEY = "No API token found. Please register your token first.";
+    /** What is read about a request before the first AI call. */
+    private record Terms(ModelAccess access, AgentMode mode, ProviderSettings settings) {
+    }
 
     private final ProviderSettings settings;
     private final ModelClient client;
+    private final AiPlatforms platforms;
     private final AccountStore accounts;
     private final ApiKeyResolver keys;
     private final ToolRegistry tools;
@@ -36,17 +44,19 @@ public final class AgentRunner {
     /**
      * Creates the runner.
      *
-     * @param settings   The API address, limits and models.
+     * @param settings   The limits and models.
      * @param client     The client of the AI calls.
+     * @param platforms  The provider of each model.
      * @param accounts   The selected model of each account.
      * @param keys       The key each caller spends.
      * @param tools      The registered tools.
      * @param categories The registered categories.
      */
-    public AgentRunner(ProviderSettings settings, ModelClient client, AccountStore accounts, ApiKeyResolver keys,
-                       ToolRegistry tools, CategoryRegistry categories) {
+    public AgentRunner(ProviderSettings settings, ModelClient client, AiPlatforms platforms, AccountStore accounts,
+                       ApiKeyResolver keys, ToolRegistry tools, CategoryRegistry categories) {
         this.settings = settings;
         this.client = client;
+        this.platforms = platforms;
         this.accounts = accounts;
         this.keys = keys;
         this.tools = tools;
@@ -63,7 +73,30 @@ public final class AgentRunner {
     public CompletableFuture<Optional<AgentCredential>> resolveCredential(ToolCaller caller) {
         return this.accounts.model(caller).thenCompose(model -> model.isBlank()
                 ? CompletableFuture.completedFuture(Optional.empty())
-                : this.keys.resolve(caller).thenApply(key -> Optional.of(new AgentCredential(model, !key.isBlank()))));
+                : this.platforms.resolve(model).thenCompose(target -> this.keys.hasKey(caller, target.platform()))
+                        .thenApply(paid -> Optional.of(new AgentCredential(model, paid))));
+    }
+
+    /**
+     * Tells whether a caller has a key to spend at a provider.
+     *
+     * @param caller   The caller.
+     * @param provider The name of the provider; blank for OpenRouter.
+     * @return A future holding false when there is none. It fails when there is no such provider.
+     */
+    public CompletableFuture<Boolean> hasKey(ToolCaller caller, String provider) {
+        return this.platforms.named(provider).thenCompose(platform -> this.keys.hasKey(caller, platform));
+    }
+
+    /**
+     * Words what a caller without a key is told.
+     *
+     * @param platform The provider the key is missing for.
+     * @return The text.
+     */
+    public static String noKey(AiPlatform platform) {
+        return "No API key for " + platform.name() + " found. Store one with /agents token set"
+                + (platform.isOpenRouter() ? "." : " " + platform.name() + ".");
     }
 
     /**
@@ -74,21 +107,46 @@ public final class AgentRunner {
      *         AI could not answer. Completing or cancelling it stops the agents.
      */
     public CompletableFuture<AgentReply> send(AgentRequest request) {
-        CompletableFuture<String> key = request.token().isBlank()
-                ? this.keys.resolve(request.caller()) : CompletableFuture.completedFuture(request.token());
         AtomicBoolean over = new AtomicBoolean();
-        CompletableFuture<AgentReply> answer = key.thenCompose(paying -> {
-            if (paying.isBlank()) {
-                return CompletableFuture.failedFuture(new IllegalStateException(NO_KEY));
-            }
-            AgentTask session = new AgentTask(new ModelAccess(this.settings.url(), request.model(), paying),
-                    request.caller(), ConversationComposer.compose(request.history(), request.prompt()), request.tools(),
+        CompletableFuture<AgentReply> answer = terms(request).thenCompose(terms -> {
+            AgentTask session = new AgentTask(terms.access(),
+                    request.caller(), terms.mode(), ConversationComposer.compose(request.history(), request.prompt()), request.tools(),
                     over::get);
-            return new AgentManager(this.client, this.workflow, this.settings, session, safe(request.progress())).run();
+            return new AgentManager(this.client, this.workflow, terms.settings(), session, safe(request.progress())).run();
         }).thenApply(reply -> new AgentReply(reply.data(), reply.usage().prompt(), reply.usage().completion(),
                 reply.usage().total()));
         answer.whenComplete((reply, error) -> over.set(true));
         return answer;
+    }
+
+    private CompletableFuture<Terms> terms(AgentRequest request) {
+        return this.platforms.resolve(request.model()).thenCompose(target -> {
+            CompletableFuture<String> key = request.token().isBlank()
+                    ? this.keys.resolve(request.caller(), target.platform()) : CompletableFuture.completedFuture(request.token());
+            return key.thenCompose(paying -> paying.isBlank()
+                    ? CompletableFuture.failedFuture(new IllegalStateException(noKey(target.platform())))
+                    : this.accounts.mode(request.caller()).thenCombine(modelsOf(target.platform()), (mode, models) ->
+                            new Terms(access(target, paying), mode, this.settings.withModels(models))));
+        });
+    }
+
+    private static ModelAccess access(AiPlatforms.Target target, String key) {
+        return new ModelAccess(target.platform().url(), target.model(), key);
+    }
+
+    /** The configured models of one provider, as it names them. A key works at one provider only. */
+    private CompletableFuture<Map<Modality, String>> modelsOf(AiPlatform platform) {
+        Map<Modality, CompletableFuture<AiPlatforms.Target>> targets = new EnumMap<>(Modality.class);
+        this.settings.models().forEach((modality, model) -> targets.put(modality, this.platforms.resolve(model)));
+        return CompletableFuture.allOf(targets.values().toArray(CompletableFuture[]::new)).thenApply(done -> {
+            Map<Modality, String> models = new EnumMap<>(Modality.class);
+            targets.forEach((modality, target) -> {
+                if (target.join().platform().id() == platform.id()) {
+                    models.put(modality, target.join().model());
+                }
+            });
+            return models;
+        });
     }
 
     /**
@@ -104,8 +162,8 @@ public final class AgentRunner {
         if (candidates.isEmpty()) {
             return CompletableFuture.completedFuture(List.of());
         }
-        return this.accounts.model(caller).thenCombine(this.keys.resolve(caller),
-                        (model, key) -> new ModelAccess(this.settings.url(), model, key))
+        return this.accounts.model(caller).thenCompose(this.platforms::resolve)
+                .thenCompose(target -> this.keys.resolve(caller, target.platform()).thenApply(key -> access(target, key)))
                 .thenCompose(access -> access.key().isBlank() || access.model().isBlank()
                         ? CompletableFuture.completedFuture(List.<String>of())
                         : this.client.selectTools(access, prompt.prompt(), candidates).thenApply(picked -> candidates.stream()

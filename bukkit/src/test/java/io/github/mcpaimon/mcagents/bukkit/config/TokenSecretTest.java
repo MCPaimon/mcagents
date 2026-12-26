@@ -1,49 +1,31 @@
 package io.github.mcpaimon.mcagents.bukkit.config;
 
+import io.github.mcengine.mclibs.bukkit.settings.PluginSettings;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.logging.Handler;
-import java.util.logging.LogRecord;
-import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 /** Stored keys are never encrypted with a secret everyone knows. */
 class TokenSecretTest {
 
-    @TempDir
-    Path folder;
-
-    private final StringBuilder logged = new StringBuilder();
-    private final Logger logger = Logger.getAnonymousLogger();
+    private final PluginSettings settings = mock(PluginSettings.class);
 
     @Test
     void aSecretOfTheOwnerIsUsedAsWritten() {
-        assertEquals("my own", TokenSecret.resolve("my own", this.folder, this.logger));
-        assertFalse(Files.exists(this.folder.resolve("secret.key")));
+        assertEquals("my own", TokenSecret.resolve("my own", this.settings));
+        verifyNoInteractions(this.settings);
     }
 
     @Test
-    void aBlankOrPublicSecretIsReplacedByOneRandomSecret() {
-        this.logger.addHandler(new Handler() {
-            @Override public void publish(LogRecord message) { TokenSecretTest.this.logged.append(message.getMessage()); }
-            @Override public void flush() { }
-            @Override public void close() { }
-        });
-
-        String generated = TokenSecret.resolve("secretkey", this.folder, this.logger);
-
+    void aBlankSecretIsReplacedByARandomOneThatIsSaved() {
+        String generated = TokenSecret.resolve(" ", this.settings);
         assertTrue(generated.length() >= 40, "too short");
-        assertTrue(this.logged.toString().contains("secret.key"));
-        assertFalse(this.logged.toString().contains(generated));
-        assertEquals(generated, TokenSecret.resolve(null, this.folder, this.logger));
-        assertEquals(generated, TokenSecret.resolve(" ", this.folder, this.logger));
-        assertNotEquals(generated, TokenSecret.resolve("", this.folder.resolve("other"), this.logger));
+        verify(this.settings).set("token.secret", generated);
+        assertNotEquals(generated, TokenSecret.resolve(null, this.settings));
     }
 }

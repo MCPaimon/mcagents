@@ -3,7 +3,8 @@ name: 0001 OpenRouter as the Only AI Platform
 description: MCAgents uses OpenRouter as its single AI platform, registered by the provider, while models stay configurable.
 tags:
   - agents/decision
-status: accepted
+status: superseded
+superseded-by: "[[0012-ai-providers]]"
 related:
   - "[[provider-scope]]"
 ---

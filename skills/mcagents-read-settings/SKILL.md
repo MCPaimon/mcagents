@@ -3,7 +3,7 @@ name: mcagents-read-settings
 description: Lets another plugin use the AI models, the API address and the server key that the owner set in MCAgents, so they are configured once. Use it when your plugin has its own agents settings or calls an AI service itself, for example for embeddings.
 metadata:
   tags: agents/skill plugin/mcagents
-  updated: "2026-12-24"
+  updated: "2026-12-26"
 ---
 
 # Read the AI Settings of MCAgents
@@ -13,7 +13,7 @@ Reads the model of each kind of work, the address and the key of the server from
 ## When to Use
 
 - Your plugin calls an OpenRouter compatible service itself for work that MCAgents does not do, such as embeddings.
-- The `config.yml` of your plugin lets the owner write `global` for "the same as MCAgents".
+- The settings of your plugin let the owner write `global` for "the same as MCAgents".
 
 Not for a prompt: send that to an agent of MCAgents, which finds the model and key itself.
 
@@ -33,8 +33,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
 }
 ```
 
@@ -48,7 +48,7 @@ softdepend: [MCAgents]
 
 ## Steps
 
-1. Put an `agents` block into your own `config.yml`. `global` means "whatever MCAgents uses":
+1. Put an `agents` block into the `settings.yml` or `config.yml` of your jar. `global` means "whatever MCAgents uses":
 
 ```yaml
 agents:
@@ -103,7 +103,7 @@ On `io.github.mcengine.mclibs.api.agent.AgentService`:
 | `String token()` | The API key of the server, blank when none is set. |
 | `String url()` | The address of the service, without a trailing slash. |
 
-`Modality` has `TEXT`, `IMAGE`, `VIDEO`, `SPEECH`, `DECISIONS`, `EMBEDDINGS`, `RERANK`, `TRANSCRIPTION` and `AUDIO`. `key()` is the name in `config.yml`, such as `embeddings`.
+`Modality` has `TEXT`, `IMAGE`, `VIDEO`, `SPEECH`, `DECISIONS`, `EMBEDDINGS`, `RERANK`, `TRANSCRIPTION` and `AUDIO`. `key()` is the name in the settings, such as `embeddings`.
 
 `AgentsSettings(String token, Map<Modality, String> models)` holds your block. A missing value counts as `global`. `String resolveToken(Optional<AgentService> service)` and `String resolveModel(Modality modality, Optional<AgentService> service)` answer with your own value, or with that of MCAgents for `global`, and are blank when neither has one.
 
@@ -120,5 +120,5 @@ Every `global` becomes blank. Turn the feature off and say so once in the log. A
 ## Verification
 
 1. Without MCAgents and with `global`, the key and the model are blank and your plugin starts.
-2. With MCAgents enabled, the model is the `agents.embeddings` of its `config.yml`.
+2. With MCAgents enabled, the model is the `agents.embeddings` of its settings.
 3. Search the log for the key. It is not there.

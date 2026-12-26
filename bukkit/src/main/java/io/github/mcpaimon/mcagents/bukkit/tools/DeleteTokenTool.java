@@ -25,7 +25,7 @@ final class DeleteTokenTool extends TokenTool {
 
     @Override
     public String getDescription() {
-        return "Deletes (resets) the account's OpenRouter API token. Can optionally specify 'targetAccountType' and 'targetAccountUuid' to delete for another entity like a clan.";
+        return "Deletes (resets) the account's API token for an AI provider. Can optionally specify 'targetAccountType' and 'targetAccountUuid' to delete for another entity like a clan.";
     }
 
     @Override
@@ -34,7 +34,8 @@ final class DeleteTokenTool extends TokenTool {
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
                 + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to modify (e.g., player, guild, server).\" },"
-                + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account.\" }"
+                + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account.\" },"
+                + "    \"provider\": { \"type\": \"string\", \"description\": \"Optional. The AI provider the key is for. OpenRouter if empty.\" }"
                 + "  }"
                 + "}";
     }
@@ -50,8 +51,8 @@ final class DeleteTokenTool extends TokenTool {
     }
 
     @Override
-    CompletableFuture<String> run(ToolCaller caller, ToolCaller target, Map<String, Object> arguments) {
-        return this.provider.saveKey(target, "").thenApply(deleted ->
-                "Success. The OpenRouter token has been deleted for account type [" + target.accountType() + "].");
+    CompletableFuture<String> run(ToolCaller caller, ToolCaller target, String provider) {
+        return this.provider.saveKey(target, provider, "").thenApply(deleted ->
+                "Success. The token for " + provider + " has been deleted for account type [" + target.accountType() + "].");
     }
 }

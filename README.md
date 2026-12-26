@@ -1,7 +1,7 @@
 # MCAgents
 
 The core AI provider of the MCPaimon ecosystem: it gives every plugin that uses
-it one way to reach OpenRouter, one registry of safe, permission-aware tools,
+it one way to reach an AI, one registry of safe, permission-aware tools,
 and one staged workflow that keeps token usage low.
 
 MCAgents does not talk to players. Chatting is
@@ -17,19 +17,19 @@ MCAgents is assembled as a single Gradle multi project build under the group
 on **SpigotMC**, **PaperMC**, and **FoliaMC** with one
 universal `MCAgents.jar`.
 
-- **One command.** `/agents token set` and
-  `/agents model set <openrouter model>`, each behind its own permission node, and
-  `/agents confirm <code>` for a tool call that waits for you.
-- **One AI provider.** OpenRouter, built in. Models stay configurable because
-  OpenRouter serves many of them behind a single endpoint.
+- **One command.** `/agents` stores your key, chooses your model and your mode, and answers a tool call that
+  waits for you. With MCAgentsChat, `/agents ask` and `/agents chat` do the same in your own words.
+- **Any AI provider.** OpenRouter is built in and serves many models. Add OpenAI or any other service that speaks the
+  same API with `/agents provider add`.
+- **You choose how free the AI is.** `/agents mode` has `agentic` (never asks you), `filter` (asks before a dangerous
+  tool, the default) and `manual` (asks before every tool). Each player has their own mode, and every plugin follows it.
 - **Keys resolved by caller type.** A player spends their own key, a guild the
   guild's, and anything running as the server spends `agents.token`. Any other kind
   of owner spends the key stored for it.
 - **Tools, not just answers.** Built-in tools, external scripts, and tools
   registered by other plugins, resolved through a staged workflow with prompt
   caching.
-- **A person decides.** An AI that wants to change a key, a model or a saved prompt has to wait
-  until you confirm the call yourself.
+- **Keys stay with you.** When the AI helps you with a key, the game asks you for it. The AI only hears whether it was saved.
 - **Your choice of storage.** SQLite, MySQL, PostgreSQL, MongoDB, or a central
   API server shared by a whole network of Minecraft servers.
 
@@ -37,11 +37,10 @@ universal `MCAgents.jar`.
 
 1. Install [MCLibs](https://github.com/MCEngine/mclibs/releases) and
    `MCAgents.jar` into `plugins/` and start the server once.
-2. In `plugins/MCAgents/config.yml`, pick the server default
-   model under `agents.text` (`openrouter/free` out of the box), and set
-   `agents.token` if anything on the server side will use the AI.
-3. Store your own key with `/agents token set`.
-4. Install a plugin that uses it — MCAgentsChat for `/chat`.
+2. Store your own key with `/agents token set`. Do the same in the console if anything on the server side will use the AI.
+3. Install a plugin that uses it, such as MCAgentsChat for `/ask` and `/chat`.
+4. Change the server default model or another setting by asking the AI: `/agents chat`. See
+   [Configuration](wiki/configuration.md) for the other ways.
 
 Build from source with `./gradlew build`; see
 [Installation](wiki/installation.md#build) for the GitHub login it needs.
@@ -53,7 +52,7 @@ Everything else lives in the [`wiki/`](wiki/) folder:
 | Page | Covers |
 |---|---|
 | [Installation](wiki/installation.md) | The module map, which jar to install, and building from source. |
-| [Configuration](wiki/configuration.md) | `config.yml` in full — models, the server API key, key encryption, and every database backend. |
+| [Configuration](wiki/configuration.md) | Every setting: models, the server API key, key encryption, and every database backend. |
 | [API key resolution](wiki/keys.md) | Which key a request spends, and how to store a key for an owner of your own. |
 | [Commands](wiki/commands.md) | The `/agents` subcommands, the permission node that guards each, and the admin nodes for the AI tools. |
 | [Tools](wiki/tools.md) | The built-in AI tools, the staged tool workflow, and prompt caching. |

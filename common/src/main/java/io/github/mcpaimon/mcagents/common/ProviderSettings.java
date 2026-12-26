@@ -8,7 +8,7 @@ import java.util.Map;
  * What the server owner configured for the AI.
  *
  * @param url                  The OpenRouter compatible API; blank for OpenRouter itself.
- * @param serverKey            The API key the server spends, blank when there is none.
+ * @param serverKey            The API key the server spends on OpenRouter, blank when there is none.
  * @param models               The model of each modality.
  * @param maxIterations        How many rounds a manager and each of its agents may take.
  * @param workerTimeoutSeconds How long one agent may work; 0 for no limit.
@@ -25,11 +25,6 @@ public record ProviderSettings(String url, String serverKey, Map<Modality, Strin
         url = trimmed.isEmpty() ? DEFAULT_URL : trimmed;
     }
 
-    /** {@return whether requests go to another service than OpenRouter} */
-    public boolean isCustomUrl() {
-        return !DEFAULT_URL.equals(this.url);
-    }
-
     /**
      * Gets the model of a modality.
      *
@@ -38,6 +33,16 @@ public record ProviderSettings(String url, String serverKey, Map<Modality, Strin
      */
     public String model(Modality modality) {
         return this.models.getOrDefault(modality, "");
+    }
+
+    /**
+     * Limits the models to the ones a request can use.
+     *
+     * @param usable The model of each modality that has one.
+     * @return The changed settings.
+     */
+    public ProviderSettings withModels(Map<Modality, String> usable) {
+        return new ProviderSettings(this.url, this.serverKey, usable, this.maxIterations, this.workerTimeoutSeconds);
     }
 
     /** Leaves the key out, so logging the settings never exposes it. */

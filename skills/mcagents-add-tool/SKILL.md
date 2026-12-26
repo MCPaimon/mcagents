@@ -33,9 +33,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
-    compileOnly 'io.github.mcengine:mclibs-common:0.8.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-common:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
 }
 ```
 
@@ -179,7 +179,7 @@ The functions that register, on `io.github.mcengine.mclibs.api.agent.AgentServic
 
 - MCAgents offers a tool to a player only when they are an operator or hold the node, and checks it again when the tool runs. The server may use every tool. A caller who is not online may use a tool only when its node has `default: true`.
 - A node of your own that nobody declared is for operators only. Always declare it.
-- The AI reads text that players wrote, and may do what it says. A tool whose `needsConfirmation()` is true never runs when the AI calls it. MCAgents shows the player, or the console for the server, the tool and all its arguments, with a code that works once and for 2 minutes. `/agents confirm <code>` runs it, checks the permission again and shows the result to that person. The AI is only told that the call waits.
+- The AI reads text that players wrote, and may do what it says. A tool whose `needsConfirmation()` is true counts as dangerous. In the mode `filter`, which players have unless they chose another with `/agents mode`, MCAgents shows the player, or the console for the server, the tool and all its arguments, and runs it only after `/agents confirm <code>`. In `manual` that counts for every tool, in `agentic` for none, so check what must never happen inside the tool. The AI waits for the answer for 2 minutes at most.
 - The node lets a player use the tool for themselves. When an argument names another player, check in `execute` that the caller may do that, and refuse when in doubt.
 - `execute` may run on any thread. Touch players and worlds only through the scheduler.
 - Report a problem as a text that starts with `Error:`. A tool that throws or fails does not stop the agent; it is told that the tool failed.

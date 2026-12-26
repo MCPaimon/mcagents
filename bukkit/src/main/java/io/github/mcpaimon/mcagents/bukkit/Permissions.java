@@ -35,7 +35,7 @@ public final class Permissions {
     public static final String COMMAND = PREFIX + "command";
 
     /**
-     * Grants {@code /agents token set}, storing the caller's own OpenRouter API key.
+     * Grants {@code /agents token set}, storing the caller's own API key.
      */
     public static final String COMMAND_TOKEN = COMMAND + ".token";
 
@@ -45,7 +45,17 @@ public final class Permissions {
     public static final String COMMAND_MODEL = COMMAND + ".model";
 
     /**
-     * Grants {@code /agents confirm}, running a tool call the AI made for the caller.
+     * Grants {@code /agents mode}, choosing how often the caller is asked before the AI uses a tool.
+     */
+    public static final String COMMAND_MODE = COMMAND + ".mode";
+
+    /**
+     * Grants {@code /agents provider list}, showing the AI providers.
+     */
+    public static final String COMMAND_PROVIDER = COMMAND + ".provider";
+
+    /**
+     * Grants {@code /agents confirm} and {@code /agents deny}, answering a tool call the AI made for the caller.
      */
     public static final String COMMAND_CONFIRM = COMMAND + ".confirm";
 
@@ -60,10 +70,15 @@ public final class Permissions {
     public static final String ADMIN = PREFIX + "admin";
 
     /**
-     * Grants the {@code create_model} tool, registering a model every account on
+     * Grants {@code /agents model add} and the {@code create_model} tool, registering a model every account on
      * the server can then select.
      */
     public static final String ADMIN_MODEL = ADMIN + ".model";
+
+    /**
+     * Grants {@code /agents provider add} and the {@code add_provider} tool, adding an AI provider keys are sent to.
+     */
+    public static final String ADMIN_PROVIDER = ADMIN + ".provider";
 
     /**
      * Grants the token tools ({@code get_token}, {@code set_token},

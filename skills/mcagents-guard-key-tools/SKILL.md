@@ -3,12 +3,12 @@ name: mcagents-guard-key-tools
 description: Lets another plugin watch or stop the AI when it is about to read, store, change or delete an API key or register a model in MCAgents, through cancellable Bukkit events. Use it for your own rules, an audit log or protected accounts.
 metadata:
   tags: agents/skill plugin/mcagents
-  updated: "2026-12-24"
+  updated: "2026-12-26"
 ---
 
 # Guard the Key Tools of MCAgents
 
-MCAgents fires an event before one of its own AI tools touches a key or adds a model. The person has already confirmed the call then, except for `get_token`. Your listener can cancel it and tell them why.
+MCAgents fires an event before one of its own AI tools touches a key or adds a model. The events about storing a key are fired before the person is asked for it. Your listener can cancel it and tell them why.
 
 ## When to Use
 
@@ -40,8 +40,8 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
-    compileOnly 'io.github.mcpaimon:mcagents-bukkit:8.4.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
+    compileOnly 'io.github.mcpaimon:mcagents-bukkit:9.0.0'
 }
 ```
 
@@ -125,8 +125,8 @@ They are in `io.github.mcpaimon.mcagents.bukkit.event`. Listen to the five concr
 
 | Event | Fired before the AI | Own function |
 |---|---|---|
-| `SetTokenEvent` | Stores a key | `String getToken()` |
-| `ChangeTokenEvent` | Replaces a key | `String getNewToken()` |
+| `SetTokenEvent` | Has a person type a key to store | None |
+| `ChangeTokenEvent` | Has a person type a key to replace one | None |
 | `GetTokenEvent` | Checks whether a key is stored | None |
 | `DeleteTokenEvent` | Removes a key | None |
 | `CreateModelEvent` | Registers a model | `String getModelId()` |
@@ -137,7 +137,7 @@ They are in `io.github.mcpaimon.mcagents.bukkit.event`. Listen to the five concr
 
 ## Rules
 
-- `getToken()` and `getNewToken()` are the key in plain text. Never log, store or send them.
+- No event holds the key, and neither does the AI.
 - The events are asynchronous. Do not touch players or worlds in the listener. Go through a scheduler, on Folia the one of the entity.
 - MCAgents checks its own permissions first, so an event that arrives was already allowed.
 

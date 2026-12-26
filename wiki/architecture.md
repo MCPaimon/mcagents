@@ -11,11 +11,13 @@ the work.
 | `send`, `resolveCredential`, `log` | Ask an agent on the caller's key and model, and save the conversation. |
 | `registerTool`, `registerCategory`, `tool` | Add and find AI tools. |
 | `prompts`, `savedPrompt`, `createPrompt`, `updatePromptTools`, `suggestTools` | The saved prompts of the server and of each account. |
-| `saveKey`, `hasKey` | The API key an account stored. It is never handed out. |
+| `saveKey`, `hasKey` | The API key an account stored for a provider. It is never handed out. |
+| `providers`, `addProvider` | The AI providers. |
+| `mode`, `selectMode` | How often a player is asked before the AI uses a tool. |
 | `models`, `addModel`, `selectModel` | The models accounts can choose. |
-| `confirmTool` | A tool call that waits for a person. |
+| `confirmTool`, `refuseTool` | A tool call that waits for a person. |
 | `hasGlobalAgent`, `askGlobalAgent` | The central server's own agent, with `database.type: central` only. |
-| `model`, `token`, `url` | What `config.yml` says. |
+| `model`, `token`, `url` | What the settings say. |
 
 `MCAgentsProviderFactory` opens the storage named by `database.type` and connects
 the classes behind the provider. SQLite, MySQL and PostgreSQL share one JDBC
@@ -34,8 +36,8 @@ functions. See [Extensions](extensions.md).
 MCAgents is the ecosystem's **core provider**: AI connectivity, tool
 registration, and prompt caching. It never talks to a player. A feature that
 sends a prompt belongs to the plugin that owns that feature, which reaches the
-same registered tools and the same prompt cache through the service. The command surface is two subcommands wide for that reason; see
-[Commands](commands.md).
+same registered tools and the same prompt cache through the service. `/agents ask` and `/agents chat` are no exception: MCLibs
+adds them to every plugin, and MCAgentsChat runs them.
 
 ## The enforced boundary
 
@@ -59,10 +61,10 @@ unchanged on SpigotMC, PaperMC and Folia.
 
 ## Core features built into the plugin
 
-- **`/agents` command** — `token` and `model`, nothing else. See [Commands](commands.md).
+- **`/agents` command** — key, model, providers, mode and confirmations. See [Commands](commands.md).
 - **Caller-type API key resolution** — one rule deciding whose key a request spends. See [API key resolution](keys.md).
-- **Account management tools** — setting, changing, getting, and deleting OpenRouter API keys per caller type.
-- **System configuration tools** — registering new OpenRouter models dynamically.
+- **Account management tools** — setting, changing, getting, and deleting API keys per caller type and provider.
+- **System configuration tools** — registering new models and providers.
 - **Managers and agents** — a manager per prompt that hands the work to agents through `spawn_agent` and ends with `finish_task`. See [Tools](tools.md#managers-and-agents).
 - **The staged tool workflow** — category selection, tool selection, execution, and prompt caching, run by every agent and shared by every plugin that uses MCAgents.
 - **Dynamic categories** — management categories created automatically from `categories.json`.

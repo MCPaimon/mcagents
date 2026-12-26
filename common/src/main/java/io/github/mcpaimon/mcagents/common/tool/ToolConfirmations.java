@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.account.ApiKeys;
 
 import java.security.SecureRandom;
@@ -14,12 +15,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.LongSupplier;
 
 /**
  * The tool calls that wait for a person. The AI reads text that players wrote,
  * so a call that matters runs only after its caller typed the code that this
- * class showed to them. The AI never sees the code.
+ * class showed to them. The AI never sees the code, and waits for the answer.
  */
 public final class ToolConfirmations {
 
@@ -44,11 +47,25 @@ public final class ToolConfirmations {
      * @param tool      The tool.
      * @param arguments The arguments that were shown.
      * @param since     When it was made, in nanoseconds.
+     * @param answer    What the AI waits for.
      */
-    record WaitingCall(ToolCaller caller, AgentTool tool, Map<String, Object> arguments, long since) {
+    record WaitingCall(ToolCaller caller, AgentTool tool, Map<String, Object> arguments, long since,
+                       CompletableFuture<String> answer) {
 
         boolean isSame(ToolCaller otherCaller, AgentTool otherTool, Map<String, Object> otherArguments) {
             return this.caller.equals(otherCaller) && this.tool == otherTool && this.arguments.equals(otherArguments);
+        }
+
+        /** Lets the AI go on, on a thread of its own, and returns the text it gets. */
+        String answerAi(String text) {
+            Workers.POOL.execute(() -> this.answer.complete(text));
+            return text;
+        }
+
+        /** The time is over. */
+        void expire() {
+            answerAi("Error: '" + this.tool.getName() + "' did not run. The person did not confirm it in time. Tell them so, "
+                    + "and do not call the tool again.");
         }
     }
 
@@ -72,29 +89,35 @@ public final class ToolConfirmations {
      * @param caller    Who the AI acts for.
      * @param tool      The tool.
      * @param arguments The arguments the AI chose.
-     * @return What the AI is told. It never holds the code.
+     * @return A future holding what the AI is told: the result once the caller confirmed, or a text starting with
+     *         {@code Error}. It never holds the code.
      */
-    synchronized String request(ToolCaller caller, AgentTool tool, Map<String, Object> arguments) {
+    synchronized CompletableFuture<String> request(ToolCaller caller, AgentTool tool, Map<String, Object> arguments) {
         dropExpired();
-        String told = "Waiting: '" + tool.getName() + "' did not run. The person was shown the call and has to confirm it"
-                + " in the game or the console. Tell them so, and do not call the tool again.";
-        if (this.waiting.values().stream().anyMatch(call -> call.isSame(caller, tool, arguments))) {
-            return told;
+        Optional<WaitingCall> same = this.waiting.values().stream().filter(call -> call.isSame(caller, tool, arguments)).findFirst();
+        if (same.isPresent()) {
+            return same.get().answer();
         }
         if (this.waiting.values().stream().filter(call -> call.caller().equals(caller)).count() >= MAX_PER_CALLER) {
-            return "Error: '" + tool.getName() + "' did not run. Too many calls already wait for this person to confirm them.";
+            return refused(tool, "Too many calls already wait for this person to confirm them.");
         }
         List<String> lines = describe(tool, arguments);
         if (lines.stream().mapToInt(String::length).sum() > MAX_ARGUMENTS) {
-            return "Error: '" + tool.getName() + "' did not run. Its arguments are too long to be shown for a confirmation.";
+            return refused(tool, "Its arguments are too long to be shown for a confirmation.");
         }
         String code = newCode();
-        this.waiting.put(code, new WaitingCall(caller, tool, arguments, this.nanos.getAsLong()));
+        WaitingCall call = new WaitingCall(caller, tool, arguments, this.nanos.getAsLong(), new CompletableFuture<>());
+        this.waiting.put(code, call);
         if (!this.screen.show(caller, code, lines)) {
             this.waiting.remove(code);
-            return "Error: '" + tool.getName() + "' did not run. A person has to confirm it, and nobody is there.";
+            return refused(tool, "A person has to confirm it, and nobody is there.");
         }
-        return told;
+        CompletableFuture.delayedExecutor(LIFETIME.toSeconds(), TimeUnit.SECONDS, Workers.POOL).execute(this::dropExpired);
+        return call.answer();
+    }
+
+    private static CompletableFuture<String> refused(AgentTool tool, String reason) {
+        return CompletableFuture.completedFuture("Error: '" + tool.getName() + "' did not run. " + reason);
     }
 
     /**
@@ -114,9 +137,11 @@ public final class ToolConfirmations {
         return Optional.of(this.waiting.remove(key));
     }
 
-    private void dropExpired() {
+    private synchronized void dropExpired() {
         long now = this.nanos.getAsLong();
-        this.waiting.values().removeIf(call -> now - call.since() >= LIFETIME.toNanos());
+        List<WaitingCall> expired = this.waiting.values().stream().filter(call -> now - call.since() >= LIFETIME.toNanos()).toList();
+        this.waiting.values().removeAll(expired);
+        expired.forEach(WaitingCall::expire);
     }
 
     private String newCode() {

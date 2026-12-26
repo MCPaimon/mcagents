@@ -1,35 +1,40 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
 import io.github.mcengine.mclibs.api.agent.AgentTool;
+import io.github.mcpaimon.mcagents.bukkit.command.KeyQuestion;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 
+import java.util.ArrayList;
 import java.util.List;
 
-/** Registers the tools MCAgents brings itself. */
+/** The tools MCAgents brings itself. */
 public final class BuiltInTools {
 
     private BuiltInTools() {
     }
 
     /**
-     * Registers every built-in tool. {@code ask_global} only exists with
-     * central storage, where there is an agent to ask.
+     * Creates every built-in tool. {@code ask_global} only exists with
+     * central storage, where there is an agent to ask; its category is registered here.
      *
-     * @param provider What the tools work on, and where they are registered.
+     * @param provider What the tools work on.
+     * @param question Asks a person for a key.
+     * @return The tools.
      */
-    public static void register(MCAgentsProvider provider) {
-        List<AgentTool> tools = List.of(
-                SaveTokenTool.change(provider),
-                SaveTokenTool.set(provider),
+    public static List<AgentTool> create(MCAgentsProvider provider, KeyQuestion question) {
+        List<AgentTool> tools = new ArrayList<>(List.of(
+                SaveTokenTool.change(question),
+                SaveTokenTool.set(question),
                 new DeleteTokenTool(provider),
                 new GetTokenTool(provider),
                 new CreateModelTool(provider),
                 new CreatePromptTool(provider),
-                new AddPromptToolsTool(provider));
-        tools.forEach(provider::registerTool);
+                new AddPromptToolsTool(provider)));
+        tools.addAll(AgentSettingTools.create(provider));
         if (provider.hasGlobalAgent()) {
             provider.registerCategory(AskGlobalTool.CATEGORY, AskGlobalTool.CATEGORY_DESCRIPTION);
-            provider.registerTool(new AskGlobalTool(provider));
+            tools.add(new AskGlobalTool(provider));
         }
+        return tools;
     }
 }

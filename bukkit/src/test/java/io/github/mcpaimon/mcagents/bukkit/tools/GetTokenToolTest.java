@@ -55,13 +55,13 @@ class GetTokenToolTest {
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
                 new PromptRegistry(logger, Optional::empty, prompt -> { }), logger);
-        provider.saveKey(this.owner, "sk-or-player").join();
+        provider.saveKey(this.owner, "", "sk-or-player").join();
         GetTokenTool tool = new GetTokenTool(provider);
-        assertEquals("An OpenRouter token is set on account type [player].",
+        assertEquals("A token for openrouter is set on account type [player].",
                 tool.execute(Map.of(), this.owner).join());
-        assertEquals("An OpenRouter token is set on account type [server].",
+        assertEquals("A token for openrouter is set on account type [server].",
                 tool.execute(Map.of(), ToolCaller.SERVER).join());
-        assertEquals("Notice: No OpenRouter token registered on account type [player].",
+        assertEquals("Notice: No token for openrouter registered on account type [player].",
                 tool.execute(Map.of(), ToolCaller.player(UUID.randomUUID())).join());
         provider.close().join();
     }

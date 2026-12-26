@@ -8,12 +8,12 @@ description: A universal plugin for SpigotMC, PaperMC, and FoliaMC
 folia-supported: true
 
 depend: [MCLibs]
-softdepend: [MCMultiverse, MCRealm]
+# MCMultiverse and MCRealm register their AI tools here, so they start after this plugin.
 
 commands:
   agents:
     description: Core command for MCAgents
-    usage: /agents <token set|model set <model>|confirm <code>|version check>
+    usage: /agents <ask <text>|chat [text]|token set [provider]|model <set|add> <model>|provider <list|add>|mode <agentic|filter|manual>|confirm <code>|deny <code>|version check>
     aliases: [mcagents]
     permission: mcpaimon.mcagents.command
     permission-message: You do not have permission to use the MCAgents command.
@@ -26,9 +26,15 @@ permissions:
       mcpaimon.mcagents.command: true
       mcpaimon.mcagents.command.token: true
       mcpaimon.mcagents.command.model: true
+      mcpaimon.mcagents.command.mode: true
+      mcpaimon.mcagents.command.provider: true
       mcpaimon.mcagents.command.confirm: true
+      mcpaimon.mcagents.command.ask: true
+      mcpaimon.mcagents.command.chat: true
+      mcpaimon.mcagents.command.settings: true
       mcpaimon.mcagents.admin: true
       mcpaimon.mcagents.admin.model: true
+      mcpaimon.mcagents.admin.provider: true
       mcpaimon.mcagents.admin.token: true
       mcpaimon.mcagents.tool.*: true
       mcpaimon.mcagents.command.version: true
@@ -37,47 +43,70 @@ permissions:
     default: op
     children:
       mcpaimon.mcagents.admin.model: true
+      mcpaimon.mcagents.admin.provider: true
       mcpaimon.mcagents.admin.token: true
+  mcpaimon.mcagents.admin.provider:
+    description: Add an AI provider for the whole server with /agents provider add or the add_provider tool.
+    default: op
   mcpaimon.mcagents.admin.model:
-    description: Register a new OpenRouter model for the whole server through the create_model tool.
+    description: Register a new AI model for the whole server with /agents model add or the create_model tool.
     default: op
   mcpaimon.mcagents.admin.token:
-    description: Check, set, change, or delete another account's OpenRouter API key through the token tools.
+    description: Check, set, change, or delete another account's API key through the token tools.
     default: op
   mcpaimon.mcagents.command:
     description: Use the /agents command. Every subcommand needs this node as well as its own.
     default: true
   mcpaimon.mcagents.command.token:
-    description: Store your own OpenRouter API key with /agents token set.
+    description: Store your own API key with /agents token set.
     default: true
   mcpaimon.mcagents.command.model:
-    description: Choose the OpenRouter model that answers you with /agents model set.
+    description: Choose the AI model that answers you with /agents model set or the select_model tool.
+    default: true
+  mcpaimon.mcagents.command.mode:
+    description: Choose how often the AI asks you before it uses a tool with /agents mode or the set_agent_mode tool.
+    default: true
+  mcpaimon.mcagents.command.provider:
+    description: Show the AI providers with /agents provider list.
     default: true
   mcpaimon.mcagents.command.confirm:
-    description: Run a tool the AI wants to use for you with /agents confirm. The tool still needs its own permission.
+    description: Run or refuse a tool the AI wants to use for you with /agents confirm and /agents deny. The tool still needs its own permission.
     default: true
+  mcpaimon.mcagents.command.ask:
+    description: Ask the AI about MCAgents with /agents ask. Needs MCAgentsChat.
+    default: true
+  mcpaimon.mcagents.command.chat:
+    description: Talk to the AI about MCAgents with /agents chat. Needs MCAgentsChat.
+    default: true
+  mcpaimon.mcagents.command.settings:
+    description: Let the AI read and change the settings of MCAgents for you.
+    default: op
   mcpaimon.mcagents.tool.*:
-    description: Every built-in MCAgents AI tool. A player is only offered the tools they are OP for or hold the node of; create_model uses mcpaimon.mcagents.admin.model.
+    description: Every built-in MCAgents AI tool. A player is only offered the tools they are OP for or hold the node of; create_model and add_provider use the admin nodes.
     default: true
     children:
       mcpaimon.mcagents.tool.change_token: true
       mcpaimon.mcagents.tool.set_token: true
       mcpaimon.mcagents.tool.get_token: true
+      mcpaimon.mcagents.tool.get_ai_settings: true
       mcpaimon.mcagents.tool.delete_token: true
       mcpaimon.mcagents.tool.create_prompt: true
       mcpaimon.mcagents.tool.add_prompt_tools: true
       mcpaimon.mcagents.tool.ask_global: true
+  mcpaimon.mcagents.tool.get_ai_settings:
+    description: Let the AI see your agent mode and model, and which models you can choose.
+    default: true
   mcpaimon.mcagents.tool.change_token:
-    description: Let the AI change your own stored OpenRouter API key (another account also needs mcpaimon.mcagents.admin.token).
+    description: Let the AI ask you for a new API key (another account also needs mcpaimon.mcagents.admin.token).
     default: true
   mcpaimon.mcagents.tool.set_token:
-    description: Let the AI store your own OpenRouter API key (another account also needs mcpaimon.mcagents.admin.token).
+    description: Let the AI ask you for your API key and store it (another account also needs mcpaimon.mcagents.admin.token).
     default: true
   mcpaimon.mcagents.tool.get_token:
-    description: Let the AI check whether you have an OpenRouter API key stored (another account also needs mcpaimon.mcagents.admin.token).
+    description: Let the AI check whether you have an API key stored (another account also needs mcpaimon.mcagents.admin.token).
     default: true
   mcpaimon.mcagents.tool.delete_token:
-    description: Let the AI delete your own stored OpenRouter API key (another account also needs mcpaimon.mcagents.admin.token).
+    description: Let the AI delete your own stored API key (another account also needs mcpaimon.mcagents.admin.token).
     default: true
   mcpaimon.mcagents.tool.create_prompt:
     description: Let the AI save a personal prompt for you.

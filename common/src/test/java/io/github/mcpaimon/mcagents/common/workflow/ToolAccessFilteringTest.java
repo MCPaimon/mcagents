@@ -2,6 +2,7 @@ package io.github.mcpaimon.mcagents.common.workflow;
 
 import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.common.client.ModelAccess;
 import io.github.mcpaimon.mcagents.common.client.ModelClient;
 import io.github.mcpaimon.mcagents.common.client.ModelReply;
@@ -89,7 +90,7 @@ class ToolAccessFilteringTest {
     }
 
     private static AgentTask task(List<AgentTool> tools) {
-        return new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key"), PLAYER, "p", tools, () -> false);
+        return new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key"), PLAYER, AgentMode.FILTER, "p", tools, () -> false);
     }
 
     private static ToolRegistry registry(ToolAccess access, AgentTool... tools) {
@@ -135,8 +136,8 @@ class ToolAccessFilteringTest {
     void aToolTheAccountMayNotUseIsRefusedWhenRun() {
         ToolRegistry registry = registry(granting("mcpaimon.mcagents.tool.get_balance"), BALANCE, INSTALL);
 
-        assertEquals("ran get_balance", registry.execute(new ToolCall("get_balance", Map.of()), PLAYER, List.of()).join());
-        String refused = registry.execute(new ToolCall("install_plugin", Map.of()), PLAYER, List.of()).join();
+        assertEquals("ran get_balance", registry.execute(new ToolCall("get_balance", Map.of()), PLAYER, AgentMode.FILTER, List.of()).join());
+        String refused = registry.execute(new ToolCall("install_plugin", Map.of()), PLAYER, AgentMode.FILTER, List.of()).join();
         assertTrue(refused.startsWith("Error: Access Denied."));
         assertTrue(refused.contains("example.install"));
     }
@@ -202,7 +203,7 @@ class ToolAccessFilteringTest {
         };
         AgentWorkflow workflow = new AgentWorkflow(client, registry((caller, tool) -> true), categories(), 3);
         ModelReply<String> response = workflow.run(new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", "m", "key"),
-                PLAYER, "p", List.of(BALANCE), stopped::get)).join();
+                PLAYER, AgentMode.FILTER, "p", List.of(BALANCE), stopped::get)).join();
         assertEquals("", response.data());
         assertEquals(1, response.usage().total());
     }

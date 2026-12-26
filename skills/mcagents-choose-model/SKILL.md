@@ -3,7 +3,7 @@ name: mcagents-choose-model
 description: Lets another plugin list the AI models registered in MCAgents, register a new one and choose the model that answers a player. Use it when your plugin has its own menu or command for the AI model.
 metadata:
   tags: agents/skill plugin/mcagents
-  updated: "2026-12-24"
+  updated: "2026-12-26"
 ---
 
 # Choose a Model with MCAgents
@@ -38,9 +38,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
-    compileOnly 'io.github.mcpaimon:mcagents-common:8.4.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
+    compileOnly 'io.github.mcpaimon:mcagents-common:9.0.0'
 }
 ```
 
@@ -107,16 +107,18 @@ The provider exists only while MCAgents is enabled, so look it up on each use an
 
 On `io.github.mcpaimon.mcagents.common.MCAgentsProvider`:
 
-- `CompletableFuture<List<String>> models()`: the ids of the registered models, such as `openrouter/free`.
+- `CompletableFuture<List<String>> models()`: the ids of the registered models, such as `openrouter/free`. One of another AI provider than OpenRouter is `{provider}:{model}`, such as `openai:gpt-5`.
 - `CompletableFuture<Void> selectModel(ToolCaller caller, String model)`: stores the choice. The model must be written exactly as `models()` lists it. It fails when the model is not registered.
-- `CompletableFuture<Void> addModel(String model)`: registers an OpenRouter model id for every account. Write it in lower case. One that is there already is left as it is. Nothing checks that OpenRouter has the model.
+- `CompletableFuture<Void> addModel(String model)`: registers a model for every account: an OpenRouter id in lower case, or `{provider}:{model}`. One that is there already is left as it is. Nothing checks that the provider has the model.
+- `CompletableFuture<List<AiPlatform>> providers()`: the AI providers. `AiPlatform(int id, String name, String url)` is in `io.github.mcpaimon.mcagents.api.database`.
+- `CompletableFuture<Void> addProvider(String name, String url)`: adds one whose API speaks chat completions as OpenAI does, such as `https://api.openai.com/v1`. It fails when the name is taken or has other characters than `a-z`, `0-9` and `-`, or the address is not https.
 
 `ToolCaller(String accountType, String accountUuid)` names the account. Use `ToolCaller.player(UUID playerUuid)` for something a player asked for and `ToolCaller.SERVER` for what the server does by itself. Another kind of owner, such as a town, is `new ToolCaller("town", townUuid.toString())`; the identifier must be a UUID.
 
 ## Rules
 
 - Let a player choose only for themselves.
-- `addModel` changes what every player can choose. Let only operators or the server do it.
+- `addModel` and `addProvider` change what every player can choose, and keys are sent to the address of a provider. Let only operators or the server do it.
 
 ## Failures and Threads
 
@@ -130,5 +132,5 @@ On `io.github.mcpaimon.mcagents.common.MCAgentsProvider`:
 ## Verification
 
 1. Without MCAgents, open the menu. It is empty and the log has no `NoClassDefFoundError`.
-2. With MCAgents enabled, the list holds the models of its `config.yml`.
+2. With MCAgents enabled, the list holds the models of its settings.
 3. Choose one, then ask an agent as that player. The model that answers is the chosen one.

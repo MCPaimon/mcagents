@@ -3,6 +3,7 @@ package io.github.mcpaimon.mcagents.common.tool;
 import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.text.ErrorText;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.client.ToolCall;
 import io.github.mcpaimon.mcagents.tools.ToolAccess;
@@ -91,16 +92,18 @@ public final class ToolRegistry {
     }
 
     /**
-     * Runs a tool the AI asked for, or keeps the call until its caller confirms it.
+     * Runs a tool the AI asked for, after its caller confirmed it when their mode asks for that.
      *
      * @param call    The tool name and arguments.
      * @param caller  Who the agent runs for.
+     * @param mode    How often the caller is asked.
      * @param offered The tools the AI was shown; they win over registered ones
      *                and need not be registered.
      * @return A future holding the result, or a text starting with {@code Error}
      *         the AI can act on. It never fails.
      */
-    public CompletableFuture<String> execute(ToolCall call, ToolCaller caller, List<AgentTool> offered) {
+    public CompletableFuture<String> execute(ToolCall call, ToolCaller caller, AgentMode mode,
+                                             List<AgentTool> offered) {
         String name = call.toolName();
         AgentTool tool = offered.stream().filter(candidate -> candidate.getName().equals(name)).findFirst()
                 .orElseGet(() -> this.tools.get(name));
@@ -110,8 +113,8 @@ public final class ToolRegistry {
         if (!canUse(caller, tool)) {
             return denied(tool);
         }
-        if (tool.needsConfirmation()) {
-            return CompletableFuture.completedFuture(this.confirmations.request(caller, tool, call.arguments()));
+        if (mode.asks(tool)) {
+            return this.confirmations.request(caller, tool, call.arguments());
         }
         return run(tool, call.arguments(), caller);
     }
@@ -124,13 +127,25 @@ public final class ToolRegistry {
      * @return A future holding the result, or a text starting with {@code Error}. It never fails.
      */
     public CompletableFuture<String> confirm(ToolCaller caller, String code) {
-        return this.confirmations.take(caller, code).map(call -> canUse(caller, call.tool())
+        return this.confirmations.take(caller, code).map(call -> (canUse(caller, call.tool())
                 // The command that confirms runs on a game thread, where no tool may work.
                 ? CompletableFuture.supplyAsync(() -> run(call.tool(), call.arguments(), caller), Workers.POOL)
                         .thenCompose(Function.identity())
-                : denied(call.tool()))
+                : denied(call.tool())).thenApply(call::answerAi))
                 .orElseGet(() -> CompletableFuture.completedFuture(
                         "Error: No call of yours waits under this code. It may be older than 2 minutes."));
+    }
+
+    /**
+     * Drops a call that waits for its caller, and tells the AI.
+     *
+     * @param caller Who typed the code.
+     * @param code   The code the caller was shown.
+     * @return False when no call of the caller waits under the code.
+     */
+    public boolean refuse(ToolCaller caller, String code) {
+        return this.confirmations.take(caller, code).map(call -> call.answerAi("Error: The person refused this call of '"
+                + call.tool().getName() + "'. Do not call it again.")).isPresent();
     }
 
     private static CompletableFuture<String> denied(AgentTool tool) {

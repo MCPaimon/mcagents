@@ -4,7 +4,7 @@ description: How to add one function to MCAgentsProvider, the API file of mcagen
 metadata:
   tags: agents/skill area/architecture
   related: "module-structure 0008-one-api-file"
-  updated: "2026-12-24"
+  updated: "2026-12-26"
 ---
 
 # Add a Provider Function
@@ -29,12 +29,12 @@ All are below `common/src/main/java/io/github/mcpaimon/mcagents/common/`.
 |---|---|
 | Key, chosen model and log of an account | `account/AccountStore` |
 | Whose key a caller spends | `account/ApiKeyResolver` |
-| Registered models | `OpenRouterPlatform` |
+| AI providers and models | `AiPlatforms` |
 | Saved prompts | `prompt/SavedPrompts` |
 | Tools and categories | `tool/ToolRegistry`, `tool/CategoryRegistry` |
 | Requests to the AI | `workflow/AgentRunner` |
 | The central server's agent | `central/GlobalQuestions` |
-| What `config.yml` says | `ProviderSettings` |
+| What `settings.yml` says | `ProviderSettings` |
 
 If none fits, write a new class with one responsibility, create it in `MCAgentsProviderFactory` and add it to the constructor of the provider with `Objects.requireNonNull`. Work that needs the server goes behind a small interface in `common` that a class in `bukkit` implements.
 

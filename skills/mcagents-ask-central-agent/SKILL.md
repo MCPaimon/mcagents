@@ -3,7 +3,7 @@ name: mcagents-ask-central-agent
 description: Lets another plugin ask the agent of the MCEngine central server, which searches the knowledge of the whole network and the web, through MCAgents. Use it when an answer needs facts from other servers of the network or a web search.
 metadata:
   tags: agents/skill plugin/mcagents
-  updated: "2026-12-24"
+  updated: "2026-12-26"
 ---
 
 # Ask the Central Agent with MCAgents
@@ -39,9 +39,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
-    compileOnly 'io.github.mcpaimon:mcagents-common:8.4.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
+    compileOnly 'io.github.mcpaimon:mcagents-common:9.0.0'
 }
 ```
 
@@ -53,7 +53,7 @@ depend: [MCLibs]
 softdepend: [MCAgents]
 ```
 
-- MCAgents runs with `database.type: central` in its `config.yml`. With every other storage there is no central agent.
+- MCAgents runs with `database.type: central` in its settings. With every other storage there is no central agent.
 - The caller has an API key in MCAgents, which pays for the answer.
 
 ## Steps

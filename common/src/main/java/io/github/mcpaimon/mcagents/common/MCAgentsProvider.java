@@ -10,8 +10,9 @@ import io.github.mcengine.mclibs.api.agent.PromptLibrary;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
+import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
-import io.github.mcpaimon.mcagents.common.account.ApiKeyResolver;
 import io.github.mcpaimon.mcagents.common.central.GlobalQuestions;
 import io.github.mcpaimon.mcagents.common.prompt.SavedPrompts;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
@@ -44,30 +45,28 @@ public final class MCAgentsProvider implements AgentService {
     private final ToolRegistry tools;
     private final CategoryRegistry categories;
     private final SavedPrompts prompts;
-    private final OpenRouterPlatform platform;
+    private final AiPlatforms platforms;
     private final AccountStore accounts;
-    private final ApiKeyResolver keys;
     private final AgentRunner runner;
     private final GlobalQuestions globalQuestions;
     private final AgentDatabase database;
 
     MCAgentsProvider(ProviderSettings settings, ToolRegistry tools, CategoryRegistry categories, SavedPrompts prompts,
-                     OpenRouterPlatform platform, AccountStore accounts, ApiKeyResolver keys, AgentRunner runner,
+                     AiPlatforms platforms, AccountStore accounts, AgentRunner runner,
                      GlobalQuestions globalQuestions, AgentDatabase database) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.tools = Objects.requireNonNull(tools, "tools");
         this.categories = Objects.requireNonNull(categories, "categories");
         this.prompts = Objects.requireNonNull(prompts, "prompts");
-        this.platform = Objects.requireNonNull(platform, "platform");
+        this.platforms = Objects.requireNonNull(platforms, "platforms");
         this.accounts = Objects.requireNonNull(accounts, "accounts");
-        this.keys = Objects.requireNonNull(keys, "keys");
         this.runner = Objects.requireNonNull(runner, "runner");
         this.globalQuestions = Objects.requireNonNull(globalQuestions, "globalQuestions");
         this.database = Objects.requireNonNull(database, "database");
     }
 
     /**
-     * Gets the model {@code config.yml} names for a kind of work.
+     * Gets the model the settings name for a kind of work.
      *
      * @param modality The kind of work.
      * @return The model, blank when none is configured.
@@ -113,8 +112,9 @@ public final class MCAgentsProvider implements AgentService {
      * Offers a tool to every agent until the server stops. It replaces a tool
      * of the same name. A permission node no plugin declared is declared for
      * everyone when it is the default node of the tool, and for operators when
-     * the tool names a node of its own. A person confirms each call of a tool
-     * whose {@code needsConfirmation} is true.
+     * the tool names a node of its own. The {@link #mode} of the caller decides
+     * whether a person confirms a call; by default that is a tool whose
+     * {@code needsConfirmation} is true.
      *
      * @param tool The tool.
      */
@@ -135,9 +135,45 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
-     * Runs a tool call that waited for a person. A tool that needs a
-     * confirmation does not run when the AI calls it: the caller is shown the
-     * call and a code that works once, for two minutes.
+     * Gets how often a caller is asked before the AI uses a tool. Every request
+     * a plugin sends follows it, so a plugin needs no setting of its own.
+     *
+     * @param caller The caller.
+     * @return A future holding the mode the player chose; {@link AgentMode#FILTER}
+     *         for a player who chose none and for every caller that is no player.
+     */
+    public CompletableFuture<AgentMode> mode(ToolCaller caller) {
+        return this.accounts.mode(caller);
+    }
+
+    /**
+     * Chooses how often a player is asked before the AI uses a tool. It counts
+     * from the next request. An AI tool that calls this needs a confirmation, or the AI could lift its own check.
+     *
+     * @param caller The player.
+     * @param mode   The mode.
+     * @return A future that completes once it is stored. It fails for a caller
+     *         that is no player.
+     */
+    public CompletableFuture<Void> selectMode(ToolCaller caller, AgentMode mode) {
+        return this.accounts.saveMode(caller, mode);
+    }
+
+    /**
+     * Refuses a tool call that waits for a person. The AI is told and goes on without it.
+     *
+     * @param caller Who refuses; only the caller the AI acted for can.
+     * @param code   The code they were shown.
+     * @return False when no call of the caller waits under the code.
+     */
+    public boolean refuseTool(ToolCaller caller, String code) {
+        return this.tools.refuse(caller, code);
+    }
+
+    /**
+     * Runs a tool call that waited for a person. The AI waits for it, for two
+     * minutes: the caller is shown the call and a code that works once, and the
+     * AI goes on with the result.
      *
      * @param caller Who confirms; only the caller the AI acted for can.
      * @param code   The code they were shown.
@@ -249,46 +285,78 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
-     * Stores an account's own API key, encrypted, and replaces the earlier one.
-     * The server spends {@code agents.token} whatever is stored for it.
+     * Stores an account's own API key for a provider, encrypted, and replaces the
+     * earlier one. On OpenRouter the server spends {@code agents.token} whatever
+     * is stored for it.
      *
-     * @param caller The account.
-     * @param key    The key; blank removes it.
-     * @return A future that completes once it is stored. It fails when the key
-     *         holds a space or a character no key has, or could not be encrypted.
+     * @param caller   The account.
+     * @param provider The name of the provider; blank for OpenRouter.
+     * @param key      The key; blank removes it.
+     * @return A future that completes once it is stored. It fails when there is no
+     *         such provider, the key holds a space or a character no key has, or it
+     *         could not be encrypted.
      */
-    public CompletableFuture<Void> saveKey(ToolCaller caller, String key) {
-        return this.accounts.saveKey(caller, key);
+    public CompletableFuture<Void> saveKey(ToolCaller caller, String provider, String key) {
+        return this.accounts.saveKey(caller, provider, key);
     }
 
     /**
      * Tells whether a caller has an API key to spend. The key is never handed out.
      *
-     * @param caller The caller.
-     * @return A future holding false when there is none.
+     * @param caller   The caller.
+     * @param provider The name of the provider; blank for OpenRouter.
+     * @return A future holding false when there is none. It fails when there is no
+     *         such provider.
      */
-    public CompletableFuture<Boolean> hasKey(ToolCaller caller) {
-        return this.keys.hasKey(caller);
+    public CompletableFuture<Boolean> hasKey(ToolCaller caller, String provider) {
+        return this.runner.hasKey(caller, provider);
+    }
+
+    /**
+     * Lists the AI providers.
+     *
+     * @return A future holding them, OpenRouter always among them.
+     */
+    public CompletableFuture<List<AiPlatform>> providers() {
+        return this.platforms.all();
+    }
+
+    /**
+     * Adds an AI provider for every account. Keys people store for it are sent to
+     * its address, so let only an administrator call this. An existing provider
+     * is never changed.
+     *
+     * @param name The name, of {@code a-z}, {@code 0-9} and {@code -}.
+     * @param url  The base address of an API that speaks chat completions, such as
+     *             {@code https://api.openai.com/v1}.
+     * @return A future that completes once it is stored. It fails when the name is
+     *         taken or not allowed, or the address is not https; http is allowed to
+     *         this machine only.
+     */
+    public CompletableFuture<Void> addProvider(String name, String url) {
+        return this.platforms.add(name, url);
     }
 
     /**
      * Lists the models accounts can choose.
      *
-     * @return A future holding the registered models.
+     * @return A future holding the registered models, those of another provider
+     *         than OpenRouter as {@code {provider}:{model}}.
      */
     public CompletableFuture<List<String>> models() {
-        return this.platform.models();
+        return this.platforms.models();
     }
 
     /**
      * Registers a model for every account of the server.
      *
-     * @param model The OpenRouter model id, in lower case. One that is
-     *              registered already is left as it is.
+     * @param model The OpenRouter model id, in lower case, or
+     *              {@code {provider}:{model}} for a model of another provider. One
+     *              that is registered already is left as it is.
      * @return A future that completes once it is stored.
      */
     public CompletableFuture<Void> addModel(String model) {
-        return this.platform.addModel(model);
+        return this.platforms.addModel(model);
     }
 
     /**

@@ -7,6 +7,9 @@ import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.common.central.CentralHttpClient;
 import io.github.mcengine.mclibs.common.central.CentralServerException;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
+import io.github.mcpaimon.mcagents.api.database.AiPlatform;
+import io.github.mcpaimon.mcagents.api.database.SelectedModel;
 import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
 
@@ -56,10 +59,15 @@ public final class CentralAgentDatabase implements AgentDatabase {
         });
     }
 
+    @Override
+    public CompletableFuture<List<AiPlatform>> platforms() {
+        return list("/platforms", row -> new AiPlatform(row.get("id").getAsInt(), row.get("display_name").getAsString(),
+                row.get("url").getAsString()));
+    }
+
     private CompletableFuture<Optional<Integer>> findPlatform(String name) {
-        return list("/platforms", Function.identity()).thenApply(platforms -> platforms.stream()
-                .filter(platform -> name.equalsIgnoreCase(platform.get("display_name").getAsString()))
-                .map(platform -> platform.get("id").getAsInt()).findFirst());
+        return platforms().thenApply(platforms -> platforms.stream()
+                .filter(platform -> name.equalsIgnoreCase(platform.name())).map(AiPlatform::id).findFirst());
     }
 
     @Override
@@ -79,7 +87,7 @@ public final class CentralAgentDatabase implements AgentDatabase {
     public CompletableFuture<Void> saveKey(Account account, int platformId, String key) {
         if (key.isBlank()) {
             // The server refuses a blank key, so removing one is a call of its own.
-            return this.http.write("DELETE", ROOT + "/accounts" + query(account), null);
+            return this.http.write("DELETE", ROOT + "/accounts" + query(account) + "&platform_id=" + platformId, null);
         }
         JsonObject body = body(account);
         body.addProperty("platform_id", platformId);
@@ -101,8 +109,22 @@ public final class CentralAgentDatabase implements AgentDatabase {
     }
 
     @Override
-    public CompletableFuture<Optional<String>> selectedModel(Account account) {
-        return find("/sessions" + query(account), row -> row.get("model_id").getAsString());
+    public CompletableFuture<Optional<SelectedModel>> selectedModel(Account account) {
+        return find("/sessions" + query(account),
+                row -> new SelectedModel(row.get("platform_id").getAsInt(), row.get("model_id").getAsString()));
+    }
+
+    @Override
+    public CompletableFuture<Void> saveMode(Account account, AgentMode mode) {
+        JsonObject body = body(account);
+        body.addProperty("agent_mode", mode.key());
+        return this.http.write("POST", ROOT + "/modes", body);
+    }
+
+    @Override
+    public CompletableFuture<Optional<AgentMode>> mode(Account account) {
+        return find("/modes" + query(account), row -> row.get("agent_mode").getAsString())
+                .thenApply(stored -> stored.flatMap(AgentMode::of));
     }
 
     @Override

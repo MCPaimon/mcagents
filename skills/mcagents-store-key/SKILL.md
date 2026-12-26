@@ -3,7 +3,7 @@ name: mcagents-store-key
 description: Lets another plugin store, replace or remove the AI API key of a player or another account in MCAgents, and check whether one is stored. Use it when your plugin has its own menu or command for the key, or owns accounts such as guilds or towns.
 metadata:
   tags: agents/skill plugin/mcagents
-  updated: "2026-12-24"
+  updated: "2026-12-26"
 ---
 
 # Store an API Key with MCAgents
@@ -12,7 +12,7 @@ Stores the key an account pays its AI requests with. MCAgents encrypts it before
 
 ## When to Use
 
-- A menu or command of your plugin lets a player enter their OpenRouter key.
+- A menu or command of your plugin lets a player enter their API key.
 - Your plugin owns accounts, such as towns, that pay for their own requests.
 
 ## Prerequisites
@@ -38,9 +38,9 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.8.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.8.0'
-    compileOnly 'io.github.mcpaimon:mcagents-common:8.4.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.9.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.9.0'
+    compileOnly 'io.github.mcpaimon:mcagents-common:9.0.0'
 }
 ```
 
@@ -69,19 +69,19 @@ import java.util.concurrent.CompletableFuture;
 /** Keeps the AI keys of accounts in MCAgents. */
 public final class AgentKeys {
 
-    /** Stores a player's key; blank removes it. */
+    /** Stores a player's key for OpenRouter; blank removes it. */
     public CompletableFuture<Void> save(UUID player, String key) {
         MCAgentsProvider provider = provider();
         return provider == null
                 ? CompletableFuture.failedFuture(new IllegalStateException("MCAgents is not running."))
-                : provider.saveKey(ToolCaller.player(player), key);
+                : provider.saveKey(ToolCaller.player(player), "", key);
     }
 
     /** Tells whether a player has a key. */
     public CompletableFuture<Boolean> has(UUID player) {
         MCAgentsProvider provider = provider();
         return provider == null ? CompletableFuture.completedFuture(false)
-                : provider.hasKey(ToolCaller.player(player));
+                : provider.hasKey(ToolCaller.player(player), "");
     }
 
     private static MCAgentsProvider provider() {
@@ -99,8 +99,9 @@ The provider exists only while MCAgents is enabled, so look it up on each use an
 
 On `io.github.mcpaimon.mcagents.common.MCAgentsProvider`:
 
-- `CompletableFuture<Void> saveKey(ToolCaller caller, String key)`: stores the key and replaces the earlier one. A blank key removes it.
-- `CompletableFuture<Boolean> hasKey(ToolCaller caller)`: false when there is none. No function returns the key.
+- `CompletableFuture<Void> saveKey(ToolCaller caller, String provider, String key)`: stores the key and replaces the earlier one. A blank key removes it.
+- `CompletableFuture<Boolean> hasKey(ToolCaller caller, String provider)`: false when there is none. No function returns the key.
+- `provider` is the name of the AI provider the key is for, such as `openai`. Blank means OpenRouter. Both fail when there is no such provider.
 
 `ToolCaller(String accountType, String accountUuid)` names the account. Use `ToolCaller.player(UUID playerUuid)` for something a player asked for and `ToolCaller.SERVER` for what the server does by itself. Another kind of owner, such as a town, is `new ToolCaller("town", townUuid.toString())`; the identifier must be a UUID.
 
@@ -108,7 +109,7 @@ On `io.github.mcpaimon.mcagents.common.MCAgentsProvider`:
 
 - Let a player change only their own key. Check a permission before you change the key of anyone else.
 - Never log the key, show it or keep it. Never take it from a command: the server writes every command to its log. Ask for it in a chat message that you cancel.
-- A key stored for `ToolCaller.SERVER` is never used. The server pays with `agents.token` in the `config.yml` of MCAgents.
+- A key stored for `ToolCaller.SERVER` and OpenRouter is never used. The server pays with `agents.token` in the settings of MCAgents.
 
 ## Failures and Threads
 
