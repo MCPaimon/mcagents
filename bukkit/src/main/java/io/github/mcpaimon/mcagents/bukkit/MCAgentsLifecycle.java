@@ -78,7 +78,7 @@ final class MCAgentsLifecycle {
         }
         registerModels(settings);
         KeyQuestion question = new KeyQuestion(this.provider, saved::set);
-        plugin.getCommand("agents").setExecutor(new AgentsCommand(this.provider, question));
+        new AgentsCommand(this.provider, question).register(plugin.getCommand("agents"));
         PluginVersions.enable(plugin, "agents", Permissions.COMMAND_VERSION);
 
         serverPrompts.reload();

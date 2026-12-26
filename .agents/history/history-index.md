@@ -10,6 +10,7 @@ updated: 2026-12-26
 
 ## 2026
 
+- 2026-12-26: [[2026-12-26-tab-completion|Tab Completion]]
 - 2026-12-26: [[2026-12-26-agent-mode-and-providers|Agent Mode, Providers, Ask and Settings]]
 - 2026-12-25: [[2026-12-25-security-audit|Security Audit]]
 - 2026-12-24: [[2026-12-24-run-by-default|Run by Default]]

@@ -29,7 +29,7 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 | `common/.../workflow/` | `AgentManagerTest`, `ToolAccessFilteringTest`, with the fake model client `ScriptedAnswers` |
 | `bukkit/src/test/java/io/github/mcpaimon/mcagents/bukkit/` | `MCAgentsProviderTest` |
 | `bukkit/.../config/` | `ProviderConfigTest`, `ModalityFilesTest`, `TokenSecretTest` |
-| `bukkit/.../command/` | `ModelSubcommandTest`, `KeyQuestionTest` |
+| `bukkit/.../command/` | `AgentsCommandTest`, `ModelSubcommandTest`, `KeyQuestionTest` |
 | `bukkit/.../storage/` | `PromptFileTest` |
 | `bukkit/.../tools/` | `GetTokenToolTest`, `BukkitToolAccessTest` |
 | `bukkit/.../tools/script/` | `ScriptFolderTest` |
