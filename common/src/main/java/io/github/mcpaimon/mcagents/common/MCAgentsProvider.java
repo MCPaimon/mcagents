@@ -146,21 +146,20 @@ public final class MCAgentsProvider implements AgentService {
      * a plugin sends follows it, so a plugin needs no setting of its own.
      *
      * @param caller The caller.
-     * @return A future holding the mode the player chose; {@link AgentMode#FILTER}
-     *         for a player who chose none and for every caller that is no player.
+     * @return A future holding the mode the player or the console chose; {@link AgentMode#FILTER}
+     *         for one who chose none and for every other caller.
      */
     public CompletableFuture<AgentMode> mode(ToolCaller caller) {
         return this.accounts.mode(caller);
     }
 
     /**
-     * Chooses how often a player is asked before the AI uses a tool. It counts
+     * Chooses how often a person is asked before the AI uses a tool. It counts
      * from the next request. An AI tool that calls this needs a confirmation, or the AI could lift its own check.
      *
-     * @param caller The player.
+     * @param caller The player, or the server for its console.
      * @param mode   The mode.
-     * @return A future that completes once it is stored. It fails for a caller
-     *         that is no player.
+     * @return A future that completes once it is stored. It fails for any other caller.
      */
     public CompletableFuture<Void> selectMode(ToolCaller caller, AgentMode mode) {
         return this.accounts.saveMode(caller, mode);

@@ -110,15 +110,15 @@ public final class AccountStore {
     }
 
     /**
-     * Chooses how often a player is asked before the AI uses a tool.
+     * Chooses how often a person is asked before the AI uses a tool.
      *
-     * @param caller The player.
+     * @param caller The player, or the server for its console.
      * @param mode   The mode.
-     * @return A future that completes once it is stored. It fails for a caller that is no player.
+     * @return A future that completes once it is stored. It fails for any other caller.
      */
     public CompletableFuture<Void> saveMode(ToolCaller caller, AgentMode mode) {
-        if (caller.playerUuid().isEmpty()) {
-            return CompletableFuture.failedFuture(new IllegalArgumentException("Only a player has an agent mode."));
+        if (!hasMode(caller)) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Only a player and the console have an agent mode."));
         }
         return Accounts.with(caller, account -> this.database.saveMode(account, mode));
     }
@@ -127,13 +127,18 @@ public final class AccountStore {
      * Gets how often a caller is asked before the AI uses a tool.
      *
      * @param caller The caller.
-     * @return A future holding the mode a player chose, and the default for anyone else.
+     * @return A future holding the mode a player or the console chose, and the default for anyone else.
      */
     public CompletableFuture<AgentMode> mode(ToolCaller caller) {
-        if (caller.playerUuid().isEmpty()) {
+        if (!hasMode(caller)) {
             return CompletableFuture.completedFuture(AgentMode.DEFAULT);
         }
         return Accounts.with(caller, this.database::mode).thenApply(mode -> mode.orElse(AgentMode.DEFAULT));
+    }
+
+    /** A person has to be there to choose a mode and to answer what it asks. */
+    private static boolean hasMode(ToolCaller caller) {
+        return caller.isServer() || caller.playerUuid().isPresent();
     }
 
     /**

@@ -6,7 +6,7 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 
-/** How often a player is asked before the AI uses a tool for them. A permission node counts in every mode. */
+/** How often a player or the console is asked before the AI uses a tool for them. A permission node counts in every mode. */
 public enum AgentMode {
 
     /** Never asks. */
@@ -16,7 +16,7 @@ public enum AgentMode {
     /** Asks before every tool. */
     MANUAL;
 
-    /** The mode of a player who chose none, and of every other account. */
+    /** The mode of a player and a console that chose none, and of every other account. */
     public static final AgentMode DEFAULT = FILTER;
 
     /** {@return the name people type and the storage keeps} */

@@ -10,7 +10,7 @@ import org.bukkit.command.CommandSender;
 import java.util.Arrays;
 import java.util.List;
 
-/** {@code /agents mode [mode]}: shows or chooses how often a player is asked before the AI uses a tool. */
+/** {@code /agents mode [mode]}: shows or chooses how often the sender is asked before the AI uses a tool. */
 final class ModeSubcommand {
 
     private final MCAgentsProvider provider;
@@ -25,11 +25,6 @@ final class ModeSubcommand {
     }
 
     void run(CommandSender sender, ToolCaller caller, String[] args) {
-        if (caller.playerUuid().isEmpty()) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Only a player has a mode. The console always uses "
-                    + AgentMode.DEFAULT.key() + ".");
-            return;
-        }
         if (args.length < 2) {
             this.provider.mode(caller).whenComplete((mode, error) -> {
                 if (error == null) {
@@ -47,7 +42,8 @@ final class ModeSubcommand {
         }
         this.provider.selectMode(caller, mode).whenComplete((done, error) -> {
             if (error == null) {
-                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Your mode is now " + mode.key() + ". " + meaning(mode));
+                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Your mode is now " + mode.key() + ". " + meaning(mode)
+                        + (caller.isServer() ? " It also counts for plugins that use the AI in the background." : ""));
             } else {
                 sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Could not save your mode. " + ErrorText.of(error));
             }
