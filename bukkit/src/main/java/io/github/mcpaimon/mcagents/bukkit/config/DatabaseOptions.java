@@ -8,7 +8,7 @@ import java.util.Map;
 
 /**
  * The connection settings of the configured storage backend, read from
- * {@code config.yml} into the plain map {@code MCAgentsProvider.create} takes.
+ * the settings into the plain map {@code MCAgentsProvider.create} takes.
  */
 public final class DatabaseOptions {
 

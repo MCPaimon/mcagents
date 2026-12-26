@@ -178,7 +178,7 @@ final class AgentManager {
     private AgentTask assignment(AGENT_TYPE type, Modality modality, String task, AtomicBoolean settled) {
         String model = modality == Modality.TEXT ? "" : this.settings.model(modality);
         return new AgentTask(model.isBlank() ? this.session.access() : this.session.access().withModel(model),
-                this.session.caller(),
+                this.session.caller(), this.session.mode(),
                 "You are a " + type.key() + " agent: " + type.description()
                         + " Your manager assigned you the task below. Complete it, using tools when they help, "
                         + "and answer only with the result for your manager.\n\nTask:\n" + task,

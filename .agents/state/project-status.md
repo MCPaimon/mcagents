@@ -3,7 +3,7 @@ name: Project Status
 description: Current state of the mcagents repository, including implemented capabilities, build and test health, and versions, as last verified.
 tags:
   - agents/state
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Project Status
@@ -13,11 +13,12 @@ updated: 2026-12-25
 
 ## Implemented Capabilities
 
-- OpenRouter connectivity, the tool registry, the staged tool workflow and prompt caching, offered as `AgentService`: complete, see [[provider-scope]].
+- Connectivity to OpenRouter and other providers ([[0012-ai-providers]]), the tool registry, the staged tool workflow and prompt caching, offered as `AgentService`: complete, see [[provider-scope]].
 - Storage backends SQLite, MySQL, PostgreSQL, MongoDB and the central API server: complete, see [[module-structure]].
 - API keys encrypted with AES-256-GCM and a generated secret: complete, see [[api-key-safety]].
 - `/agents token`, `/agents model` and `/agents confirm` with permission nodes: complete, see [[0003-gate-admin-actions-by-op-or-node]].
-- Tool calls that wait for a person: complete, see [[0010-a-person-confirms-tool-calls]].
+- Tool calls that wait for a person, and the mode of each player: complete, see [[0011-agent-mode-of-a-player]].
+- `/agents ask` and `chat`, settings in the database of MCLibs: complete, see [[0013-settings-and-ask-from-mclibs]].
 - Per-tool permission nodes and per-player tool filtering: complete, see [[0004-default-true-for-undeclared-tool-nodes]].
 - Shared `accounts` table on every backend: complete, see [[0005-key-accounts-to-shared-accounts-table]].
 - Universal `MCAgents` jar for SpigotMC, PaperMC and FoliaMC: complete, see [[module-structure]].
@@ -37,10 +38,10 @@ updated: 2026-12-25
 - Gradle 9.9.4: `gradle/wrapper/gradle-wrapper.properties`.
 - Java 25 toolchain from `io.github.mcengine.build-logic` `0.5.1`: `build.gradle`.
 - foojay resolver `1.0.0`: `settings.gradle`.
-- MCLibs `mclibs-*` `0.8.0` (compileOnly): the module `build.gradle` files.
+- MCLibs `mclibs-*` `0.9.0` (compileOnly): the module `build.gradle` files.
 - Spigot API `26.4-R0.1-SNAPSHOT` (compileOnly), HikariCP `7.1.0`, MongoDB driver `5.17.0`: `common/build.gradle`.
 - `api-version: '1.20'` in `bukkit/src/main/resources/plugin.yml`.
 
 ## Last Change
 
-- [[2026-12-25-security-audit|Security Audit]]
+- [[2026-12-26-agent-mode-and-providers|Agent Mode, Providers, Ask and Settings]]

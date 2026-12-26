@@ -167,7 +167,7 @@ class MCAgentsProviderTest {
         assertEquals(Optional.of(new AgentCredential("a/default", true)), this.provider.resolveCredential(ToolCaller.SERVER).join());
 
         this.provider.addModel("b/chosen").join();
-        this.provider.saveKey(this.player, "player-key").join();
+        this.provider.saveKey(this.player, "", "player-key").join();
         this.provider.selectModel(this.player, "b/chosen").join();
         assertEquals(Optional.of(new AgentCredential("b/chosen", true)), this.provider.resolveCredential(this.player).join());
     }
@@ -180,7 +180,7 @@ class MCAgentsProviderTest {
         this.provider.registerTool(stub);
         assertEquals(Optional.of(stub), this.provider.tool("stub"));
         assertTrue(this.provider.tool("other").isEmpty());
-        this.provider.saveKey(this.player, "player-key").join();
+        this.provider.saveKey(this.player, "", "player-key").join();
         List<String> progress = new CopyOnWriteArrayList<>();
 
         AgentReply reply = this.provider.send(AgentRequest.of(this.player, "m/one", "Use the stub")
@@ -216,6 +216,22 @@ class MCAgentsProviderTest {
     }
 
     @Test
+    void aModelOfAnotherProviderSpendsTheKeyOfThatProviderOnly() {
+        this.provider.saveKey(this.player, "", "player-key").join();
+        this.provider.addProvider("local", "http://127.0.0.1:" + this.openRouter.getAddress().getPort() + "/v1").join();
+
+        String refused = failure(AgentRequest.of(this.player, "local:Tiny", "Hi"));
+        assertTrue(refused.contains("local"), refused);
+        failure(AgentRequest.of(ToolCaller.SERVER, "local:Tiny", "Hi"));
+        assertTrue(this.requests.isEmpty(), "no key of OpenRouter was sent there");
+
+        this.provider.saveKey(this.player, "local", "local-key").join();
+        this.provider.send(AgentRequest.of(this.player, "local:Tiny", "Hi")).join();
+        assertTrue(this.authorizations.stream().allMatch("Bearer local-key"::equals), this.authorizations.toString());
+        assertTrue(this.requests.stream().allMatch(request -> request.get("model").getAsString().equals("Tiny")));
+    }
+
+    @Test
     void theServerSpendsTheConfiguredKey() {
         this.provider.send(AgentRequest.of(ToolCaller.SERVER, "m", "Hi")).join();
         assertTrue(this.authorizations.stream().allMatch("Bearer server-key"::equals), this.authorizations.toString());
@@ -231,7 +247,7 @@ class MCAgentsProviderTest {
 
     @Test
     void aRequestThatCannotBeAnsweredFails() {
-        assertEquals("No API token found. Please register your token first.", failure(AgentRequest.of(this.player, "m", "Hi")));
+        assertEquals("No API key for openrouter found. Store one with /agents token set.", failure(AgentRequest.of(this.player, "m", "Hi")));
         assertTrue(this.requests.isEmpty());
 
         String refused = failure(AgentRequest.of(this.player, "m", "Hi").withToken("bad-key"));
@@ -248,7 +264,7 @@ class MCAgentsProviderTest {
     @Test
     void aConversationIsLogged() {
         this.provider.addModel("m").join();
-        this.provider.saveKey(this.player, "player-key").join();
+        this.provider.saveKey(this.player, "", "player-key").join();
         this.provider.log(this.player, "m", "User: hi", 7).join();
     }
 

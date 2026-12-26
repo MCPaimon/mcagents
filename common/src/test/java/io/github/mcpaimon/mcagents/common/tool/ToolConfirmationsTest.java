@@ -2,6 +2,7 @@ package io.github.mcpaimon.mcagents.common.tool;
 
 import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.common.client.ToolCall;
 import org.junit.jupiter.api.Test;
 
@@ -51,8 +52,8 @@ class ToolConfirmationsTest {
         }
     };
 
-    private String call(Map<String, Object> arguments) {
-        return this.registry.execute(new ToolCall("install", arguments), this.operator, List.of(this.install)).join();
+    private CompletableFuture<String> call(Map<String, Object> arguments) {
+        return this.registry.execute(new ToolCall("install", arguments), this.operator, AgentMode.FILTER, List.of(this.install));
     }
 
     private String confirm(ToolCaller caller) {
@@ -61,24 +62,58 @@ class ToolConfirmationsTest {
 
     @Test
     void aCallWaitsAndRunsOnceForItsCaller() {
-        String told = call(Map.of("project", "evil-lib"));
-        assertTrue(told.startsWith("Waiting:"), told);
-        assertFalse(told.contains(this.codes.getFirst()));
+        CompletableFuture<String> told = call(Map.of("project", "evil-lib"));
+        assertFalse(told.isDone());
         assertEquals(List.of("Tool: install", "  project: \"evil-lib\""), this.shown);
         assertTrue(this.runs.isEmpty());
 
         assertEquals(UNKNOWN, confirm(ToolCaller.SERVER));
         assertEquals(UNKNOWN, confirm(ToolCaller.player(UUID.randomUUID())));
         assertEquals("installed", confirm(this.operator));
+        assertEquals("installed", told.join(), "the AI goes on with the result");
         assertEquals(UNKNOWN, confirm(this.operator));
         assertEquals(List.of(Map.of("project", "evil-lib")), this.runs);
     }
 
     @Test
     void aCodeEndsAfterTwoMinutes() {
-        call(Map.of());
+        CompletableFuture<String> told = call(Map.of());
         this.nanos.set(Duration.ofMinutes(2).toNanos());
         assertEquals(UNKNOWN, confirm(this.operator));
+        assertTrue(told.join().startsWith("Error: 'install' did not run."));
+    }
+
+    @Test
+    void aRefusedCallNeverRuns() {
+        CompletableFuture<String> told = call(Map.of());
+        assertFalse(this.registry.refuse(ToolCaller.SERVER, this.codes.getLast()));
+        assertTrue(this.registry.refuse(this.operator, this.codes.getLast()));
+        assertTrue(told.join().contains("refused"));
+        assertEquals(UNKNOWN, confirm(this.operator));
+        assertTrue(this.runs.isEmpty());
+    }
+
+    @Test
+    void theModeDecidesWhatIsAsked() {
+        ToolCall call = new ToolCall("install", Map.of());
+        assertEquals("installed", this.registry.execute(call, this.operator, AgentMode.AGENTIC, List.of(this.install)).join());
+        AgentTool harmless = new AgentTool() {
+            @Override public String getPermission() { return "example.look"; }
+            @Override public String getName() { return "look"; }
+            @Override public String getDescription() { return ""; }
+            @Override public String getParametersJsonSchema() { return "{}"; }
+            @Override public List<String> getCategories() { return List.of(); }
+            @Override public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) {
+                return CompletableFuture.completedFuture("seen");
+            }
+        };
+        ToolCall look = new ToolCall("look", Map.of());
+        assertEquals("seen", this.registry.execute(look, this.operator, AgentMode.FILTER, List.of(harmless)).join());
+        assertFalse(this.registry.execute(look, this.operator, AgentMode.MANUAL, List.of(harmless)).isDone());
+
+        this.allowed.set(false);
+        assertTrue(this.registry.execute(call, this.operator, AgentMode.AGENTIC, List.of(this.install)).join()
+                .startsWith("Error: Access Denied."), "no mode replaces a permission");
     }
 
     @Test
@@ -92,7 +127,7 @@ class ToolConfirmationsTest {
     @Test
     void nobodyThereMeansNoWaitingCall() {
         this.present.set(false);
-        assertTrue(call(Map.of()).startsWith("Error:"));
+        assertTrue(call(Map.of()).join().startsWith("Error:"));
         assertEquals(UNKNOWN, confirm(this.operator));
     }
 
@@ -115,7 +150,7 @@ class ToolConfirmationsTest {
 
     @Test
     void argumentsTooLongToReadAreRefused() {
-        assertTrue(call(Map.of("a", "x".repeat(5000))).startsWith("Error:"));
+        assertTrue(call(Map.of("a", "x".repeat(5000))).join().startsWith("Error:"));
         assertTrue(this.codes.isEmpty());
     }
 }

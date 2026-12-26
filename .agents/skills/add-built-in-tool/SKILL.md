@@ -26,7 +26,7 @@ Adds a tool to the ones MCAgents registers itself.
    - `getName()`: snake_case, unique. `getDescription()`: written for the AI. `getParametersJsonSchema()`: a JSON object schema.
    - `getCategories()`: ids from `CategoryFile`: `account_management`, `system_management`, `admin`, `time`, `climate`.
    - `getPermission()`: `ToolAccess.defaultPermission(getName())`, which is `mcpaimon.mcagents.tool.{name}`, for a tool every player may use. An operator tool uses a constant in `Permissions`.
-   - `needsConfirmation()`: true when it changes something that matters ([[0010-a-person-confirms-tool-calls]]).
+   - `needsConfirmation()`: true when it changes something that matters ([[0011-agent-mode-of-a-player]]).
    - `execute(arguments, caller)`: read arguments with `ToolArguments.text`, call the provider, return the text for the AI. Report a problem as a text that starts with `Error:`.
    - A tool about keys extends `TokenTool`, and one about prompts extends `PromptTool`.
 2. When the tool reaches past the caller's own account, start with `AdminAccess.denial(caller, node, action)` and return the denial when there is one.

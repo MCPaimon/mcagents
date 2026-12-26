@@ -25,7 +25,7 @@ final class GetTokenTool extends TokenTool {
 
     @Override
     public String getDescription() {
-        return "Tells whether the target account has an OpenRouter API token set. It never returns the token itself. Can optionally specify 'targetAccountType' and 'targetAccountUuid'.";
+        return "Tells whether the target account has an API token set for an AI provider. It never returns the token itself. Can optionally specify 'targetAccountType' and 'targetAccountUuid'.";
     }
 
     @Override
@@ -34,7 +34,8 @@ final class GetTokenTool extends TokenTool {
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
                 + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to view.\" },"
-                + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account.\" }"
+                + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account.\" },"
+                + "    \"provider\": { \"type\": \"string\", \"description\": \"Optional. The AI provider the key is for. OpenRouter if empty.\" }"
                 + "  }"
                 + "}";
     }
@@ -45,9 +46,9 @@ final class GetTokenTool extends TokenTool {
     }
 
     @Override
-    CompletableFuture<String> run(ToolCaller caller, ToolCaller target, Map<String, Object> arguments) {
-        return this.provider.hasKey(target).thenApply(found -> found
-                ? "An OpenRouter token is set on account type [" + target.accountType() + "]."
-                : "Notice: No OpenRouter token registered on account type [" + target.accountType() + "].");
+    CompletableFuture<String> run(ToolCaller caller, ToolCaller target, String provider) {
+        return this.provider.hasKey(target, provider).thenApply(found -> found
+                ? "A token for " + provider + " is set on account type [" + target.accountType() + "]."
+                : "Notice: No token for " + provider + " registered on account type [" + target.accountType() + "].");
     }
 }

@@ -40,13 +40,13 @@ public final class MCAgentsProviderFactory {
                                           ProviderSettings settings, ToolRegistry tools, CategoryRegistry categories,
                                           PromptRegistry serverPrompts, Logger logger) {
         Storage storage = Storage.open(databaseType, databaseOptions);
-        OpenRouterPlatform platform = new OpenRouterPlatform(storage.database());
-        AccountStore accounts = new AccountStore(storage.database(), new TokenCipher(secret, logger), platform,
+        AiPlatforms platforms = new AiPlatforms(storage.database(), settings.url());
+        AccountStore accounts = new AccountStore(storage.database(), new TokenCipher(secret, logger), platforms,
                 settings.model(Modality.TEXT));
         ApiKeyResolver keys = new ApiKeyResolver(settings.serverKey(), accounts::storedKey);
         return new MCAgentsProvider(settings, tools, categories,
-                new SavedPrompts(serverPrompts, new AccountPrompts(storage.database())), platform, accounts, keys,
-                new AgentRunner(settings, new OpenRouterClient(), accounts, keys, tools, categories),
-                new GlobalQuestions(storage.globalAgent(), settings, accounts, keys), storage.database());
+                new SavedPrompts(serverPrompts, new AccountPrompts(storage.database())), platforms, accounts,
+                new AgentRunner(settings, new OpenRouterClient(), platforms, accounts, keys, tools, categories),
+                new GlobalQuestions(storage.globalAgent(), platforms, accounts, keys), storage.database());
     }
 }

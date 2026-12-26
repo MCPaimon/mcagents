@@ -53,6 +53,16 @@ CREATE TABLE IF NOT EXISTS ai_account_active_session (
     FOREIGN KEY (platform_id, model_id) REFERENCES ai_models(platform_id, model_id) ON DELETE CASCADE
 );
 
+CREATE TABLE IF NOT EXISTS ai_account_mode (
+    account_type VARCHAR(50) NOT NULL,
+    account_uuid UUID NOT NULL,
+    agent_mode VARCHAR(16) NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (account_type, account_uuid),
+    FOREIGN KEY (account_type, account_uuid) REFERENCES accounts (account_type, account_uuid) ON DELETE CASCADE
+);
+
 CREATE TABLE IF NOT EXISTS ai_prompts (
     account_type VARCHAR(50) NOT NULL,
     account_uuid UUID NOT NULL,

@@ -1,48 +1,39 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
-import io.github.mcengine.mclibs.common.agent.ToolArguments;
+import io.github.mcpaimon.mcagents.bukkit.command.KeyQuestion;
 import io.github.mcpaimon.mcagents.bukkit.event.ChangeTokenEvent;
 import io.github.mcpaimon.mcagents.bukkit.event.SetTokenEvent;
 import io.github.mcpaimon.mcagents.bukkit.event.TokenActionEvent;
-import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 
 import java.util.Map;
-import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.BiFunction;
 
 /**
- * Stores an account's API key. The AI sees it as two tools, {@code set_token}
- * and {@code change_token}, each with a permission and an event of its own.
+ * Has the caller type an API key and stores it for an account. The AI never sees the key, only whether
+ * one was stored. It gets two tools, {@code set_token} and {@code change_token}, each with a
+ * permission and an event of its own.
  */
 final class SaveTokenTool extends TokenTool {
 
-    @FunctionalInterface
-    private interface EventFactory {
-        TokenActionEvent create(ToolCaller caller, ToolCaller target, String key);
-    }
-
-    private final MCAgentsProvider provider;
+    private final KeyQuestion question;
     private final String verb;
-    private final String done;
-    private final String keyArgument;
-    private final EventFactory events;
+    private final BiFunction<ToolCaller, ToolCaller, TokenActionEvent> events;
 
-    private SaveTokenTool(MCAgentsProvider provider, String verb, String done, String keyArgument, EventFactory events) {
+    private SaveTokenTool(KeyQuestion question, String verb, BiFunction<ToolCaller, ToolCaller, TokenActionEvent> events) {
         super(verb);
-        this.provider = provider;
+        this.question = question;
         this.verb = verb;
-        this.done = done;
-        this.keyArgument = keyArgument;
         this.events = events;
     }
 
-    static SaveTokenTool set(MCAgentsProvider provider) {
-        return new SaveTokenTool(provider, "set", "set", "token", SetTokenEvent::new);
+    static SaveTokenTool set(KeyQuestion question) {
+        return new SaveTokenTool(question, "set", SetTokenEvent::new);
     }
 
-    static SaveTokenTool change(MCAgentsProvider provider) {
-        return new SaveTokenTool(provider, "change", "updated", "newToken", ChangeTokenEvent::new);
+    static SaveTokenTool change(KeyQuestion question) {
+        return new SaveTokenTool(question, "change", ChangeTokenEvent::new);
     }
 
     @Override
@@ -53,9 +44,9 @@ final class SaveTokenTool extends TokenTool {
     @Override
     public String getDescription() {
         return Character.toUpperCase(this.verb.charAt(0)) + this.verb.substring(1)
-                + "s the account's OpenRouter API token. Can optionally specify 'targetAccountType' and 'targetAccountUuid' to "
-                + this.verb + " for another entity like a clan. "
-                + "Never ask a person for their key: tell them to type /agents token set, which keeps it out of this chat.";
+                + "s the account's API token for an AI provider. The game asks the person to type it where you do not see it, and tells you "
+                + "whether it was saved. Never ask for a key yourself. Can optionally specify 'targetAccountType' and "
+                + "'targetAccountUuid' to " + this.verb + " for another entity like a clan.";
     }
 
     @Override
@@ -63,36 +54,23 @@ final class SaveTokenTool extends TokenTool {
         return "{"
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
-                + "    \"" + this.keyArgument + "\": { \"type\": \"string\" },"
                 + "    \"targetAccountType\": { \"type\": \"string\", \"description\": \"Optional. The account type to modify (e.g., player, guild, server). Defaults to current account if empty.\" },"
-                + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account. Defaults to current account if empty.\" }"
-                + "  },"
-                + "  \"required\": [\"" + this.keyArgument + "\"]"
+                + "    \"targetAccountUuid\": { \"type\": \"string\", \"description\": \"Optional. The UUID of the target account. Defaults to current account if empty.\" },"
+                + "    \"provider\": { \"type\": \"string\", \"description\": \"Optional. The AI provider the key is for. OpenRouter if empty.\" }"
+                + "  }"
                 + "}";
     }
 
     @Override
-    public boolean needsConfirmation() {
-        return true;
-    }
-
-    @Override
-    Optional<String> missingArgument(Map<String, Object> arguments) {
-        return key(arguments).isEmpty() ? Optional.of(this.keyArgument) : Optional.empty();
-    }
-
-    @Override
     TokenActionEvent event(ToolCaller caller, ToolCaller target, Map<String, Object> arguments) {
-        return this.events.create(caller, target, key(arguments));
+        return this.events.apply(caller, target);
     }
 
     @Override
-    CompletableFuture<String> run(ToolCaller caller, ToolCaller target, Map<String, Object> arguments) {
-        return this.provider.saveKey(target, key(arguments)).thenApply(saved ->
-                "Success. The OpenRouter token has been " + this.done + " for account type [" + target.accountType() + "].");
-    }
-
-    private String key(Map<String, Object> arguments) {
-        return ToolArguments.text(arguments, this.keyArgument);
+    CompletableFuture<String> run(ToolCaller caller, ToolCaller target, String provider) {
+        return this.question.ask(caller, target, provider).thenApply(saved -> saved
+                ? "Success. The person typed the token for " + provider + " and it was saved for account type [" + target.accountType() + "]."
+                + (KeyQuestion.isServerSetting(target, provider) ? " It counts after the server started again." : "")
+                : "Failed: the person cancelled or did not answer in time. Nothing was changed.");
     }
 }

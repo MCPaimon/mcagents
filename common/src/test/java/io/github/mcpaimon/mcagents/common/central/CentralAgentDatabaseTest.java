@@ -49,6 +49,6 @@ class CentralAgentDatabaseTest {
         database.close().join();
 
         assertEquals(List.of("POST /api/mcagents/accounts",
-                "DELETE /api/mcagents/accounts?account_type=player&account_uuid=" + account.uuid()), this.calls);
+                "DELETE /api/mcagents/accounts?account_type=player&account_uuid=" + account.uuid() + "&platform_id=1"), this.calls);
     }
 }

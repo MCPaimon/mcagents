@@ -6,12 +6,12 @@ tags:
   - area/architecture
 related:
   - "[[module-structure]]"
-  - "[[0001-openrouter-only-ai-platform]]"
+  - "[[0012-ai-providers]]"
   - "[[0007-shared-code-from-mclibs]]"
 source-paths:
   - common/src/main/java/io/github/mcpaimon/mcagents/common/
   - bukkit/src/main/java/io/github/mcpaimon/mcagents/bukkit/
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Provider Scope
@@ -22,8 +22,9 @@ MCAgents is a provider, not a place to talk to an AI from.
 
 - It owns AI connectivity, the tool registry and prompt caching.
 - It does not own a conversation, a chat mode, conversation memory, or any command that sends a prompt. Those belong to the plugin that owns the feature, such as MCAgentsChat.
-- The `/agents` command has `token`, `model` and `confirm`, beside the version check. A subcommand that talks to the AI is a design error. ^agents-command-scope
-- OpenRouter is the only AI platform ([[0001-openrouter-only-ai-platform]]). The provider registers it on first use, and every account, session, model and log hangs off it, so no caller selects a platform. Models stay configurable because OpenRouter serves many of them behind one endpoint.
+- The `/agents` command has `token`, `model`, `provider`, `mode`, `confirm` and `deny`, beside the version check. `ask` and `chat` come from `AgentCommands` of MCLibs, and MCAgentsChat runs them. MCAgents itself sends no prompt. ^agents-command-scope
+- OpenRouter is always there, and an operator can add providers that speak chat completions ([[0012-ai-providers]]). The name of a model selects the provider, so a caller passes no platform.
+- The mode of a player lives here and counts for every plugin ([[0011-agent-mode-of-a-player]]).
 
 ## The Provider and the AgentService
 
@@ -31,7 +32,7 @@ MCAgents is a provider, not a place to talk to an AI from.
 
 - A plugin that asks an agent or adds a tool uses `AgentService` and compiles against MCLibs only. `MCAgentsProvider` adds the functions for stored keys, models, saving prompts and the central server's agent, and needs `mcagents-common`. The parts behind it have no stable names.
 - `hasKey` tells whether a key exists. No function returns a key an account stored.
-- `send` runs on the key in the request, or on the caller's own key when that is blank. `ToolCaller.SERVER` runs on `agents.token`. The future fails when no key pays or the AI cannot answer; it never returns an error as the answer.
+- `send` runs on the key in the request, or on the caller's own key when that is blank. `ToolCaller.SERVER` runs on `agents.token` for OpenRouter. The future fails when no key pays or the AI cannot answer; it never returns an error as the answer.
 - `resolveCredential` reports whether a key exists and never the key. `token()` returns the server's key, for the plugins whose `agents` block says `global`.
 - `registerTool` replaces a tool of the same name, so a reloaded plugin leaves no stale tool.
 - `MCAgentsProviderTest` pins this contract against a local HTTP server.

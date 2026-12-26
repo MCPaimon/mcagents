@@ -20,18 +20,24 @@ public final class AgentsCommand implements TabExecutor {
 
     private final TokenSubcommand token;
     private final ModelSubcommand model;
+    private final ModeSubcommand mode;
+    private final ProviderSubcommand provider;
     private final ConfirmSubcommand confirm;
+    private final DenySubcommand deny;
 
     /**
      * Creates the command.
      *
-     * @param provider Keeps the models and the waiting tool calls.
+     * @param provider Keeps the providers, the models, the modes and the waiting tool calls.
      * @param question Asks a player for a key.
      */
     public AgentsCommand(MCAgentsProvider provider, KeyQuestion question) {
         this.token = new TokenSubcommand(question);
         this.model = new ModelSubcommand(provider);
+        this.mode = new ModeSubcommand(provider);
+        this.provider = new ProviderSubcommand(provider);
         this.confirm = new ConfirmSubcommand(provider);
+        this.deny = new DenySubcommand(provider);
     }
 
     @Override
@@ -44,12 +50,27 @@ public final class AgentsCommand implements TabExecutor {
         switch (args.length == 0 ? "" : args[0].toLowerCase(Locale.ROOT)) {
             case "token" -> {
                 if (Permissions.check(sender, Permissions.COMMAND_TOKEN)) {
-                    this.token.run(sender, args);
+                    this.token.run(sender, caller, args);
                 }
             }
             case "model" -> {
                 if (Permissions.check(sender, Permissions.COMMAND_MODEL)) {
                     this.model.run(sender, caller, args);
+                }
+            }
+            case "mode" -> {
+                if (Permissions.check(sender, Permissions.COMMAND_MODE)) {
+                    this.mode.run(sender, caller, args);
+                }
+            }
+            case "provider" -> {
+                if (Permissions.check(sender, Permissions.COMMAND_PROVIDER)) {
+                    this.provider.run(sender, args);
+                }
+            }
+            case "deny" -> {
+                if (Permissions.check(sender, Permissions.COMMAND_CONFIRM)) {
+                    this.deny.run(sender, caller, args);
                 }
             }
             case "confirm" -> {
@@ -65,13 +86,26 @@ public final class AgentsCommand implements TabExecutor {
     private static void usage(CommandSender sender) {
         sender.sendMessage(ChatColor.YELLOW + "--- MCAgents ---");
         if (sender.hasPermission(Permissions.COMMAND_TOKEN)) {
-            sender.sendMessage(ChatColor.WHITE + "/agents token set - Store your own OpenRouter API key");
+            sender.sendMessage(ChatColor.WHITE + "/agents token set [provider] - Store your own API key");
         }
         if (sender.hasPermission(Permissions.COMMAND_MODEL)) {
-            sender.sendMessage(ChatColor.WHITE + "/agents model set <openrouter model> - Choose the OpenRouter model that answers you");
+            sender.sendMessage(ChatColor.WHITE + "/agents model set <model> - Choose the model that answers you");
+        }
+        if (sender.hasPermission(Permissions.ADMIN_MODEL)) {
+            sender.sendMessage(ChatColor.WHITE + "/agents model add <model> - Register an OpenRouter model, or <provider>:<model>");
+        }
+        if (sender.hasPermission(Permissions.COMMAND_PROVIDER)) {
+            sender.sendMessage(ChatColor.WHITE + "/agents provider list - Show the AI providers");
+        }
+        if (sender.hasPermission(Permissions.ADMIN_PROVIDER)) {
+            sender.sendMessage(ChatColor.WHITE + "/agents provider add <name> <url> - Add an AI provider");
+        }
+        if (sender.hasPermission(Permissions.COMMAND_MODE)) {
+            sender.sendMessage(ChatColor.WHITE + "/agents mode <agentic|filter|manual> - Choose how often the AI asks you: never, before dangerous tools, or always");
         }
         if (sender.hasPermission(Permissions.COMMAND_CONFIRM)) {
             sender.sendMessage(ChatColor.WHITE + "/agents confirm <code> - Run a tool the AI wants to use for you");
+            sender.sendMessage(ChatColor.WHITE + "/agents deny <code> - Refuse it");
         }
         if (sender.hasPermission(Permissions.COMMAND_VERSION)) {
             sender.sendMessage(ChatColor.WHITE + "/agents version check - Check for a newer version");
@@ -90,13 +124,25 @@ public final class AgentsCommand implements TabExecutor {
         if (sender.hasPermission(Permissions.COMMAND_MODEL)) {
             subcommands.add("model");
         }
+        if (sender.hasPermission(Permissions.COMMAND_MODE)) {
+            subcommands.add("mode");
+        }
+        if (sender.hasPermission(Permissions.COMMAND_PROVIDER)) {
+            subcommands.add("provider");
+        }
         List<String> suggestions = List.of();
         if (args.length == 1) {
             suggestions = sender.hasPermission(Permissions.COMMAND_CONFIRM)
-                    ? Stream.concat(subcommands.stream(), Stream.of("confirm")).toList() : subcommands;
+                    ? Stream.concat(subcommands.stream(), Stream.of("confirm", "deny")).toList() : subcommands;
         } else if (subcommands.contains(args[0].toLowerCase(Locale.ROOT))) {
-            if (args.length == 2) {
-                suggestions = List.of("set");
+            if (args[0].equalsIgnoreCase("mode")) {
+                suggestions = args.length == 2 ? ModeSubcommand.modes() : List.of();
+            } else if (args[0].equalsIgnoreCase("provider")) {
+                suggestions = args.length != 2 ? List.of()
+                        : sender.hasPermission(Permissions.ADMIN_PROVIDER) ? List.of("list", "add") : List.of("list");
+            } else if (args.length == 2) {
+                suggestions = args[0].equalsIgnoreCase("model") && sender.hasPermission(Permissions.ADMIN_MODEL)
+                        ? List.of("set", "add") : List.of("set");
             } else if (args.length == 3 && args[0].equalsIgnoreCase("model") && args[1].equalsIgnoreCase("set")) {
                 suggestions = this.model.models();
             }

@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.bukkit.settings.SecretQuestion;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
@@ -8,6 +9,7 @@ import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
 import io.github.mcpaimon.mcagents.common.tool.ToolConfirmations;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
+import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.junit.jupiter.api.AfterEach;
@@ -15,22 +17,27 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 import org.junit.jupiter.api.io.TempDir;
+import org.mockito.MockedStatic;
 
-import java.lang.reflect.Proxy;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.BlockingQueue;
-import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.logging.Logger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.when;
 
-/** A key typed in the chat is stored and reaches nobody else. */
+/** A key typed in the chat is stored for the account it was asked for. */
 @Timeout(20)
 class KeyQuestionTest {
 
@@ -40,19 +47,14 @@ class KeyQuestionTest {
     Path folder;
 
     private final UUID uuid = UUID.randomUUID();
-    private final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
-    private final Player player = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[]{Player.class},
-            (self, method, arguments) -> {
-                if (method.getName().equals("sendMessage")) {
-                    this.messages.add(String.valueOf(arguments[0]));
-                }
-                return method.getName().equals("getUniqueId") ? this.uuid : null;
-            });
+    private final Map<String, Object> settings = new HashMap<>();
+    private final Player player = mock(Player.class);
     private MCAgentsProvider provider;
     private KeyQuestion question;
 
     @BeforeEach
     void open() {
+        when(this.player.getUniqueId()).thenReturn(this.uuid);
         Logger logger = Logger.getLogger("test");
         this.provider = MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("a.db").toString()),
                 "a secret", new ProviderSettings(null, "", Map.of(), 1, 1),
@@ -60,7 +62,7 @@ class KeyQuestionTest {
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
                 new PromptRegistry(logger, Optional::empty, prompt -> { }), logger);
-        this.question = new KeyQuestion(this.provider);
+        this.question = new KeyQuestion(this.provider, this.settings::put);
     }
 
     @AfterEach
@@ -68,38 +70,46 @@ class KeyQuestionTest {
         this.provider.close().join();
     }
 
-    private AsyncPlayerChatEvent say(String text) {
-        AsyncPlayerChatEvent event = new AsyncPlayerChatEvent(true, this.player, text, Set.of());
-        this.question.onChat(event);
-        return event;
+    private void say(String text) {
+        SecretQuestion.INSTANCE.onChat(new AsyncPlayerChatEvent(true, this.player, text, Set.of()));
+    }
+
+    private CompletableFuture<Boolean> ask(ToolCaller target) {
+        try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(() -> Bukkit.getPlayer(this.uuid)).thenReturn(this.player);
+            return this.question.ask(ToolCaller.player(this.uuid), target, "");
+        }
     }
 
     private boolean hasKey() {
-        return this.provider.hasKey(ToolCaller.player(this.uuid)).join();
+        return this.provider.hasKey(ToolCaller.player(this.uuid), "").join();
     }
 
     @Test
-    void onlyTheMessageAfterTheQuestionIsTaken() throws InterruptedException {
-        assertFalse(say(KEY).isCancelled());
-        assertFalse(hasKey());
-
-        this.question.ask(this.player);
-        this.messages.take();
-        AsyncPlayerChatEvent answer = say(KEY);
-        assertTrue(answer.isCancelled());
-        assertFalse(answer.getMessage().contains(KEY));
-        assertTrue(this.messages.take().contains("has been saved"));
+    void aTypedKeyIsStored() {
+        CompletableFuture<Boolean> saved = ask(ToolCaller.player(this.uuid));
+        say(KEY);
+        assertTrue(saved.join());
         assertTrue(hasKey());
-        assertFalse(say("hello").isCancelled());
+        assertTrue(this.settings.isEmpty());
     }
 
     @Test
     void anOrdinaryWordAndCancelStoreNothing() {
-        for (String text : new String[]{"cancel", "hello"}) {
-            this.question.ask(this.player);
-            assertTrue(say(text).isCancelled());
-        }
-        assertEquals(4, this.messages.size());
+        CompletableFuture<Boolean> cancelled = ask(ToolCaller.player(this.uuid));
+        say("cancel");
+        assertFalse(cancelled.join());
+        CompletableFuture<Boolean> word = ask(ToolCaller.player(this.uuid));
+        say("hello");
+        assertThrows(CompletionException.class, word::join);
         assertFalse(hasKey());
+    }
+
+    @Test
+    void theKeyOfTheServerIsASetting() {
+        CompletableFuture<Boolean> saved = ask(ToolCaller.SERVER);
+        say(KEY);
+        assertTrue(saved.join());
+        assertEquals(Map.of("agents.token", KEY), this.settings);
     }
 }

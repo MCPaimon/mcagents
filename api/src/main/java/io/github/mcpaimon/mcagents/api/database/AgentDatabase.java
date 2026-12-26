@@ -25,6 +25,9 @@ public interface AgentDatabase {
      */
     CompletableFuture<Integer> platformId(String name, String url);
 
+    /** {@return a future holding every stored platform} */
+    CompletableFuture<List<AiPlatform>> platforms();
+
     /**
      * Adds a model unless the platform already has it.
      *
@@ -77,7 +80,24 @@ public interface AgentDatabase {
      * @param account The account.
      * @return A future holding the model, empty when the account chose none.
      */
-    CompletableFuture<Optional<String>> selectedModel(Account account);
+    CompletableFuture<Optional<SelectedModel>> selectedModel(Account account);
+
+    /**
+     * Saves how often an account is asked before a tool runs.
+     *
+     * @param account The account.
+     * @param mode    The mode.
+     * @return A future that completes once it is stored.
+     */
+    CompletableFuture<Void> saveMode(Account account, AgentMode mode);
+
+    /**
+     * Reads how often an account is asked before a tool runs.
+     *
+     * @param account The account.
+     * @return A future holding the mode, empty when the account chose none.
+     */
+    CompletableFuture<Optional<AgentMode>> mode(Account account);
 
     /**
      * Saves a finished conversation.

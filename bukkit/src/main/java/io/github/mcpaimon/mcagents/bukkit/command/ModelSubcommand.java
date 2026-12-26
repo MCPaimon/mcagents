@@ -2,13 +2,14 @@ package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.text.ErrorText;
+import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 
 import java.util.List;
 
-/** {@code /agents model set <model>}: chooses the model that answers the sender. */
+/** {@code /agents model set <model>} chooses the model that answers the sender, and {@code add} registers one. */
 final class ModelSubcommand {
 
     private final MCAgentsProvider provider;
@@ -25,8 +26,14 @@ final class ModelSubcommand {
     }
 
     void run(CommandSender sender, ToolCaller caller, String[] args) {
+        if (args.length == 3 && args[1].equalsIgnoreCase("add")) {
+            if (Permissions.check(sender, Permissions.ADMIN_MODEL)) {
+                add(sender, args[2]);
+            }
+            return;
+        }
         if (args.length < 3 || !args[1].equalsIgnoreCase("set")) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents model set <openrouter model>");
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents model <set|add> <model>");
             listModels(sender);
             return;
         }
@@ -39,10 +46,21 @@ final class ModelSubcommand {
         }
         this.provider.selectModel(caller, model).whenComplete((selected, error) -> {
             if (error == null) {
-                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Active OpenRouter model successfully set to: " + model);
+                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Active model successfully set to: " + model);
                 refresh();
             } else {
                 sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Failed to set the model. " + ErrorText.of(error));
+            }
+        });
+    }
+
+    private void add(CommandSender sender, String model) {
+        this.provider.addModel(model).whenComplete((added, error) -> {
+            if (error == null) {
+                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Model registered: " + model);
+                refresh();
+            } else {
+                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Could not register the model. " + ErrorText.of(error));
             }
         });
     }

@@ -123,8 +123,7 @@ final class OpenRouterTransport {
         return "Authentication failed (HTTP " + status + "): the AI provider rejected the API token"
                 + (detail.isBlank() ? "" : " (\"" + detail + "\")")
                 + ". The key is missing, invalid, or expired. Set a valid one with"
-                + " '/agents token set', or update 'agents.token' in config.yml"
-                + " for anything running as the server.";
+                + " '/agents token set', in the console for anything running as the server.";
     }
 
     /** Finds the message in an error reply, or falls back on the start of the raw text. */

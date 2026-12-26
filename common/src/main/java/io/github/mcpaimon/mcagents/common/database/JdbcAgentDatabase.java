@@ -6,6 +6,9 @@ import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.common.MCLibsProvider;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
+import io.github.mcpaimon.mcagents.api.database.AiPlatform;
+import io.github.mcpaimon.mcagents.api.database.SelectedModel;
 import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
 
@@ -118,6 +121,12 @@ public final class JdbcAgentDatabase implements AgentDatabase {
     }
 
     @Override
+    public CompletableFuture<List<AiPlatform>> platforms() {
+        return run(connection -> select(connection, "SELECT id, display_name, url FROM ai_platforms ORDER BY id",
+                row -> new AiPlatform(row.getInt(1), row.getString(2), row.getString(3))));
+    }
+
+    @Override
     public CompletableFuture<Void> addModel(int platformId, String model) {
         return write(null, this.dialect.insertIfAbsent("ai_models", "platform_id", "model_id"), platformId, model);
     }
@@ -149,9 +158,22 @@ public final class JdbcAgentDatabase implements AgentDatabase {
     }
 
     @Override
-    public CompletableFuture<Optional<String>> selectedModel(Account account) {
-        return first("SELECT model_id FROM ai_account_active_session" + OF_ACCOUNT, row -> row.getString(1),
+    public CompletableFuture<Optional<SelectedModel>> selectedModel(Account account) {
+        return first("SELECT platform_id, model_id FROM ai_account_active_session" + OF_ACCOUNT,
+                row -> new SelectedModel(row.getInt(1), row.getString(2)),
                 account.type(), this.dialect.uuid(account));
+    }
+
+    @Override
+    public CompletableFuture<Void> saveMode(Account account, AgentMode mode) {
+        return write(account, this.dialect.upsert("ai_account_mode", List.of("account_type", "account_uuid"), List.of("agent_mode")),
+                account.type(), this.dialect.uuid(account), mode.key());
+    }
+
+    @Override
+    public CompletableFuture<Optional<AgentMode>> mode(Account account) {
+        return first("SELECT agent_mode FROM ai_account_mode" + OF_ACCOUNT, row -> row.getString(1),
+                account.type(), this.dialect.uuid(account)).thenApply(stored -> stored.flatMap(AgentMode::of));
     }
 
     @Override

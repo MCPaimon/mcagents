@@ -1,82 +1,91 @@
 package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
-import io.github.mcengine.mclibs.common.text.ErrorText;
+import io.github.mcengine.mclibs.bukkit.settings.SecretQuestion;
+import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
-import org.bukkit.ChatColor;
-import org.bukkit.entity.Player;
-import org.bukkit.event.EventHandler;
-import org.bukkit.event.EventPriority;
-import org.bukkit.event.Listener;
-import org.bukkit.event.player.AsyncPlayerChatEvent;
-import org.bukkit.event.player.PlayerQuitEvent;
 
-import java.util.Set;
-import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.function.BiConsumer;
 
 /**
- * Takes a player's API key from their next chat message. The server logs every
- * command, and a cancelled chat message reaches neither the log nor a player.
+ * Has a person type an API key in the chat and stores it. The key reaches no other player, no log and
+ * no AI.
  */
-public final class KeyQuestion implements Listener {
+public final class KeyQuestion {
 
     /** Shorter than any key, so a word of an ordinary chat is not stored as one. */
     private static final int MIN_LENGTH = 16;
+    private static final String SERVER_KEY = "agents.token";
 
     private final MCAgentsProvider provider;
-    private final Set<UUID> asked = ConcurrentHashMap.newKeySet();
+    private final BiConsumer<String, Object> settings;
 
     /**
      * Creates the question.
      *
-     * @param provider Stores the keys.
+     * @param provider Stores the keys of accounts.
+     * @param settings Saves a setting; the OpenRouter key of the server is one.
      */
-    public KeyQuestion(MCAgentsProvider provider) {
+    public KeyQuestion(MCAgentsProvider provider, BiConsumer<String, Object> settings) {
         this.provider = provider;
-    }
-
-    void ask(Player player) {
-        this.asked.add(player.getUniqueId());
-        player.sendMessage(ChatColor.YELLOW + "[MCAgents] Type your OpenRouter API key in the chat."
-                + " Your next message is taken as the key and nobody else sees it. Type 'cancel' to stop.");
+        this.settings = settings;
     }
 
     /**
-     * Claims the answer before any other plugin reads the message.
+     * Asks a person for a key.
      *
-     * @param event The chat message.
+     * @param person Who types it.
+     * @param target The account the key is for. {@link #isServerSetting Some} count after a restart.
+     * @param provider The name of the AI provider; blank for OpenRouter.
+     * @return A future holding whether a key was stored, so false when they cancelled or gave no
+     *         answer. It fails when there is no such provider, they typed no key or it could not be stored.
      */
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onChat(AsyncPlayerChatEvent event) {
-        if (!this.asked.remove(event.getPlayer().getUniqueId())) {
-            return;
+    public CompletableFuture<Boolean> ask(ToolCaller person, ToolCaller target, String provider) {
+        if (nameOf(provider).equals(AiPlatform.OPENROUTER)) {
+            return askFor(person, target, provider);
         }
-        event.setCancelled(true);
-        Player player = event.getPlayer();
-        String key = event.getMessage().trim();
-        event.setMessage("(hidden)");
-        if (key.equalsIgnoreCase("cancel")) {
-            player.sendMessage(ChatColor.YELLOW + "[MCAgents] No key was changed.");
-            return;
-        }
-        if (key.length() < MIN_LENGTH) {
-            player.sendMessage(ChatColor.RED + "[MCAgents] That is no API key, so nothing was saved. Type /agents token set to try again.");
-            return;
-        }
-        this.provider.saveKey(ToolCaller.player(player.getUniqueId()), key).whenComplete((saved, error) ->
-                player.sendMessage(error == null
-                        ? ChatColor.GREEN + "[MCAgents] Your OpenRouter API key has been saved."
-                        : ChatColor.RED + "[MCAgents] Error: Failed to save the key. " + ErrorText.of(error)));
+        // Looked up first, so nobody types a key for a provider that is not there.
+        return this.provider.hasKey(target, provider).thenCompose(known -> askFor(person, target, provider));
     }
 
     /**
-     * Forgets a player who left without an answer.
+     * Tells whether a key is a setting of the server, which counts after a restart.
      *
-     * @param event The event.
+     * @param target   The account the key is for.
+     * @param provider The name of the AI provider; blank for OpenRouter.
+     * @return True for the OpenRouter key of the server.
      */
-    @EventHandler
-    public void onQuit(PlayerQuitEvent event) {
-        this.asked.remove(event.getPlayer().getUniqueId());
+    public static boolean isServerSetting(ToolCaller target, String provider) {
+        return target.isServer() && nameOf(provider).equals(AiPlatform.OPENROUTER);
+    }
+
+    /**
+     * Names a provider.
+     *
+     * @param provider What was typed; blank for OpenRouter.
+     * @return The name.
+     */
+    public static String nameOf(String provider) {
+        return provider.isBlank() ? AiPlatform.OPENROUTER : provider.trim().toLowerCase(Locale.ROOT);
+    }
+
+    private CompletableFuture<Boolean> askFor(ToolCaller person, ToolCaller target, String provider) {
+        String whose = person.equals(target) ? "your API key for " + nameOf(provider)
+                : "the " + nameOf(provider) + " API key of " + target.accountType() + " " + target.accountUuid();
+        return SecretQuestion.INSTANCE.ask(person, whose).thenCompose(answer -> {
+            if (answer.isEmpty()) {
+                return CompletableFuture.completedFuture(false);
+            }
+            if (answer.get().length() < MIN_LENGTH) {
+                return CompletableFuture.failedFuture(new IllegalArgumentException("That is no API key, so nothing was saved."));
+            }
+            if (isServerSetting(target, provider)) {
+                this.settings.accept(SERVER_KEY, answer.get());
+                return CompletableFuture.completedFuture(true);
+            }
+            return this.provider.saveKey(target, provider, answer.get()).thenApply(saved -> true);
+        });
     }
 }

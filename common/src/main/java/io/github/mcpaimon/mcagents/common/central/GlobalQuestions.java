@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.common.central;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcpaimon.mcagents.common.AiPlatforms;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
 import io.github.mcpaimon.mcagents.common.account.ApiKeyResolver;
@@ -12,7 +13,7 @@ import java.util.concurrent.CompletableFuture;
 public final class GlobalQuestions {
 
     private final GlobalAgent agent;
-    private final ProviderSettings settings;
+    private final AiPlatforms platforms;
     private final AccountStore accounts;
     private final ApiKeyResolver keys;
 
@@ -20,13 +21,13 @@ public final class GlobalQuestions {
      * Creates the questions.
      *
      * @param agent    The agent; null when the storage is not the central server.
-     * @param settings The API address.
+     * @param platforms The provider of each model.
      * @param accounts The model of each caller.
      * @param keys     The key each caller spends.
      */
-    public GlobalQuestions(GlobalAgent agent, ProviderSettings settings, AccountStore accounts, ApiKeyResolver keys) {
+    public GlobalQuestions(GlobalAgent agent, AiPlatforms platforms, AccountStore accounts, ApiKeyResolver keys) {
         this.agent = agent;
-        this.settings = settings;
+        this.platforms = platforms;
         this.accounts = accounts;
         this.keys = keys;
     }
@@ -50,9 +51,14 @@ public final class GlobalQuestions {
         if (!available()) {
             return CompletableFuture.failedFuture(new IllegalStateException("There is no central server to ask."));
         }
-        String apiUrl = this.settings.isCustomUrl() ? this.settings.url() : null;
-        return this.keys.resolve(caller).thenCompose(key -> key.isBlank()
-                ? CompletableFuture.completedFuture("Error: " + AgentRunner.NO_KEY)
-                : this.accounts.model(caller).thenCompose(model -> this.agent.ask(question, key, model, apiUrl, includeLogs)));
+        return this.accounts.model(caller).thenCompose(this.platforms::resolve).thenCompose(target ->
+                this.keys.resolve(caller, target.platform()).thenCompose(key -> key.isBlank()
+                        ? CompletableFuture.completedFuture("Error: " + AgentRunner.noKey(target.platform()))
+                        : this.agent.ask(question, key, target.model(), apiUrl(target), includeLogs)));
+    }
+
+    private static String apiUrl(AiPlatforms.Target target) {
+        String url = target.platform().url();
+        return ProviderSettings.DEFAULT_URL.equals(url) ? null : url;
     }
 }

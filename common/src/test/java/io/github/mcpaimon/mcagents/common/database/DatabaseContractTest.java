@@ -5,6 +5,9 @@ import com.zaxxer.hikari.HikariDataSource;
 import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
+import io.github.mcpaimon.mcagents.api.database.AiPlatform;
+import io.github.mcpaimon.mcagents.api.database.SelectedModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -46,6 +49,7 @@ class DatabaseContractTest {
     @Test
     void aPlatformIsFoundAgain() {
         assertEquals(this.platform, this.database.platformId("openrouter", "https://elsewhere").join());
+        assertEquals(List.of(new AiPlatform(this.platform, "openrouter", "https://openrouter.ai/api/v1")), this.database.platforms().join());
     }
 
     @Test
@@ -72,7 +76,16 @@ class DatabaseContractTest {
         assertTrue(this.database.selectedModel(this.account).join().isEmpty());
         this.database.selectModel(this.account, this.platform, "a/one").join();
         this.database.selectModel(this.account, this.platform, "b/two").join();
-        assertEquals("b/two", this.database.selectedModel(this.account).join().orElseThrow());
+        assertEquals(new SelectedModel(this.platform, "b/two"), this.database.selectedModel(this.account).join().orElseThrow());
+    }
+
+    @Test
+    void choosingAModeReplacesTheEarlierOne() {
+        assertTrue(this.database.mode(this.account).join().isEmpty());
+        this.database.saveMode(this.account, AgentMode.MANUAL).join();
+        this.database.saveMode(this.account, AgentMode.AGENTIC).join();
+        assertEquals(AgentMode.AGENTIC, this.database.mode(this.account).join().orElseThrow());
+        assertTrue(this.database.mode(new Account("player", UUID.randomUUID())).join().isEmpty());
     }
 
     @Test

@@ -10,7 +10,7 @@ source-paths:
   - wiki/
   - README.md
   - TOOL_CREATOR.md
-updated: 2026-12-24
+updated: 2026-12-26
 ---
 
 # Wiki Pages
@@ -23,7 +23,7 @@ The `wiki/` folder holds the human documentation, one page per topic. `README.md
 |---|---|
 | `wiki/README.md` | Page index and the release log table (one row per version). |
 | `wiki/installation.md` | Module map, which jar to install, build and publishing. |
-| `wiki/configuration.md` | `config.yml`: the `agents` block, OpenRouter models, key encryption, database backends, the central API server, the Tables section. |
+| `wiki/configuration.md` | the settings: the `agents` block, models, key encryption, database backends, the central API server, the Tables section. |
 | `wiki/keys.md` | Whose API key a request spends. |
 | `wiki/commands.md` | The `/agents` subcommands and the permission nodes. |
 | `wiki/tools.md` | Built-in AI tools, custom tools, tool permissions, the staged tool workflow, prompt caching. |

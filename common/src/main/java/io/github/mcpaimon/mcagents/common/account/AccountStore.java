@@ -2,19 +2,21 @@ package io.github.mcpaimon.mcagents.common.account;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
-import io.github.mcpaimon.mcagents.common.OpenRouterPlatform;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
+import io.github.mcpaimon.mcagents.api.database.AiPlatform;
+import io.github.mcpaimon.mcagents.common.AiPlatforms;
 
 import java.util.concurrent.CompletableFuture;
 
 /**
- * What is stored about each account: its API key, always encrypted, the model it
- * chose and its finished conversations.
+ * What is stored about each account: its API keys, always encrypted, the model and
+ * the mode it chose and its finished conversations.
  */
 public final class AccountStore {
 
     private final AgentDatabase database;
     private final TokenCipher cipher;
-    private final OpenRouterPlatform platform;
+    private final AiPlatforms platforms;
     private final String defaultModel;
 
     /**
@@ -22,43 +24,44 @@ public final class AccountStore {
      *
      * @param database     Where the accounts are kept.
      * @param cipher       Encrypts every key on its way in.
-     * @param platform     The platform the rows belong to.
+     * @param platforms    The AI providers.
      * @param defaultModel The model of an account that chose none.
      */
-    public AccountStore(AgentDatabase database, TokenCipher cipher, OpenRouterPlatform platform, String defaultModel) {
+    public AccountStore(AgentDatabase database, TokenCipher cipher, AiPlatforms platforms, String defaultModel) {
         this.database = database;
         this.cipher = cipher;
-        this.platform = platform;
+        this.platforms = platforms;
         this.defaultModel = defaultModel;
     }
 
     /**
-     * Saves an account's API key, replacing the earlier one.
+     * Saves an account's API key for a provider, replacing the earlier one.
      *
      * @param caller The account.
+     * @param provider The name of the provider.
      * @param key    The key; blank removes it.
      * @return A future that completes once it is stored. It fails when the key
      *         holds characters no key has.
      */
-    public CompletableFuture<Void> saveKey(ToolCaller caller, String key) {
+    public CompletableFuture<Void> saveKey(ToolCaller caller, String provider, String key) {
         if (!key.isBlank() && !ApiKeys.isUsable(key)) {
             return CompletableFuture.failedFuture(new IllegalArgumentException(
                     "The API key holds a space or a character that no key has. Copy it again."));
         }
-        return Accounts.with(caller, account -> this.platform.id()
-                .thenCompose(id -> this.database.saveKey(account, id, this.cipher.encrypt(key, account, id))));
+        return Accounts.with(caller, account -> this.platforms.named(provider).thenCompose(platform ->
+                this.database.saveKey(account, platform.id(), this.cipher.encrypt(key, account, platform.id()))));
     }
 
     /**
-     * Reads the API key an account stored.
+     * Reads the API key an account stored for a provider.
      *
      * @param caller The account.
+     * @param platform The provider.
      * @return A future holding the key, blank when none is stored.
      */
-    public CompletableFuture<String> storedKey(ToolCaller caller) {
-        return Accounts.with(caller, account -> this.platform.id()
-                .thenCompose(id -> this.database.key(account, id)
-                        .thenApply(key -> key.map(stored -> this.cipher.decrypt(stored, account, id)).orElse(""))));
+    public CompletableFuture<String> storedKey(ToolCaller caller, AiPlatform platform) {
+        return Accounts.with(caller, account -> this.database.key(account, platform.id())
+                .thenApply(key -> key.map(stored -> this.cipher.decrypt(stored, account, platform.id())).orElse("")));
     }
 
     /**
@@ -69,8 +72,8 @@ public final class AccountStore {
      * @return A future that completes once it is stored.
      */
     public CompletableFuture<Void> selectModel(ToolCaller caller, String model) {
-        return Accounts.with(caller, account -> this.platform.id()
-                .thenCompose(id -> this.database.selectModel(account, id, model)));
+        return Accounts.with(caller, account -> this.platforms.resolve(model).thenCompose(target ->
+                this.database.selectModel(account, target.platform().id(), target.model())));
     }
 
     /**
@@ -80,7 +83,35 @@ public final class AccountStore {
      * @return A future holding the model it chose, or the server default.
      */
     public CompletableFuture<String> model(ToolCaller caller) {
-        return Accounts.with(caller, this.database::selectedModel).thenApply(model -> model.orElse(this.defaultModel));
+        return Accounts.with(caller, this.database::selectedModel).thenCompose(selected -> selected.isPresent()
+                ? this.platforms.name(selected.get()) : CompletableFuture.completedFuture(this.defaultModel));
+    }
+
+    /**
+     * Chooses how often a player is asked before the AI uses a tool.
+     *
+     * @param caller The player.
+     * @param mode   The mode.
+     * @return A future that completes once it is stored. It fails for a caller that is no player.
+     */
+    public CompletableFuture<Void> saveMode(ToolCaller caller, AgentMode mode) {
+        if (caller.playerUuid().isEmpty()) {
+            return CompletableFuture.failedFuture(new IllegalArgumentException("Only a player has an agent mode."));
+        }
+        return Accounts.with(caller, account -> this.database.saveMode(account, mode));
+    }
+
+    /**
+     * Gets how often a caller is asked before the AI uses a tool.
+     *
+     * @param caller The caller.
+     * @return A future holding the mode a player chose, and the default for anyone else.
+     */
+    public CompletableFuture<AgentMode> mode(ToolCaller caller) {
+        if (caller.playerUuid().isEmpty()) {
+            return CompletableFuture.completedFuture(AgentMode.DEFAULT);
+        }
+        return Accounts.with(caller, this.database::mode).thenApply(mode -> mode.orElse(AgentMode.DEFAULT));
     }
 
     /**
@@ -93,7 +124,7 @@ public final class AccountStore {
      * @return A future that completes once it is stored.
      */
     public CompletableFuture<Void> log(ToolCaller caller, String model, String transcript, int totalTokens) {
-        return Accounts.with(caller, account -> this.platform.id()
-                .thenCompose(id -> this.database.addLog(account, id, model, ApiKeys.mask(transcript), totalTokens)));
+        return Accounts.with(caller, account -> this.platforms.resolve(model).thenCompose(target ->
+                this.database.addLog(account, target.platform().id(), target.model(), ApiKeys.mask(transcript), totalTokens)));
     }
 }

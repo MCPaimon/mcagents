@@ -4,7 +4,7 @@ description: How to write code in the mcagents bukkit module so it runs unchange
 metadata:
   tags: agents/skill area/bukkit
   related: "module-structure server-threading"
-  updated: "2026-12-24"
+  updated: "2026-12-26"
 ---
 
 # Bukkit Shared Core Skill
@@ -13,13 +13,13 @@ Produces a change in `bukkit/` that compiles against the Spigot API only and wor
 
 ## When to Use
 
-- You edit anything under `bukkit/`. It holds `MCAgentsLifecycle`, which the main class starts, the `/agents` command, the readers of `config.yml` and the JSON files, the events and the built-in tools.
+- You edit anything under `bukkit/`. It holds `MCAgentsLifecycle`, which the main class starts, the `/agents` command, the readers of `settings.yml` and the JSON files, the events and the built-in tools.
 
 ## Steps
 
 1. Use the Spigot API (`org.bukkit.*`) when it already does the job. No reflection for what the API exposes, and no Paper, Folia, `CraftBukkit` or NMS import.
 2. Prefer a `Listener` to a repeating task that polls state.
-3. Reach storage and the AI only through a function of `MCAgentsProvider`. Do not name `AgentDatabase`, `OpenRouterPlatform`, `SavedPrompts`, `AccountPrompts` or anything in `common.account`, `common.central`, `common.client`, `common.database` or `common.workflow`.
+3. Reach storage and the AI only through a function of `MCAgentsProvider`. Do not name `AgentDatabase`, `AiPlatforms`, `SavedPrompts`, `AccountPrompts` or anything in `common.account`, `common.central`, `common.client`, `common.database` or `common.workflow`.
 4. Wire a feature in `MCAgentsLifecycle#start`, before the provider is registered with the services manager. `stop` unregisters it and then closes the storage; keep that order.
 5. Add one JUnit test in `bukkit/src/test` for logic with a branch or a loop.
 6. Run `./gradlew build`.

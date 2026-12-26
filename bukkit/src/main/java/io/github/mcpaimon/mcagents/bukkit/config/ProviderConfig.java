@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** Reads what {@code config.yml} says about the AI: keys, models and limits. */
+/** Reads what the settings say about the AI: keys, models and limits. */
 public final class ProviderConfig {
 
     /** The model of every modality that names none. */
@@ -18,8 +18,9 @@ public final class ProviderConfig {
     static final String KEY_PLACEHOLDER = "openrouter_api_key";
     /** A key with any other character cannot be sent in a header. */
     private static final Pattern USABLE_KEY = Pattern.compile("[\\x21-\\x7E]+");
+    private static final Pattern OTHER_PROVIDER = Pattern.compile("[^/:]+:.+");
     static final int DEFAULT_ITERATIONS = 5;
-    static final int DEFAULT_WORKER_TIMEOUT = 120;
+    static final int DEFAULT_WORKER_TIMEOUT = 300;
 
     private ProviderConfig() {
     }
@@ -42,9 +43,10 @@ public final class ProviderConfig {
                 Math.max(0, config.getInt("worker_timeout", DEFAULT_WORKER_TIMEOUT)));
     }
 
-    /** Models are stored and compared in lower case. */
+    /** A model of OpenRouter is stored in lower case. Another provider, {@code provider:model}, may tell cases apart. */
     static String model(String written) {
-        return written.trim().toLowerCase(Locale.ROOT);
+        String model = written.trim();
+        return OTHER_PROVIDER.matcher(model).matches() ? model : model.toLowerCase(Locale.ROOT);
     }
 
     /** A number of at least 1, or {@code infinite}. */

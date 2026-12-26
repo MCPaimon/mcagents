@@ -4,6 +4,7 @@ import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.common.client.ModelAccess;
 import io.github.mcpaimon.mcagents.common.client.ModelClient;
 import io.github.mcpaimon.mcagents.common.client.ModelReply;
@@ -103,7 +104,7 @@ class AgentManagerTest {
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }), settings.maxIterations());
         AgentTask session = new AgentTask(new ModelAccess("https://openrouter.ai/api/v1", model, "key"),
-                new ToolCaller("player", "uuid"), prompt, null, () -> false);
+                new ToolCaller("player", "uuid"), AgentMode.FILTER, prompt, null, () -> false);
         return new AgentManager(client, workflow, settings, session, progress).run().join();
     }
 

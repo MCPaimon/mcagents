@@ -11,7 +11,7 @@ source-paths:
   - common/src/test/java/
   - bukkit/src/test/java/
   - tools/src/test/java/
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Test Suites
@@ -22,7 +22,7 @@ JUnit tests live in `tools`, `common` and `bukkit`. Run them with the commands i
 
 | Path | Tests |
 |---|---|
-| `common/src/test/java/io/github/mcpaimon/mcagents/common/` | `ArchitectureBoundaryTest`, `ProviderApiFileTest`, `DatabaseContractTest`, `SetupTest`, `SQLiteSharedAccountsTest`, `OpenRouterPlatformTest` |
+| `common/src/test/java/io/github/mcpaimon/mcagents/common/` | `ArchitectureBoundaryTest`, `ProviderApiFileTest`, `DatabaseContractTest`, `SetupTest`, `SQLiteSharedAccountsTest`, `AiPlatformsTest` |
 | `common/.../account/` | `ApiKeyResolverTest`, `AccountStoreTest` |
 | `common/.../central/` | `CentralAgentDatabaseTest`, `GlobalAgentTest` |
 | `common/.../tool/` | `ToolRegistryTest`, `ToolConfirmationsTest` |

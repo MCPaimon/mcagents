@@ -15,7 +15,7 @@ source-paths:
   - tools/
   - common/
   - bukkit/
-updated: 2026-12-25
+updated: 2026-12-26
 ---
 
 # Module Structure and Boundaries
@@ -26,12 +26,12 @@ updated: 2026-12-25
 
 | Module | Path | Publishes | Holds |
 |---|---|---|---|
-| api | `api/` | `mcagents-api` | `api.database.AgentDatabase`, the asynchronous storage contract. |
+| api | `api/` | `mcagents-api` | `api.database`: `AgentDatabase`, the asynchronous storage contract, and `AgentMode`, `AiPlatform` and `SelectedModel`. |
 | tools | `tools/` | no | `ToolAccess`, the permission rule of a tool, and `tools.agent`: the agent types and the `spawn_agent` and `finish_task` tools. |
 | common | `common/` | `mcagents-common` | `MCAgentsProvider` (the API) and the parts it hands over to: storage, accounts and keys, prompts, the tool and category registries, the AI client and the agent workflow. Depends on `api` and `tools`. |
-| bukkit | `bukkit/` | `mcagents-bukkit` | `MCAgentsLifecycle` (started by the main class), `bukkit.config`, `bukkit.storage` (JSON files), the `/agents` command, events and the built-in AI tools. Holds `plugin.yml` and `config.yml`, and builds the server jar. |
+| bukkit | `bukkit/` | `mcagents-bukkit` | `MCAgentsLifecycle` (started by the main class), `bukkit.config`, `bukkit.storage` (JSON files), the `/agents` command, events and the built-in AI tools. Holds `plugin.yml` and `settings.yml`, and builds the server jar. |
 
-`common` packages: `account` (`AccountStore`, `ApiKeyResolver`, `TokenCipher`), `prompt`, `tool`, `client` (OpenRouter), `workflow` (`AgentRunner`, `AgentManager`, `AgentWorkflow`), `central` (central server backend, `GlobalAgent` and `GlobalQuestions`) and `database` (`JdbcAgentDatabase` with `SqlDialect`, `MongoAgentDatabase`).
+`AiPlatforms` in the root package of `common` resolves a model name to its provider. `common` packages: `account` (`AccountStore`, `ApiKeyResolver`, `TokenCipher`), `prompt`, `tool`, `client` (chat completions), `workflow` (`AgentRunner`, `AgentManager`, `AgentWorkflow`), `central` (central server backend, `GlobalAgent` and `GlobalQuestions`) and `database` (`JdbcAgentDatabase` with `SqlDialect`, `MongoAgentDatabase`).
 
 ## Rules and Invariants
 
@@ -39,11 +39,11 @@ updated: 2026-12-25
 - `api`, `tools` and `common` stay pure Java. No Bukkit, Paper, Spigot or Folia type. A tool that needs the Spigot API lives in `bukkit`.
 - `MCAgentsProvider` is the API file and the only place where an API function is declared and documented. Each function calls one part and returns the answer. It has no loop, stream, cache, lock, log or storage call, and no getter for a part; `ProviderApiFileTest` enforces it ([[0008-one-api-file]]). ^provider-facade
 - `MCAgentsProviderFactory` connects the parts. `bukkit` calls only it and the provider, and gives it what it reads from files: `ProviderSettings`, `ToolRegistry`, `CategoryRegistry` and `PromptRegistry`.
-- `bukkit` never names `AgentDatabase`, `OpenRouterPlatform`, `SavedPrompts`, `AccountPrompts` or anything in `common.account`, `common.central`, `common.client`, `common.database` or `common.workflow`.
+- `bukkit` never names `AgentDatabase`, `AiPlatforms`, `SavedPrompts`, `AccountPrompts` or anything in `common.account`, `common.central`, `common.client`, `common.database` or `common.workflow`.
 - `ArchitectureBoundaryTest` fails the build when `bukkit` names one of them (see [[test-suites]]).
 - The package-private `Storage` is the only place that names a concrete backend.
 - SQLite, MySQL and PostgreSQL share `JdbcAgentDatabase`. What differs between them belongs in `SqlDialect` and the `schema/mcagents/*.sql` resources.
-- One tool contract: MCLibs `AgentTool`. `ToolRegistry#execute` is the only place a tool runs, and it turns every failure into an error text. A tool whose `needsConfirmation` is true waits in `ToolConfirmations` until its caller confirms it ([[0010-a-person-confirms-tool-calls]]).
+- One tool contract: MCLibs `AgentTool`. `ToolRegistry#execute` is the only place a tool runs, and it turns every failure into an error text. `AgentMode#asks` decides whether a call waits in `ToolConfirmations`; the AI waits for the answer ([[0011-agent-mode-of-a-player]]).
 - `AgentManager` runs at most 5 agents a turn and 10 in a session. An `AgentTask` is stopped when it timed out or when the future of the request is done; `AgentWorkflow` checks that before each AI call and tool.
 - `Setup` creates the tables. It runs again on the next use when it failed.
 - Threads and Folia rules are in [[server-threading]].

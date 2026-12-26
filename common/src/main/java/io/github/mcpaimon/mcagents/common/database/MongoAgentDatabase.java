@@ -14,6 +14,9 @@ import com.mongodb.client.model.Updates;
 import io.github.mcengine.mclibs.api.account.Account;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
+import io.github.mcpaimon.mcagents.api.database.AgentMode;
+import io.github.mcpaimon.mcagents.api.database.AiPlatform;
+import io.github.mcpaimon.mcagents.api.database.SelectedModel;
 import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.prompt.ToolNames;
 import org.bson.Document;
@@ -69,6 +72,13 @@ public final class MongoAgentDatabase implements AgentDatabase {
     }
 
     @Override
+    public CompletableFuture<List<AiPlatform>> platforms() {
+        return run(() -> collection("ai_platforms").find().sort(new Document("id", 1))
+                .map(row -> new AiPlatform(row.getInteger("id"), row.getString("display_name"), row.getString("url")))
+                .into(new ArrayList<>()));
+    }
+
+    @Override
     public CompletableFuture<Void> addModel(int platformId, String model) {
         return run(() -> insertIfAbsent("ai_models",
                 Filters.and(Filters.eq("platform_id", platformId), Filters.eq("model_id", model))));
@@ -104,9 +114,23 @@ public final class MongoAgentDatabase implements AgentDatabase {
     }
 
     @Override
-    public CompletableFuture<Optional<String>> selectedModel(Account account) {
+    public CompletableFuture<Optional<SelectedModel>> selectedModel(Account account) {
         return run(() -> Optional.ofNullable(collection("ai_account_active_session").find(ofAccount(account)).first())
-                .map(row -> row.getString("model_id")));
+                .map(row -> new SelectedModel(row.getInteger("platform_id"), row.getString("model_id"))));
+    }
+
+    @Override
+    public CompletableFuture<Void> saveMode(Account account, AgentMode mode) {
+        return run(() -> {
+            ensureAccount(account);
+            return upsert("ai_account_mode", ofAccount(account), Updates.set("agent_mode", mode.key()));
+        });
+    }
+
+    @Override
+    public CompletableFuture<Optional<AgentMode>> mode(Account account) {
+        return run(() -> Optional.ofNullable(collection("ai_account_mode").find(ofAccount(account)).first())
+                .flatMap(row -> AgentMode.of(row.getString("agent_mode"))));
     }
 
     @Override
@@ -160,6 +184,7 @@ public final class MongoAgentDatabase implements AgentDatabase {
         uniqueIndex("ai_models", "platform_id", "model_id");
         uniqueIndex("ai_accounts", "account_type", "account_uuid", "platform_id");
         uniqueIndex("ai_account_active_session", "account_type", "account_uuid");
+        uniqueIndex("ai_account_mode", "account_type", "account_uuid");
         collection("ai_log").createIndex(Indexes.ascending("account_type", "account_uuid"));
         uniqueIndex("ai_prompts", "account_type", "account_uuid", "prompt_id");
     }

@@ -11,12 +11,12 @@ updated: 2026-12-24
 > [!info] Audience
 > This file and everything under `.agents/` are written for AI agents working in this repository. Human-facing documentation lives in `README.md` and `wiki/` (map: [Wiki Pages](.agents/wiki/wiki-pages.md)).
 
-`mcagents` builds **MCAgents**, the MCPaimon core AI provider. It gives other plugins AI connectivity through OpenRouter, a tool registry and prompt caching. Talking to players belongs to those plugins. One universal jar runs on SpigotMC, PaperMC and FoliaMC.
+`mcagents` builds **MCAgents**, the MCPaimon core AI provider. It gives other plugins AI connectivity through OpenRouter and other providers, a tool registry and prompt caching. Talking to players belongs to those plugins. One universal jar runs on SpigotMC, PaperMC and FoliaMC.
 
 ## Tech Stack
 
 - Java 25 toolchain, Gradle 9.9.4 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.5.1 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
-- MCLibs 0.8.0 (`mclibs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
+- MCLibs 0.9.0 (`mclibs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
 - Spigot API (compileOnly), HikariCP, SQLite, MySQL, PostgreSQL and MongoDB storage backends (`common/`).
 - JUnit tests per module, run with `./gradlew test`.
 - Single version carrier: `project-version` in `gradle.properties`.
@@ -28,7 +28,7 @@ updated: 2026-12-24
 | `api/` | The storage contract. |
 | `tools/` | Tool permission rule and the agent roster. |
 | `common/` | Pure Java: `MCAgentsProvider`, the one API file, and the storage, keys and AI workflow behind it. |
-| `bukkit/` | The plugin on the Spigot API: lifecycle, command, events, built-in tools. Holds `plugin.yml` and `config.yml`, and builds the server jar. |
+| `bukkit/` | The plugin on the Spigot API: lifecycle, command, events, built-in tools. Holds `plugin.yml` and `settings.yml`, and builds the server jar. |
 | `skills/` | Published skills for developers of other plugins, one job per file. |
 | `wiki/` | Human documentation, not agent docs. |
 | `.github/workflows/` | `publish.yml` and `release.yml`. |
@@ -39,8 +39,9 @@ updated: 2026-12-24
 - Other plugins reach MCAgents through `MCAgentsProvider`, which it registers as the MCLibs `AgentService` and under its own class. See [Provider Scope](.agents/architecture/provider-scope.md).
 - `MCAgentsPlugin` holds only what the server calls and hands it to `MCAgentsLifecycle`. Put API in `MCAgentsProvider`, never in the plugin class.
 - `common/src/main/java/io/github/mcpaimon/mcagents/common/MCAgentsProvider.java` declares the whole API and holds no logic. `bukkit` reaches storage and the AI only through it. Tests enforce both. See [Module Structure](.agents/architecture/module-structure.md).
-- `/agents` has only `token`, `model` and `confirm`. No command here sends a prompt. See [Provider Scope](.agents/architecture/provider-scope.md).
-- A tool that changes something that matters runs only after its caller confirmed it: [Decision 0010](.agents/decisions/0010-a-person-confirms-tool-calls.md).
+- `/agents` sets how the AI works for a caller. No command here sends a prompt: `ask` and `chat` come from MCLibs and are run by MCAgentsChat. See [Provider Scope](.agents/architecture/provider-scope.md).
+- The mode of the player decides which tools wait for a confirmation: [Decision 0011](.agents/decisions/0011-agent-mode-of-a-player.md).
+- No key ever reaches the AI or an event: [API Key Safety](.agents/security/api-key-safety.md).
 - `api`, `tools` and `common` stay pure Java with no Bukkit types.
 
 ## External Integrations

@@ -14,7 +14,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
-/** Registers an OpenRouter model, so accounts can choose it. */
+/** Registers a model, so accounts can choose it. */
 final class CreateModelTool implements AgentTool {
 
     private final MCAgentsProvider provider;
@@ -30,7 +30,7 @@ final class CreateModelTool implements AgentTool {
 
     @Override
     public String getDescription() {
-        return "Registers an OpenRouter model name into the local server database. This tool DOES NOT train or create actual AI models externally; it only saves the string identifier (e.g., 'deepseek/deepseek-v4-flash') locally for the Minecraft plugin to use. Requires OP status or the mcpaimon.mcagents.admin.model permission. Provide 'modelId'.";
+        return "Adds an AI model to the list players can choose from. It only saves the name. Write a model of OpenRouter as OpenRouter does, such as 'deepseek/deepseek-v4-flash', and one of another provider as '{provider}:{model}', such as 'openai:gpt-5'. Never invent a model name; ask the person.";
     }
 
     @Override
@@ -38,7 +38,7 @@ final class CreateModelTool implements AgentTool {
         return "{"
                 + "  \"type\": \"object\","
                 + "  \"properties\": {"
-                + "    \"modelId\": { \"type\": \"string\", \"description\": \"The OpenRouter model identifier to save locally (e.g., deepseek/deepseek-v4-flash)\" }"
+                + "    \"modelId\": { \"type\": \"string\", \"description\": \"The model name\" }"
                 + "  },"
                 + "  \"required\": [\"modelId\"]"
                 + "}";
@@ -69,6 +69,9 @@ final class CreateModelTool implements AgentTool {
         if (model.isEmpty()) {
             return CompletableFuture.completedFuture("Error: 'modelId' must be provided.");
         }
+        if (model.contains(" ")) {
+            return CompletableFuture.completedFuture("Error: A model name has no spaces.");
+        }
         CreateModelEvent event = new CreateModelEvent(caller, model);
         Bukkit.getPluginManager().callEvent(event);
         if (event.isCancelled()) {
@@ -77,7 +80,7 @@ final class CreateModelTool implements AgentTool {
         return this.provider.models().thenCompose(models -> models.stream().anyMatch(model::equalsIgnoreCase)
                 ? CompletableFuture.completedFuture("Error: Model '" + model + "' is already registered.")
                 : this.provider.addModel(model)
-                        .thenApply(added -> "Success: Registered OpenRouter model '" + model + "'.")
+                        .thenApply(added -> "Success: Registered model '" + model + "'.")
                         .exceptionally(error -> "Error: Failed to register model. " + ErrorText.of(error)));
     }
 }
