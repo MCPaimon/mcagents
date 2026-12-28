@@ -2,6 +2,7 @@ package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.common.log.PluginLog;
 import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
@@ -55,7 +56,7 @@ class AgentsCommandTest {
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", caller -> false, logger);
+                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", caller -> false, logger, PluginLog.to(entry -> { }));
         this.provider.addModel("a/one").join();
         this.command = new AgentsCommand(this.provider, new KeyQuestion(this.provider));
     }

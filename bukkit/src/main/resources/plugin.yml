@@ -38,6 +38,7 @@ permissions:
       mcpaimon.mcagents.command.ask: true
       mcpaimon.mcagents.command.chat: true
       mcpaimon.mcagents.command.settings: true
+      mcpaimon.mcagents.command.log: true
       mcpaimon.mcagents.admin: true
       mcpaimon.mcagents.admin.model: true
       mcpaimon.mcagents.admin.provider: true
@@ -102,6 +103,11 @@ permissions:
   mcpaimon.mcagents.command.settings:
     description: Let the AI read and change the settings of MCAgents for you.
     default: op
+  mcpaimon.mcagents.command.log:
+    description: Read the event log and the audit log of MCAgents with /agents log, also through the AI.
+    default: op
+    children:
+      mcpaimon.mcagents.command: true
   mcpaimon.mcagents.tool.*:
     description: Every built-in MCAgents AI tool. A player is only offered the tools they are OP for or hold the node of; create_model and add_provider use the admin nodes.
     default: true

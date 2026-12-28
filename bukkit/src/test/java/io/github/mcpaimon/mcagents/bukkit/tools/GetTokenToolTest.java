@@ -1,6 +1,7 @@
 package io.github.mcpaimon.mcagents.bukkit.tools;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.common.log.PluginLog;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
@@ -54,7 +55,7 @@ class GetTokenToolTest {
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", caller -> false, logger);
+                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", caller -> false, logger, PluginLog.to(entry -> { }));
         provider.saveKey(this.owner, "", "sk-or-player").join();
         provider.saveKey(ToolCaller.SERVER, "", "sk-or-server").join();
         GetTokenTool tool = new GetTokenTool(provider);
