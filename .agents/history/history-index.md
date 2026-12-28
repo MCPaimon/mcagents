@@ -3,13 +3,14 @@ name: History Index
 description: Reverse-chronological index of all change records for the mcagents repository.
 tags:
   - agents/history
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # History Index
 
 ## 2026
 
+- 2026-12-28: [[2026-12-28-command-visibility|Command Visibility]]
 - 2026-12-26: [[2026-12-26-sqlite-folder|SQLite Folder]]
 - 2026-12-26: [[2026-12-26-server-key|Server Key]]
 - 2026-12-26: [[2026-12-26-master-slaves-and-no-files|Master, Slaves, Guard and No Files]]

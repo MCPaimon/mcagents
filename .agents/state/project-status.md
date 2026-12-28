@@ -3,7 +3,7 @@ name: Project Status
 description: Current state of the mcagents repository, including implemented capabilities, build and test health, and versions, as last verified.
 tags:
   - agents/state
-updated: 2026-12-26
+updated: 2026-12-28
 ---
 
 # Project Status
@@ -33,8 +33,8 @@ updated: 2026-12-26
 
 | Check | Command | Last Result | Verified |
 |-------|---------|-------------|----------|
-| Tests | `./gradlew test` | pass, 146 tests | 2026-12-26 |
-| Build | `./gradlew build` | pass | 2026-12-26 |
+| Tests | `./gradlew test` | passed | 2026-12-28 |
+| Build | `./gradlew build` | passed | 2026-12-28 |
 
 ## Versions and Environment
 
@@ -48,4 +48,4 @@ updated: 2026-12-26
 
 ## Last Change
 
-- [[2026-12-26-sqlite-folder|SQLite Folder]]
+- [[2026-12-28-command-visibility|Command Visibility]]

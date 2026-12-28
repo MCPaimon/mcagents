@@ -76,6 +76,22 @@ class AgentsCommandTest {
     }
 
     @Test
+    void namesAddOnlyToSomeoneWhoMayUseIt() {
+        Player player = mock(Player.class);
+        when(player.getUniqueId()).thenReturn(UUID.randomUUID());
+        when(player.hasPermission("mcpaimon.mcagents.command")).thenReturn(true);
+        when(player.hasPermission("mcpaimon.mcagents.command.model")).thenReturn(true);
+        when(player.hasPermission("mcpaimon.mcagents.command.provider")).thenReturn(true);
+
+        this.command.onCommand(player, null, "agents", new String[] {"model"});
+        this.command.onCommand(player, null, "agents", new String[] {"provider"});
+
+        verify(player).sendMessage(contains("Usage: /agents model set <model>"));
+        verify(player).sendMessage(contains("Usage: /agents provider list"));
+        verify(player, never()).sendMessage(contains("add"));
+    }
+
+    @Test
     void completesEverySubcommandAndItsArguments() throws InterruptedException {
         assertEquals(List.of("token", "model", "server", "mode", "slave", "set", "iterations", "provider", "confirm", "deny"), complete(this.operator, ""));
         assertEquals(List.of("model", "mode"), complete(this.operator, "MO"));
