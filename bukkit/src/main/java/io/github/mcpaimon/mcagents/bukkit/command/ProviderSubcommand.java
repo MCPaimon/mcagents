@@ -33,7 +33,8 @@ final class ProviderSubcommand {
                 add(sender, args[2], args[3]);
             }
         } else {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents provider <list|add <name> <url>>");
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents provider "
+                    + (sender.hasPermission(Permissions.ADMIN_PROVIDER) ? "<list|add <name> <url>>" : "list"));
         }
     }
 

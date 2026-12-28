@@ -33,7 +33,8 @@ final class ModelSubcommand {
             return;
         }
         if (args.length < 3 || !args[1].equalsIgnoreCase("set")) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents model <set|add> <model>");
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents " + (caller.isServer() ? "server " : "")
+                    + "model " + (sender.hasPermission(Permissions.ADMIN_MODEL) ? "<set|add>" : "set") + " <model>");
             listModels(sender);
             return;
         }
