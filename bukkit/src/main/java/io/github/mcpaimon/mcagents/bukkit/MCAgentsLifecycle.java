@@ -4,6 +4,7 @@ import io.github.mcengine.mclibs.api.agent.AgentService;
 import io.github.mcengine.mclibs.api.disk.DiskAccess;
 import io.github.mcengine.mclibs.bukkit.agent.AgentCommands;
 import io.github.mcengine.mclibs.bukkit.agent.AgentServices;
+import io.github.mcengine.mclibs.bukkit.log.PluginLogs;
 import io.github.mcengine.mclibs.bukkit.settings.PluginSettings;
 import io.github.mcengine.mclibs.bukkit.version.PluginVersions;
 import io.github.mcengine.mclibs.common.text.ErrorText;
@@ -91,6 +92,7 @@ final class MCAgentsLifecycle {
         // After the service: these go through it, so the AI of /agents ask and chat gets them.
         AgentServices.register(plugin, BuiltInTools.create(this.provider, question));
         AgentCommands.enable(plugin, "agents", Permissions.COMMAND);
+        PluginLogs.enable(plugin, "agents", Permissions.COMMAND);
         plugin.getLogger().info("MCAgents Plugin has been successfully enabled!");
     }
 
@@ -101,7 +103,7 @@ final class MCAgentsLifecycle {
         return MCAgentsProviderFactory.create(type, DatabaseOptions.read(plugin.getConfig(), type, plugin.getDataFolder()),
                 TokenSecret.resolve(plugin.getConfig().getString("token.secret"), saved),
                 settings, tools, categories, serverPrompts, new PlayerGuard(plugin.getConfig().getString("guard.prompt", "")),
-                new ServerOperators(), plugin.getLogger());
+                new ServerOperators(), plugin.getLogger(), PluginLogs.of(plugin));
     }
 
     /** Stores the models the owner named, so accounts can choose them from the first moment. */

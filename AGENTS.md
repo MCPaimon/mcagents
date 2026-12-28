@@ -16,7 +16,7 @@ updated: 2026-12-24
 ## Tech Stack
 
 - Java 25 toolchain, Gradle 9.9.4 multi-project build, convention plugin `io.github.mcengine.build-logic` 0.6.0 from the Gradle Plugin Portal (`build.gradle`, `gradle/wrapper/gradle-wrapper.properties`).
-- MCLibs 0.12.0 (`mclibs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
+- MCLibs 0.14.0 (`mclibs-*`, compileOnly, from GitHub Packages): the agent contract and shared helpers. A hard dependency at runtime.
 - Spigot API (compileOnly), HikariCP, SQLite, MySQL, PostgreSQL and MongoDB storage backends (`common/`).
 - JUnit tests per module, run with `./gradlew test`.
 - Single version carrier: `project-version` in `gradle.properties`.
@@ -45,6 +45,7 @@ updated: 2026-12-24
 - The mode of the player decides which tools wait for a confirmation: [Decision 0011](.agents/decisions/0011-agent-mode-of-a-player.md).
 - No key ever reaches the AI or an event: [API Key Safety](.agents/security/api-key-safety.md).
 - `api`, `tools` and `common` stay pure Java with no Bukkit types.
+- Every change is written to the log of MCLibs: `AgentLogEntries` says what a call of `AgentDatabase` changed. Give a new storage function that changes something a case there, with a test, and never log a secret, chat text, a place or an item.
 
 ## External Integrations
 

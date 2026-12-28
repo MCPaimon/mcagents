@@ -12,6 +12,7 @@ import io.github.mcengine.mclibs.api.agent.ChatTurn;
 import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.common.log.PluginLog;
 import io.github.mcengine.mclibs.common.text.ErrorText;
 import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
@@ -106,7 +107,7 @@ class MCAgentsProviderTest {
                 new CategoryRegistry(this.logger, (id, description) -> { }),
                 new PromptRegistry(this.logger, () -> Optional.of(List.copyOf(this.serverPrompts.values())),
                         prompt -> this.serverPrompts.put(prompt.id(), prompt)),
-                caller -> this.guarded.contains(caller) ? "Never write code." : "", this.operators::contains, this.logger);
+                caller -> this.guarded.contains(caller) ? "Never write code." : "", this.operators::contains, this.logger, PluginLog.to(entry -> { }));
     }
 
     @AfterEach

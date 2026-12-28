@@ -10,6 +10,7 @@ updated: 2026-12-28
 
 ## 2026
 
+- 2026-12-28: [[2026-12-28-event-and-audit-log|Event and Audit Log]]
 - 2026-12-28: [[2026-12-28-command-visibility|Command Visibility]]
 - 2026-12-26: [[2026-12-26-sqlite-folder|SQLite Folder]]
 - 2026-12-26: [[2026-12-26-server-key|Server Key]]

@@ -92,6 +92,28 @@ answer costs few tokens. Examples: "use the manual mode", "add the provider open
 slaves". For a key, the game asks you, and the AI only hears whether it was saved. Wait for an answer before you send the
 next message.
 
+## Event and audit log
+
+MCAgents writes what happens to the log of MCLibs. `/agents log events` shows it, and `/agents log audit` shows who changed what.
+Both need `mcpaimon.mcagents.command.log`, which operators have. Whoever has it can also ask the AI, with `/agents ask`.
+
+| Entry | Log | What it says |
+| --- | --- | --- |
+| `conversation.saved` | event | An exchange with the AI was saved: the model and the tokens, never what was said. |
+| `key.saved` | audit | A player or the server got an API key. The key is never written. |
+| `key.removed` | audit | A key was removed. |
+| `model.added` | audit | A model was added to the list. |
+| `model.selected` | audit | A player chose a model. |
+| `mode.changed` | audit | A player chose another agent mode. |
+| `limit.changed` | audit | A limit of a player changed. |
+| `prompt.saved` | audit | A prompt was saved: its id, never its text. |
+| `prompt.tools_changed` | audit | The tools of a saved prompt changed. |
+
+Every use of a command, every menu a player opens, every use of an AI tool, each changed setting, failed and slow
+database calls, warnings, the start and the stop are written too. The log never holds chat, passwords, tokens, keys,
+addresses, coordinates or items. [The log of every plugin](https://github.com/MCEngine/mclibs/blob/master/wiki/guides/logs.md)
+explains the filters and how long entries are kept.
+
 ## Permissions
 
 Every node is declared in `plugin.yml` and named once in the `Permissions`
@@ -115,6 +137,7 @@ nodes for your own account default to `true`, and a confirmed tool call still ne
 | `mcpaimon.mcagents.command.chat` | `/agents chat` | `true` |
 | `mcpaimon.mcagents.command.settings` | Lets the AI read and change the settings of MCAgents for you. | `op` |
 | `mcpaimon.mcagents.command.files` | Lets the AI read and change the text files in the folder of MCAgents for you. | `op` |
+| `mcpaimon.mcagents.command.log` | Reads the event and audit log of MCAgents. | `op` |
 | `mcpaimon.mcagents.unguarded` | Talk to the AI without the [guard](configuration.md#the-guard-for-normal-players). | `op` |
 | `mcpaimon.mcagents.command.version` | `/agents version check` | `op` |
 

@@ -28,6 +28,7 @@ updated: 2026-12-28
 - No files, and `DiskAccess` for every plugin: complete, see [[0015-no-files-and-disk-access]].
 - Tab completion of every `/agents` subcommand, registered by `AgentsCommand#register`: complete, see [[2026-12-26-tab-completion]].
 - `/agents version check` and one check after every server start, through `PluginVersions` of MCLibs.
+- `/agents log`, and every change in the event and audit log of MCLibs: complete, see [[2026-12-28-event-and-audit-log]]
 
 ## Build and Test Health
 
@@ -42,10 +43,10 @@ updated: 2026-12-28
 - Gradle 9.9.4: `gradle/wrapper/gradle-wrapper.properties`.
 - Java 25 toolchain from `io.github.mcengine.build-logic` `0.6.0`: `build.gradle`.
 - foojay resolver `1.0.0`: `settings.gradle`.
-- MCLibs `mclibs-*` `0.12.0` (compileOnly): the module `build.gradle` files.
+- MCLibs `mclibs-*` `0.14.0` (compileOnly): the module `build.gradle` files.
 - Spigot API `26.4-R0.1-SNAPSHOT` (compileOnly), HikariCP `7.1.0`, MongoDB driver `5.17.0`: `common/build.gradle`.
 - `api-version: '1.20'` in `bukkit/src/main/resources/plugin.yml`.
 
 ## Last Change
 
-- [[2026-12-28-command-visibility|Command Visibility]]
+- [[2026-12-28-event-and-audit-log|Event and Audit Log]]
