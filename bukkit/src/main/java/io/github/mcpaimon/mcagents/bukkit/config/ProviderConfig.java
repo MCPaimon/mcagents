@@ -1,5 +1,6 @@
 package io.github.mcpaimon.mcagents.bukkit.config;
 
+import io.github.mcengine.mclibs.api.agent.AgentsSettings;
 import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import org.bukkit.configuration.ConfigurationSection;
@@ -38,13 +39,13 @@ public final class ProviderConfig {
      * Reads the settings.
      *
      * @param config The plugin configuration.
+     * @param shared The models that every plugin shares; {@code global} means the default model.
      * @return The settings; a missing or unusable value is replaced by its default.
      */
-    public static ProviderSettings read(ConfigurationSection config) {
+    public static ProviderSettings read(ConfigurationSection config, AgentsSettings shared) {
         Map<Modality, String> models = new EnumMap<>(Modality.class);
         for (Modality modality : Modality.values()) {
-            String model = model(config.getString("agents." + modality.key(), ""));
-            models.put(modality, model.isEmpty() ? DEFAULT_MODEL : model);
+            models.put(modality, shared.globalModel(modality) ? DEFAULT_MODEL : shared.model(modality));
         }
         return new ProviderSettings(config.getString("openrouter.url"), models,
                 iterations(config.getString("max_workflow_iterations", "")),

@@ -12,7 +12,7 @@ updated: 2026-12-26
 
 - **Where:** `AgentDatabase#addLog` on SQLite, MySQL and PostgreSQL
 - **Symptom:** `ai_log` references `ai_models`, so `AgentService#log` fails for a model that is not registered.
-- **Workaround:** Register the model, under `agents`, under `modalities` in the settings or with the `create_model` tool.
+- **Workaround:** Register the model, in the `agents` settings of MCLibs, under `modalities` in the settings or with the `create_model` tool.
 - **Evidence:** `common/src/main/resources/schema/mcagents/`.
 
 ## New Models and Providers Show in the Command After a Delay ^model-list-refresh

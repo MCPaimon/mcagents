@@ -13,7 +13,7 @@ Produces a change in `bukkit/` that compiles against the Spigot API only and wor
 
 ## When to Use
 
-- You edit anything under `bukkit/`. It holds `MCAgentsLifecycle`, which the main class starts, the `/agents` command, the readers of `settings.yml` and the JSON files, the events and the built-in tools.
+- You edit anything under `bukkit/`. It holds `MCAgentsLifecycle`, which the main class starts, the `/agents` command, the readers of `DefaultSettings` and the JSON files, the events and the built-in tools.
 
 ## Steps
 

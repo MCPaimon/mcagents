@@ -1,12 +1,12 @@
 package io.github.mcpaimon.mcagents.bukkit.storage;
 
+import io.github.mcpaimon.mcagents.bukkit.DefaultSettings;
+import io.github.mcengine.mclibs.api.agent.AgentsSettings;
 import io.github.mcengine.mclibs.api.agent.SavedPrompt;
 import io.github.mcpaimon.mcagents.bukkit.config.ProviderConfig;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
-import java.io.InputStreamReader;
-import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +24,7 @@ class PromptSettingsTest {
     private static final Logger LOGGER = Logger.getLogger("test");
 
     private final YamlConfiguration shipped = YamlConfiguration.loadConfiguration(
-            new InputStreamReader(PromptSettingsTest.class.getResourceAsStream("/settings.yml"), StandardCharsets.UTF_8));
+            new java.io.StringReader(DefaultSettings.YAML));
     private final Map<String, Object> saved = new HashMap<>();
 
     @Test
@@ -61,7 +61,7 @@ class PromptSettingsTest {
     @Test
     void theShippedSettingsHaveAModelToChooseAndAGuard() {
         assertEquals(List.of("openrouter/free"), ProviderConfig.alternatives(this.shipped));
-        assertEquals(5, ProviderConfig.read(this.shipped).maxIterations());
+        assertEquals(5, ProviderConfig.read(this.shipped, new AgentsSettings(null, Map.of())).maxIterations());
         assertTrue(this.shipped.getString("guard.prompt").startsWith("These rules come first"));
         assertFalse(this.shipped.getString("guard.prompt").contains("\n"));
     }
