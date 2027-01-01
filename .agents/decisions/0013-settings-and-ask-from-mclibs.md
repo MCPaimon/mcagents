@@ -17,7 +17,7 @@ The owner wants servers that share a database to share settings, an AI that chan
 
 ## Decision
 
-- `settings.yml` in the jar holds the defaults and explanations. `PluginSettings.load` of MCLibs fills `getConfig()` before anything reads it.
+- `DefaultSettings`, in code, holds the defaults and explanations. `PluginSettings.load` of MCLibs fills `getConfig()` before anything reads it.
 - A shared database of MCLibs is the default database of this plugin too, when the plugin has a database.
 - `AgentCommands.enable` adds `ask` and `chat`. The lifecycle hands it the built-in tools, because their names have no prefix. The AI gets those whose node the player has.
 - A credential is typed by a person and never reaches the AI.
@@ -25,5 +25,6 @@ The owner wants servers that share a database to share settings, an AI that chan
 ## Consequences
 
 - MCLibs 0.11.0 is needed.
-- A new setting needs only `settings.yml` and the code that reads it.
+- Since 10.3.0 the models are the shared `agents` settings of MCLibs.
+- A new setting needs only `DefaultSettings` and the code that reads it.
 - `softdepend` no longer names MCMultiverse and MCRealm: they register tools here, so they start later.

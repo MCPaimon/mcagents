@@ -23,28 +23,13 @@ another one.
 OpenRouter is built in and serves many models behind one address. Other providers are added in the game, see
 [Other AI providers](commands.md#other-ai-providers). A model of another provider is written `{provider}:{model}`.
 
-```yaml
-agents:
-  # The OpenRouter API key everything running as the server spends.
-  token: openrouter_api_key
-  # One model per modality. 'text' is the server default model, used by any
-  # caller that has not selected a model of its own.
-  text: openrouter/free
-  image: openrouter/free
-  video: openrouter/free
-  speech: openrouter/free
-  decisions: openrouter/free
-  embeddings: openrouter/free
-  rerank: openrouter/free
-  transcription: openrouter/free
-  audio: openrouter/free
-```
+The AI key and the models are settings of MCLibs, set once for every plugin: `agents.token` and `agents.{modality}` for the nine modalities `text`, `image`, `video`,
+`speech`, `decisions`, `embeddings`, `rerank`, `transcription` and `audio`, such as `/mclibs settings set MCLibs agents.text openrouter/free`. A change counts after a restart.
 
-`openrouter/free` is OpenRouter's free router, which picks a free model for each
-request. OpenRouter models are lower-cased when they are read; those of another provider are used as written. A modality
-is used only when its provider also answers the request, because a key works at one provider only.
-
-A modality that is missing runs on `openrouter/free`. Every modality's model is registered on startup.
+A modality that is `global`, the default, runs on `openrouter/free`, OpenRouter's free router, which picks a free model
+for each request. OpenRouter models are lower-cased when they are read; those of another provider are used as written. A
+modality is used only when its provider also answers the request, because a key works at one provider only. Every
+modality's model is registered on startup.
 
 ### Your own OpenRouter-compatible service
 
@@ -58,7 +43,7 @@ openrouter:
 To offer another service beside OpenRouter, add it as a provider instead. This setting replaces OpenRouter: point it at your own
 service, or any other that serves the same API (`/chat/completions`, `/models`, `/embeddings`), and every request for
 OpenRouter goes there: player keys set with `/agents token set` and the key of the server are sent to
-that service, and the model names under `agents` must be ones it knows. A
+that service, and the models set in MCLibs must be ones it knows. A
 trailing slash is ignored, and a blank or missing value means OpenRouter. The
 URL is read on start; the platform row in storage keeps the URL it was first
 created with, and this setting is laid over it, so switching services needs a
@@ -90,11 +75,10 @@ Players store their own keys with `/agents token set`. An operator sets the key 
 `/agents server token set` and `/agents server model set <model>`; the console and every operator use them. They are in the
 database of MCAgents, not in these settings. See [API key resolution](keys.md).
 
-## Plugins that say `global`
+## Plugins and `global`
 
-Plugins that use MCAgents carry an `agents` block of their own. Wherever one of
-them sets a modality or `token` to `global`, it uses the model or the server key of MCAgents,
-see [Extending MCAgents](extensions.md#the-global-agents-settings).
+Every plugin reads the same `agents` settings of MCLibs. Where a model or `agents.token` is `global`, the plugin uses the
+model or the server key of MCAgents, see [Extending MCAgents](extensions.md#the-shared-agents-settings).
 
 Players are unaffected by it and spend their own key. Only operators use the key of the server. The
 full rule is [API key resolution](keys.md).

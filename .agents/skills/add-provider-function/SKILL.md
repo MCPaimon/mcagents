@@ -34,7 +34,7 @@ All are below `common/src/main/java/io/github/mcpaimon/mcagents/common/`.
 | Tools and categories | `tool/ToolRegistry`, `tool/CategoryRegistry` |
 | Requests to the AI | `workflow/AgentRunner` |
 | The central server's agent | `central/GlobalQuestions` |
-| What `settings.yml` says | `ProviderSettings` |
+| What `DefaultSettings` says | `ProviderSettings` |
 
 If none fits, write a new class with one responsibility, create it in `MCAgentsProviderFactory` and add it to the constructor of the provider with `Objects.requireNonNull`. Work that needs the server goes behind a small interface in `common` that a class in `bukkit` implements.
 

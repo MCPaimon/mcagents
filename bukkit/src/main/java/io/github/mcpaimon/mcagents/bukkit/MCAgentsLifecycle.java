@@ -2,6 +2,7 @@ package io.github.mcpaimon.mcagents.bukkit;
 
 import io.github.mcengine.mclibs.api.agent.AgentService;
 import io.github.mcengine.mclibs.api.disk.DiskAccess;
+import io.github.mcengine.mclibs.bukkit.agent.AgentsConfig;
 import io.github.mcengine.mclibs.bukkit.agent.AgentCommands;
 import io.github.mcengine.mclibs.bukkit.agent.AgentServices;
 import io.github.mcengine.mclibs.bukkit.log.PluginLogs;
@@ -54,7 +55,7 @@ final class MCAgentsLifecycle {
 
     /** Starts the plugin. */
     void start() {
-        PluginSettings saved = PluginSettings.load(plugin);
+        PluginSettings saved = PluginSettings.load(plugin, DefaultSettings.YAML);
 
         CategorySettings categorySettings = new CategorySettings(plugin.getConfig(), saved::change, plugin.getLogger());
         CategoryRegistry categories = new CategoryRegistry(plugin.getLogger(), categorySettings::save);
@@ -64,11 +65,11 @@ final class MCAgentsLifecycle {
                 new ToolConfirmations(new ConfirmationMessage()));
 
         PromptSettings promptSettings = new PromptSettings(() -> {
-            PluginSettings.load(plugin);
+            PluginSettings.load(plugin, DefaultSettings.YAML);
             return plugin.getConfig();
         }, saved::change, plugin.getLogger());
         PromptRegistry serverPrompts = new PromptRegistry(plugin.getLogger(), promptSettings::load, promptSettings::save);
-        ProviderSettings settings = ProviderConfig.read(plugin.getConfig());
+        ProviderSettings settings = ProviderConfig.read(plugin.getConfig(), AgentsConfig.shared());
 
         try {
             this.provider = connect(saved, settings, tools, categories, serverPrompts);
