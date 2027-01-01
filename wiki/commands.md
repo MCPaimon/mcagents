@@ -32,7 +32,7 @@ After `/agents token set` your next chat message is taken as the key: it reaches
 log: delete such a key and make a new one. `/agents server token set` asks in the same way for the key of the server. An
 operator uses that key and the model of the server while the server has a key, see [API key resolution](keys.md).
 
-Without a selected model you run on the server default, `agents.text`.
+Without a selected model you run on the server default, the `agents.text` setting of MCLibs.
 
 ## Agent mode
 

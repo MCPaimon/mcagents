@@ -23,7 +23,7 @@ shorter, so the published coordinates below are unaffected by the package name.
 | api | `api/` | `io.github.mcpaimon:mcagents-api` | The storage contract. |
 | tools | `tools/` | not published | The permission rule for tools, and the types of agent a manager can spawn. |
 | common | `common/` | `io.github.mcpaimon:mcagents-common` | `MCAgentsProvider`, the API, and the storage, API keys and AI workflow behind it. |
-| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | The plugin itself: the `/agents` command, the events, and the built-in AI tools. Holds `plugin.yml` and `settings.yml`, and builds the server jar. |
+| bukkit | `bukkit/` | `io.github.mcpaimon:mcagents-bukkit` | The plugin itself: the `/agents` command, the events, and the built-in AI tools. Holds `plugin.yml` and `DefaultSettings`, and builds the server jar. |
 
 ## Build
 

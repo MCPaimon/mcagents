@@ -99,7 +99,7 @@ it as well:
 
 ```gradle
 // repositories: https://maven.pkg.github.com/MCPaimon/mcagents, with the same login
-compileOnly 'io.github.mcpaimon:mcagents-common:10.2.0'
+compileOnly 'io.github.mcpaimon:mcagents-common:10.3.0'
 ```
 
 ```java
@@ -133,30 +133,16 @@ Any plugin may use it. MCAgents finds the plugin by the class that calls `open()
 one. A path that leaves the folder, also through a link, is refused. Reading and writing wait for the disk, so call them off the
 game thread. The contract is `DiskAccess` and `DiskFolder` in MCLibs.
 
-## The global agents settings
+## The shared agents settings
 
-A plugin that uses MCAgents carries its own `agents` block in its own settings,
-where `global` means "use whatever MCAgents is configured with":
+The AI key and the models are settings of MCLibs, set once for every plugin: `agents.token` and `agents.{modality}`, where `global`, the default, means "use whatever MCAgents
+uses". A plugin reads them with `AgentsConfig` of MCLibs and has no `agents` settings of its own.
 
-```yaml
-agents:
-  token: global
-  text: global
-  image: global
-  video: global
-  speech: global
-  decisions: global
-  embeddings: global
-  rerank: global
-  transcription: global
-  audio: global
-```
-
-`AgentsSettings` in MCLibs resolves such a block. It asks the service:
+`AgentsSettings` in MCLibs resolves them. It asks the service:
 
 | Call | Returns |
 |---|---|
-| `model(modality)` | `agents.{modality}` from the settings of MCAgents. For `TEXT` the model of the server, when an operator chose one of OpenRouter. |
+| `model(modality)` | `agents.{modality}` from the settings of MCLibs, `openrouter/free` when it is `global`. For `TEXT` the model of the server, when an operator chose one of OpenRouter. |
 | `token()` | The OpenRouter key of the server; blank when none is set. Ask again for each request: it can change. |
 | `url()` | `openrouter.url`. |
 
@@ -170,6 +156,9 @@ key it is, and `setCancelReason(text)` is what the AI is told. No event holds a 
 one reason to compile against `io.github.mcpaimon:mcagents-bukkit`.
 
 ## Migration notes
+
+> **As of 10.3.0 MCAgents has no `agents` settings of its own.** The models are the `agents` settings of MCLibs, shared by
+> every plugin. MCAgents needs MCLibs 0.15.0.
 
 > **As of 10.1.0 the key of the server is no setting.** An operator sets it with `/agents server token set`, and `agents.token` is
 > no longer read. `resolveCredential` and `send` give an operator the model and the key of the server.

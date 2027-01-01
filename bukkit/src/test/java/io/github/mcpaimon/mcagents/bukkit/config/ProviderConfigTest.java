@@ -1,10 +1,13 @@
 package io.github.mcpaimon.mcagents.bukkit.config;
 
+import io.github.mcengine.mclibs.api.agent.AgentsSettings;
 import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import org.bukkit.configuration.InvalidConfigurationException;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
+
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -12,9 +15,13 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class ProviderConfigTest {
 
     private static ProviderSettings read(String yaml) throws InvalidConfigurationException {
+        return read(yaml, Map.of());
+    }
+
+    private static ProviderSettings read(String yaml, Map<Modality, String> shared) throws InvalidConfigurationException {
         YamlConfiguration config = new YamlConfiguration();
         config.loadFromString(yaml);
-        return ProviderConfig.read(config);
+        return ProviderConfig.read(config, new AgentsSettings(null, shared));
     }
 
     @Test
@@ -30,8 +37,8 @@ class ProviderConfigTest {
 
     @Test
     void configuredValuesAreUsed() throws InvalidConfigurationException {
-        ProviderSettings settings = read(
-                "agents:\n  text: OpenAI/GPT-5\n  embeddings: openai/text-embedding-3-small\n");
+        ProviderSettings settings = read("enable: true\n",
+                Map.of(Modality.TEXT, "OpenAI/GPT-5", Modality.EMBEDDINGS, "openai/text-embedding-3-small"));
         assertEquals("openai/gpt-5", settings.model(Modality.TEXT));
         assertEquals("openai/text-embedding-3-small", settings.model(Modality.EMBEDDINGS));
         assertEquals("openrouter/free", settings.model(Modality.AUDIO));

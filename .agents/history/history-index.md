@@ -3,10 +3,14 @@ name: History Index
 description: Reverse-chronological index of all change records for the mcagents repository.
 tags:
   - agents/history
-updated: 2026-12-28
+updated: 2027-01-01
 ---
 
 # History Index
+
+## 2027
+
+- 2027-01-01: [[2027-01-01-code-defaults|Code Defaults]]
 
 ## 2026
 

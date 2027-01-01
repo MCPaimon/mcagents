@@ -34,7 +34,7 @@ MCAgents is a provider, not a place to talk to an AI from.
 - A plugin that asks an agent or adds a tool uses `AgentService` and compiles against MCLibs only. `MCAgentsProvider` adds the functions for stored keys, models, saving prompts and the central server's agent, and needs `mcagents-common`. The parts behind it have no stable names.
 - `hasKey` tells whether a key exists. No function returns a key an account stored.
 - `send` runs on the key in the request, or on the key `Spending` finds for the caller when that is blank: an operator uses the key and the model of the server ([[0016-server-key-for-operators]]). The future fails when no key pays or the AI cannot answer; it never returns an error as the answer.
-- `resolveCredential` reports whether a key exists and never the key. `token()` returns the server's key for OpenRouter from `ServerAccess`, for the plugins whose `agents` block says `global`.
+- `resolveCredential` reports whether a key exists and never the key. `token()` returns the server's key for OpenRouter from `ServerAccess`, for the plugins while the shared `agents.token` setting of MCLibs is `global`.
 - `registerTool` replaces a tool of the same name, so a reloaded plugin leaves no stale tool.
 - `MCAgentsProviderTest` pins this contract against a local HTTP server.
 

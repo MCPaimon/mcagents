@@ -58,8 +58,8 @@ secret the keys are encrypted with ([Key encryption](configuration.md#key-encryp
 MCAgents reads the key from the database for each request. When the AI provider refuses it, MCAgents reads it once more and
 tries again when it changed.
 
-Plugins that work in the background or set their own `agents` block to `global` use the OpenRouter key and model of the server.
-A model of another provider counts for the console and operators only; these plugins then use `agents.text`.
+Plugins that work in the background or leave the shared `agents` settings at `global` use the OpenRouter key and model of the server.
+A model of another provider counts for the console and operators only; these plugins then use the `agents.text` setting of MCLibs.
 
 ## Keys of other owners
 
