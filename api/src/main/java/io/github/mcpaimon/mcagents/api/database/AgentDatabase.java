@@ -165,4 +165,31 @@ public interface AgentDatabase {
      * @return A future holding whether the prompt exists.
      */
     CompletableFuture<Boolean> updatePromptTools(Account account, String id, List<String> tools);
+
+    /**
+     * Replaces the text and the tools of a prompt.
+     *
+     * @param account The account.
+     * @param prompt  The prompt as it shall be, with the id of the one to change.
+     * @return A future holding whether the prompt exists.
+     */
+    CompletableFuture<Boolean> updatePrompt(Account account, SavedPrompt prompt);
+
+    /**
+     * Deletes one of an account's prompts.
+     *
+     * @param account The account.
+     * @param id      The prompt id.
+     * @return A future holding whether there was one.
+     */
+    CompletableFuture<Boolean> deletePrompt(Account account, String id);
+
+    /**
+     * Removes a model. Who chose it has the default model again.
+     *
+     * @param platformId The platform id.
+     * @param model      The model.
+     * @return A future holding false when a saved conversation names the model, or there is none.
+     */
+    CompletableFuture<Boolean> removeModel(int platformId, String model);
 }

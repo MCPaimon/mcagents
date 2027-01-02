@@ -24,6 +24,7 @@ public final class AgentLogEntries {
     public static LogDraft describe(String method, Object[] arguments, Object answer) {
         return switch (method) {
             case "addModel" -> LogDraft.audit("model.added").with("model", arguments[1]);
+            case "removeModel" -> LogDraft.audit("model.removed").with("model", arguments[1]).with("result", refused(answer));
             // Never the key itself, not even encrypted.
             case "saveKey" -> of(arguments[2] == null || arguments[2].toString().isBlank() ? "key.removed" : "key.saved", arguments);
             case "selectModel" -> of("model.selected", arguments).with("model", arguments[2]);
@@ -35,9 +36,17 @@ public final class AgentLogEntries {
             case "addPrompt" -> of("prompt.saved", arguments).with("prompt", ((SavedPrompt) arguments[1]).id());
             case "updatePromptTools" -> of("prompt.tools_changed", arguments).with("prompt", arguments[1])
                     .with("tools", String.join(", ", ((List<?>) arguments[2]).stream().map(String::valueOf).toList()))
-                    .with("result", Boolean.FALSE.equals(answer) ? "refused" : null);
+                    .with("result", refused(answer));
+            // Never the text of a prompt.
+            case "updatePrompt" -> of("prompt.changed", arguments).with("prompt", ((SavedPrompt) arguments[1]).id())
+                    .with("tools", String.join(", ", ((SavedPrompt) arguments[1]).tools())).with("result", refused(answer));
+            case "deletePrompt" -> of("prompt.deleted", arguments).with("prompt", arguments[1]).with("result", refused(answer));
             default -> null;
         };
+    }
+
+    private static String refused(Object answer) {
+        return Boolean.FALSE.equals(answer) ? "refused" : null;
     }
 
     private static LogDraft of(String type, Object[] arguments) {

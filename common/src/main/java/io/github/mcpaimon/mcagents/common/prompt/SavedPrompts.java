@@ -15,6 +15,7 @@ public final class SavedPrompts implements PromptLibrary {
     /** What an account may store: the AI writes prompts for players, so there has to be an end. */
     private static final int MAX_PROMPTS = 50;
     private static final int MAX_LENGTH = 4000;
+    private static final String TOO_LONG = "A prompt has at most " + MAX_LENGTH + " characters.";
     private static final Pattern ID = Pattern.compile("[a-z0-9_-]{1,64}");
 
     private final PromptRegistry serverPrompts;
@@ -84,7 +85,7 @@ public final class SavedPrompts implements PromptLibrary {
             return CompletableFuture.completedFuture(this.serverPrompts.register(prompt));
         }
         if (prompt.prompt().length() > MAX_LENGTH) {
-            return refused("A prompt has at most " + MAX_LENGTH + " characters.");
+            return refused(TOO_LONG);
         }
         return this.accountPrompts.all(caller).thenCompose(own -> {
             if (own.stream().anyMatch(existing -> existing.id().equals(prompt.id()))) {
@@ -110,5 +111,42 @@ public final class SavedPrompts implements PromptLibrary {
     public CompletableFuture<Boolean> updateTools(ToolCaller caller, String id, List<String> tools) {
         return caller.isServer() ? CompletableFuture.completedFuture(this.serverPrompts.updateTools(id, tools))
                 : this.accountPrompts.updateTools(caller, id, tools);
+    }
+
+    /**
+     * Replaces the text and the tools of a prompt.
+     *
+     * @param caller The server or an account.
+     * @param prompt The prompt as it shall be.
+     * @return A future holding false when the caller has no prompt of its id. It fails when the text is too long.
+     */
+    public CompletableFuture<Boolean> update(ToolCaller caller, SavedPrompt prompt) {
+        if (caller.isServer()) {
+            return CompletableFuture.completedFuture(this.serverPrompts.update(prompt));
+        }
+        return prompt.prompt().length() > MAX_LENGTH ? refused(TOO_LONG) : this.accountPrompts.update(caller, prompt);
+    }
+
+    /**
+     * Deletes a prompt.
+     *
+     * @param caller The server or an account.
+     * @param id     The prompt id.
+     * @return A future holding false when the caller has no such prompt.
+     */
+    public CompletableFuture<Boolean> delete(ToolCaller caller, String id) {
+        return caller.isServer() ? CompletableFuture.completedFuture(this.serverPrompts.delete(id))
+                : this.accountPrompts.delete(caller, id);
+    }
+
+    /**
+     * Names the prompts of whoever asks.
+     *
+     * @param caller The server or an account.
+     * @return A future holding the ids in order.
+     */
+    public CompletableFuture<List<String>> ids(ToolCaller caller) {
+        return caller.isServer() ? CompletableFuture.completedFuture(this.serverPrompts.ids().stream().sorted().toList())
+                : this.accountPrompts.all(caller).thenApply(own -> own.stream().map(SavedPrompt::id).toList());
     }
 }

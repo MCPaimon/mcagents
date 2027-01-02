@@ -149,7 +149,7 @@ who is not one. Anything running as the server is always allowed.
 
 | Node | Grants | Default |
 |---|---|---|
-| `mcpaimon.mcagents.admin.model` | `/agents model add` and the `create_model` tool: register a model every account on the server can then select. | `op` |
+| `mcpaimon.mcagents.admin.model` | `/agents model add` and `remove`, and the `create_model` and `delete_model` tools: the models every account on the server can select. | `op` |
 | `mcpaimon.mcagents.admin.provider` | `/agents provider add` and the `add_provider` tool: add an AI provider. Keys are sent to its address. | `op` |
 | `mcpaimon.mcagents.admin.token` | The `get_token`, `set_token`, `change_token`, and `delete_token` tools on another account's key. A player's own key needs no node. | `op` |
 | `mcpaimon.mcagents.admin` | All admin nodes above. | `op` |

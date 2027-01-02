@@ -56,7 +56,7 @@ class AgentsCommandTest {
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", caller -> false, logger, PluginLog.to(entry -> { }));
+                new PromptRegistry(logger, Optional::empty, prompt -> { }, id -> { }), caller -> "", caller -> false, logger, PluginLog.to(entry -> { }));
         this.provider.addModel("a/one").join();
         this.command = new AgentsCommand(this.provider, new KeyQuestion(this.provider));
     }
@@ -97,7 +97,7 @@ class AgentsCommandTest {
         assertEquals(List.of("token", "model", "server", "mode", "slave", "set", "iterations", "provider", "confirm", "deny"), complete(this.operator, ""));
         assertEquals(List.of("model", "mode"), complete(this.operator, "MO"));
         assertEquals(List.of("set"), complete(this.operator, "token", ""));
-        assertEquals(List.of("set", "add"), complete(this.operator, "model", ""));
+        assertEquals(List.of("set", "add", "remove"), complete(this.operator, "model", ""));
         assertEquals(List.of("agentic", "filter", "manual"), complete(this.operator, "mode", ""));
         assertEquals(List.of("set"), complete(this.operator, "slave", ""));
         assertEquals(List.of("unlimit"), complete(this.operator, "slave", "set", "u"));

@@ -232,6 +232,27 @@ public final class JdbcAgentDatabase implements AgentDatabase {
                 + OF_ACCOUNT + " AND prompt_id = ?", ToolNames.join(tools), account.type(), this.dialect.uuid(account), id) > 0);
     }
 
+    @Override
+    public CompletableFuture<Boolean> updatePrompt(Account account, SavedPrompt prompt) {
+        return run(connection -> update(connection, "UPDATE ai_prompts SET prompt = ?, tools = ?, updated_at = CURRENT_TIMESTAMP"
+                + OF_ACCOUNT + " AND prompt_id = ?", prompt.prompt(), ToolNames.join(prompt.tools()), account.type(),
+                this.dialect.uuid(account), prompt.id()) > 0);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> deletePrompt(Account account, String id) {
+        return run(connection -> update(connection, "DELETE FROM ai_prompts" + OF_ACCOUNT + " AND prompt_id = ?",
+                account.type(), this.dialect.uuid(account), id) > 0);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> removeModel(int platformId, String model) {
+        // The choices of accounts go with it, through their foreign key.
+        return run(connection -> update(connection, "DELETE FROM ai_models WHERE platform_id = ? AND model_id = ? AND NOT EXISTS "
+                + "(SELECT 1 FROM ai_log WHERE ai_log.platform_id = ? AND ai_log.model_id = ?)",
+                platformId, model, platformId, model) > 0);
+    }
+
     private void createTables() {
         try (Connection connection = this.pool.getConnection(); Statement statement = connection.createStatement()) {
             this.dialect.accounts().createTable(connection);

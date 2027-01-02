@@ -69,7 +69,8 @@ final class MCAgentsLifecycle {
             PluginSettings.load(plugin, DefaultSettings.YAML);
             return plugin.getConfig();
         }, saved::change, plugin.getLogger());
-        PromptRegistry serverPrompts = new PromptRegistry(plugin.getLogger(), promptSettings::load, promptSettings::save);
+        PromptRegistry serverPrompts = new PromptRegistry(plugin.getLogger(), promptSettings::load, promptSettings::save,
+                promptSettings::delete);
         ProviderSettings settings = ProviderConfig.read(plugin.getConfig(), AgentsConfig.shared());
 
         try {

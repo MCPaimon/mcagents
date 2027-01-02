@@ -199,6 +199,30 @@ public final class MongoAgentDatabase implements AgentDatabase {
                 Updates.set("tools", ToolNames.join(tools)), Updates.set("updated_at", new Date()))).getMatchedCount() > 0);
     }
 
+    @Override
+    public CompletableFuture<Boolean> updatePrompt(Account account, SavedPrompt prompt) {
+        return run(() -> collection("ai_prompts").updateOne(ofAccount(account, "prompt_id", prompt.id()), Updates.combine(
+                Updates.set("prompt", prompt.prompt()), Updates.set("tools", ToolNames.join(prompt.tools())),
+                Updates.set("updated_at", new Date()))).getMatchedCount() > 0);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> deletePrompt(Account account, String id) {
+        return run(() -> collection("ai_prompts").deleteOne(ofAccount(account, "prompt_id", id)).getDeletedCount() > 0);
+    }
+
+    @Override
+    public CompletableFuture<Boolean> removeModel(int platformId, String model) {
+        return run(() -> {
+            Bson named = Filters.and(Filters.eq("platform_id", platformId), Filters.eq("model_id", model));
+            if (collection("ai_log").find(named).first() != null) {
+                return false;
+            }
+            collection("ai_account_active_session").deleteMany(named);
+            return collection("ai_models").deleteOne(named).getDeletedCount() > 0;
+        });
+    }
+
     /** Unique indexes stand in for the primary keys of the SQL tables. */
     private void createIndexes() {
         uniqueIndex("ai_platforms", "id");
