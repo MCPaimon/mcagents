@@ -21,7 +21,7 @@ public final class ConfirmationMessage implements ConfirmationScreen {
         if (person == null) {
             return false;
         }
-        person.sendMessage(ChatColor.GOLD + "[MCAgents] The AI wants to use a tool for you. Read it before you confirm:");
+        person.sendMessage(ChatColor.GOLD + "[MCAgents] The AI wants to do this for you. Read it before you confirm:");
         lines.forEach(line -> person.sendMessage(ChatColor.WHITE + line));
         String confirm = "/agents confirm " + code;
         String deny = "/agents deny " + code;

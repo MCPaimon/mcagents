@@ -39,7 +39,7 @@ The AI reads text that players wrote: chat, signs, stories, logs. Such a text ca
 use a tool. A tool whose `needsConfirmation()` is true counts as dangerous. Your [mode](commands.md#agent-mode) decides which
 tools wait: the dangerous ones, every tool, or none.
 
-MCAgents shows the player, or the console for the server, the tool and all its arguments, with a code that works once and for
+MCAgents shows the player, or the console for the server, what the tool does and all its values in plain words, with a code that works once and for
 2 minutes. `/agents confirm <code>` runs it, after the permission was checked again, and `/agents deny <code>` refuses it. The
 AI waits, and goes on with the result or with your refusal. Each request, answer and expiry is in the log of MCLibs, with the
 tool name and the result only.
@@ -47,6 +47,13 @@ tool name and the result only.
 Only the caller the AI acted for can confirm. At most 5 calls wait for one person, and a call whose
 arguments are too long to show is refused. API keys in the arguments are shown shortened. If you did
 not ask for what you see, refuse it.
+
+## Answers in plain words
+
+A player never reads JSON. The AI is told to answer in words, and what still comes as JSON is written as lines, such as
+`Display name: Zombie Slayer`. A tool call or a JSON schema in an answer is taken out. When a model writes a call as text
+instead of making it, MCAgents runs it like any other call, with the same permission and confirmation. The answer to a
+request of the server itself is not changed, because a plugin may have asked for JSON.
 
 ## Tool permissions
 
