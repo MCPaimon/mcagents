@@ -118,6 +118,10 @@ reads the results. The setting counts for the console and for every player who d
 calls `finish_task`, when it asks for nothing more, and when it repeats the same calls three times. A value below one, or
 one that is neither a number nor `unlimit`, falls back to `5`.
 
+A change that worked is never run again in a later round of the same message, even when the AI asks for it: an item is not
+given twice and a page is not added twice. A change is every tool that [asks for a confirmation](tools.md). To get more of
+the same, say how many in one message, or ask again in a new one. A change that failed may be tried again.
+
 `slave_timeout` is how long one [slave](tools.md#master-and-slaves) may spend on its task. A slave that runs out of time
 sends its master a timeout message instead of an answer, so the final answer can combine real answers with timeouts. The
 time a player takes to confirm a tool counts, at most 120 seconds for each. A negative value is read as `0`, which waits

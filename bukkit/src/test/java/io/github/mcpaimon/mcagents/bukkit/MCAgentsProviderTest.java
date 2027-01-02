@@ -199,7 +199,7 @@ class MCAgentsProviderTest {
         AgentReply reply = this.provider.send(AgentRequest.of(this.player, "m/one", "Use the stub")
                 .withProgress(progress::add)).join();
 
-        assertTrue(reply.content().contains("Tool 'stub' Result:\nstub got 1"), reply.content());
+        assertTrue(reply.content().contains("Tool 'stub' called with {x=1} Result:\nstub got 1"), reply.content());
         assertEquals(List.of(this.player), callers);
         assertEquals(List.of(), progress, "the master works alone until the player wants slaves");
         assertTrue(this.authorizations.stream().allMatch("Bearer player-key"::equals), this.authorizations.toString());

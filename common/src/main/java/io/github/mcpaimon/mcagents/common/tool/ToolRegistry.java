@@ -131,11 +131,9 @@ public final class ToolRegistry {
      */
     public CompletableFuture<String> execute(ToolCall call, ToolCaller caller, AgentMode mode,
                                              List<AgentTool> offered) {
-        String name = call.toolName();
-        AgentTool tool = offered.stream().filter(candidate -> candidate.getName().equals(name)).findFirst()
-                .orElseGet(() -> this.tools.get(name));
+        AgentTool tool = named(call.toolName(), offered);
         if (tool == null) {
-            return CompletableFuture.completedFuture("Error: Unknown Tool '" + name + "'");
+            return CompletableFuture.completedFuture("Error: Unknown Tool '" + call.toolName() + "'");
         }
         if (!canUse(caller, tool)) {
             return denied(tool);
@@ -144,6 +142,23 @@ public final class ToolRegistry {
             return this.confirmations.request(caller, tool, call.arguments());
         }
         return run(tool, call.arguments(), caller);
+    }
+
+    /**
+     * Tells whether a call changes something, which is what a tool a person confirms does.
+     *
+     * @param call    The tool name and arguments.
+     * @param offered The tools the AI was shown.
+     * @return False for a tool that only reads, and for one that does not exist.
+     */
+    public boolean changes(ToolCall call, List<AgentTool> offered) {
+        AgentTool tool = named(call.toolName(), offered);
+        return tool != null && tool.needsConfirmation();
+    }
+
+    private AgentTool named(String name, List<AgentTool> offered) {
+        return offered.stream().filter(candidate -> candidate.getName().equals(name)).findFirst()
+                .orElseGet(() -> this.tools.get(name));
     }
 
     /**

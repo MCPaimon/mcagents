@@ -15,7 +15,7 @@ final class ConversationComposer {
             return message;
         }
         StringBuilder conversation = new StringBuilder(
-                "Continue this conversation. Use tools when they help answer the latest user message.\n\nConversation so far:\n");
+                "Continue this conversation. Use tools when they help answer the latest user message. Earlier requests were already handled: do none of them again unless the latest message asks for it.\n\nConversation so far:\n");
         for (ChatTurn turn : history) {
             String speaker = "assistant".equals(turn.role()) ? "AI" : "User";
             conversation.append(speaker).append(": ").append(turn.content()).append('\n');
