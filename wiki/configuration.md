@@ -29,7 +29,7 @@ The AI key and the models are settings of MCLibs, set once for every plugin: `ag
 A modality that is `global`, the default, runs on `openrouter/free`, OpenRouter's free router, which picks a free model
 for each request. OpenRouter models are lower-cased when they are read; those of another provider are used as written. A
 modality is used only when its provider also answers the request, because a key works at one provider only. Every
-modality's model is registered on startup.
+modality's model is suggested for `/agents model set`.
 
 ### Your own OpenRouter-compatible service
 
@@ -55,14 +55,13 @@ it belongs to. The central server refuses a private or local address there
 (`localhost`, `10.x`, `192.168.x`, ...), so a service only your game server can
 reach works for MCAgents' own agents but not for `ask_global`.
 
-## More models to choose from
+## Suggested models
 
-`modalities` lists models for each modality. Every model named there is registered on startup, so players can select it
-with `/agents model set`:
+Players choose any text model they like. `suggested_models` only lists the ones that tab completion and the AI suggest. A model that
+somebody chose is suggested too:
 
 ```yaml
-modalities:
-  text: [openai/gpt-5, deepseek/deepseek-v4-flash]
+suggested_models: [openai/gpt-5, deepseek/deepseek-v4-flash]
 ```
 
 ## Prompts and tool categories

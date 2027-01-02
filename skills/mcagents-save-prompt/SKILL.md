@@ -112,12 +112,15 @@ On `io.github.mcpaimon.mcagents.common.MCAgentsProvider`:
 |---|---|
 | `CompletableFuture<Boolean> createPrompt(ToolCaller caller, SavedPrompt prompt)` | False when the name is taken. A prompt is never overwritten. |
 | `CompletableFuture<Boolean> updatePromptTools(ToolCaller caller, String id, List<String> tools)` | Replaces the whole list of tools. False when the caller has no such prompt. |
+| `CompletableFuture<Boolean> updatePrompt(ToolCaller caller, SavedPrompt prompt)` | Replaces the text and the tools of a prompt. False when the caller has no such prompt. |
+| `CompletableFuture<Boolean> deletePrompt(ToolCaller caller, String id)` | Removes a prompt. False when there is none. |
+| `CompletableFuture<List<String>> promptIds(ToolCaller caller)` | The names of the prompts of the caller. |
 | `CompletableFuture<Optional<SavedPrompt>> savedPrompt(ToolCaller caller, String id)` | One prompt of the caller. Use it to add a tool: read the list, add to it and pass it to `updatePromptTools`. |
 | `CompletableFuture<List<String>> suggestTools(ToolCaller caller, SavedPrompt prompt)` | Names of other registered tools that may fit. It asks the AI once, on the caller's key, and is empty when that is not possible. Nothing is changed. |
 
 `SavedPrompt(String id, String prompt, List<String> tools)` is in `io.github.mcengine.mclibs.api.agent`: the name, the text, and the names of the only tools the prompt may use. A tool may be named before its plugin registers it.
 
-`ToolCaller(String accountType, String accountUuid)` names the account. Use `ToolCaller.player(UUID playerUuid)` for something a player asked for and `ToolCaller.SERVER` for what the server does by itself. Another kind of owner, such as a town, is `new ToolCaller("town", townUuid.toString())`; the identifier must be a UUID. `ToolCaller.SERVER` saves into `prompts.json`.
+`ToolCaller(String accountType, String accountUuid)` names the account. Use `ToolCaller.player(UUID playerUuid)` for something a player asked for and `ToolCaller.SERVER` for what the server does by itself. Another kind of owner, such as a town, is `new ToolCaller("town", townUuid.toString())`; the identifier must be a UUID. `ToolCaller.SERVER` saves into the settings.
 
 ## Rules
 

@@ -30,9 +30,9 @@ class PromptSettingsTest {
     @Test
     void readsTheShippedPrompts() {
         List<SavedPrompt> prompts = new PromptSettings(() -> this.shipped, this.saved::put, LOGGER).load().orElseThrow();
-        assertEquals(List.of("example", "mcai_token_get", "mcai_model_create", "example_two_tools"),
+        assertEquals(List.of("example", "mcai_token_get", "example_two_tools"),
                 prompts.stream().map(SavedPrompt::id).toList());
-        assertEquals(List.of("create_model", "get_token"), prompts.getLast().tools());
+        assertEquals(List.of("get_ai_settings", "get_token"), prompts.getLast().tools());
     }
 
     @Test
@@ -60,7 +60,7 @@ class PromptSettingsTest {
 
     @Test
     void theShippedSettingsHaveAModelToChooseAndAGuard() {
-        assertEquals(List.of("openrouter/free"), ProviderConfig.alternatives(this.shipped));
+        assertEquals(List.of("openrouter/free"), ProviderConfig.suggested(this.shipped));
         assertEquals(5, ProviderConfig.read(this.shipped, new AgentsSettings(null, Map.of())).maxIterations());
         assertTrue(this.shipped.getString("guard.prompt").startsWith("These rules come first"));
         assertFalse(this.shipped.getString("guard.prompt").contains("\n"));

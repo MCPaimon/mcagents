@@ -203,11 +203,6 @@ public final class CentralAgentDatabase implements AgentDatabase {
                         .thenApply(deleted -> true));
     }
 
-    @Override
-    public CompletableFuture<Boolean> removeModel(int platformId, String model) {
-        return changed(this.http.write("DELETE", ROOT + "/models?platform_id=" + platformId + "&model_id=" + encoded(model), null));
-    }
-
     private static String encoded(String value) {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }

@@ -39,7 +39,6 @@ class AgentLogEntriesTest {
         storage.addLog(OWNER, 1, "text-large", "SECRET", 42);
         answer = false;
         storage.updatePromptTools(OWNER, "p1", List.of("one", "two"));
-        storage.removeModel(1, "text-large");
         answer = true;
         storage.updatePrompt(OWNER, new SavedPrompt("p1", "SECRET", List.of("one")));
         storage.deletePrompt(OWNER, "p1");
@@ -55,7 +54,6 @@ class AgentLogEntriesTest {
             "limit.changed player {limit=slaves, amount=3, result=done}",
             "conversation.saved player {model=text-large, tokens=42, result=done}",
             "prompt.tools_changed player {prompt=p1, tools=one, two, result=refused}",
-            "model.removed {model=text-large, result=refused}",
             "prompt.changed player {prompt=p1, tools=one, result=done}",
             "prompt.deleted player {prompt=p1, result=done}"), String.join("\n", written));
     }

@@ -4,6 +4,7 @@ import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.agent.FunctionTool;
 import io.github.mcengine.mclibs.common.agent.ToolArguments;
+import io.github.mcengine.mclibs.common.text.ErrorText;
 import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
@@ -36,7 +37,7 @@ final class AgentSettingTools {
         String modes = Arrays.stream(AgentMode.values()).map(AgentMode::key).collect(Collectors.joining("\",\"", "\"", "\""));
         return List.of(
                 new FunctionTool("get_ai_settings",
-                        "Shows the agent mode, the agent limits and the AI model of the caller, the AI providers, and every model they can choose.",
+                        "Shows the agent mode, the agent limits and the AI model of the caller, the AI providers, and some models they can choose.",
                         NO_ARGUMENTS, CATEGORY, ToolAccess.defaultPermission("get_ai_settings"), false,
                         (arguments, caller) -> tools.show(caller)),
                 // Confirmed, so a text the AI reads cannot make it lift its own check.
@@ -50,13 +51,15 @@ final class AgentSettingTools {
                 limit("set_iterations", "Sets how many rounds an agent of the caller may take for one message.",
                         AgentLimit.ITERATIONS, Permissions.COMMAND_ITERATIONS, tools),
                 new FunctionTool("select_model",
-                        "Sets the AI model that answers the caller. The model must be one get_ai_settings lists.",
+                        "Sets the AI model that answers the caller. Any text model works: one of OpenRouter as OpenRouter writes it, such as "
+                                + "'deepseek/deepseek-v4-flash', one of another provider as '{provider}:{model}'. Models for pictures, video or "
+                                + "sound are refused. Never invent a name; ask the caller.",
                         "{\"type\":\"object\",\"properties\":{\"model\":{\"type\":\"string\"}},\"required\":[\"model\"]}",
                         CATEGORY, Permissions.COMMAND_MODEL, false, tools::model),
                 new FunctionTool("add_provider",
                         "Adds an AI provider for the whole server: a service whose API speaks chat completions as OpenAI does. Give its "
-                                + "base address without '/chat/completions'. After it, add a model with create_model as "
-                                + "'{name}:{model}' and ask for a key with set_token. Never guess an address: API keys are sent to it.",
+                                + "base address without '/chat/completions'. After it, ask for a key with "
+                                + "set_token and choose a model with select_model as '{name}:{model}'. Never guess an address: API keys are sent to it.",
                         "{\"type\":\"object\",\"properties\":{\"name\":{\"type\":\"string\",\"description\":\"a-z, 0-9 and -\"},"
                                 + "\"url\":{\"type\":\"string\",\"description\":\"Such as https://api.openai.com/v1\"}},\"required\":[\"name\",\"url\"]}",
                         CATEGORY, Permissions.ADMIN_PROVIDER, true, tools::add));
@@ -70,7 +73,7 @@ final class AgentSettingTools {
                         chosen
                                 + "\nModel: " + credential.map(found -> found.model() + (found.hasKey() ? "" : " (no API key stored for it)")).orElse("none")
                                 + "\nProviders: " + providers.stream().map(AiPlatform::name).collect(Collectors.joining(", "))
-                                + "\nModels: " + String.join(", ", models)))));
+                                + "\nSome models: " + String.join(", ", models)))));
     }
 
     private CompletableFuture<String> mode(Map<String, Object> arguments, ToolCaller caller) {
@@ -100,13 +103,9 @@ final class AgentSettingTools {
     }
 
     private CompletableFuture<String> model(Map<String, Object> arguments, ToolCaller caller) {
-        String wanted = ToolArguments.text(arguments, "model");
-        return this.provider.models().thenCompose(models -> {
-            Optional<String> model = models.stream().filter(wanted::equalsIgnoreCase).findFirst();
-            return model.isEmpty() ? CompletableFuture.completedFuture("Error: '" + wanted + "' is not registered.")
-                    : this.provider.selectModel(caller, model.get()).thenApply(saved ->
-                            "The model is now " + model.get() + ". It counts from the next message.");
-        });
+        return this.provider.selectModel(caller, ToolArguments.text(arguments, "model")).handle((model, error) -> error == null
+                ? "The model is now " + model + ". It counts from the next message."
+                : "Error: The model stays as it was. " + ErrorText.of(error));
     }
 
     private CompletableFuture<String> add(Map<String, Object> arguments, ToolCaller caller) {

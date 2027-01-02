@@ -5,11 +5,13 @@ import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.log.PluginLog;
 import io.github.mcpaimon.mcagents.api.database.AgentDatabase;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
+import io.github.mcpaimon.mcagents.common.account.ModelChoice;
 import io.github.mcpaimon.mcagents.common.account.ServerAccess;
 import io.github.mcpaimon.mcagents.common.account.Spending;
 import io.github.mcpaimon.mcagents.common.account.TokenCipher;
 import io.github.mcpaimon.mcagents.common.central.GlobalQuestions;
 import io.github.mcpaimon.mcagents.common.client.OpenRouterClient;
+import io.github.mcpaimon.mcagents.common.client.TextModels;
 import io.github.mcpaimon.mcagents.common.prompt.AccountPrompts;
 import io.github.mcpaimon.mcagents.common.prompt.PromptRegistry;
 import io.github.mcpaimon.mcagents.common.prompt.SavedPrompts;
@@ -57,9 +59,11 @@ public final class MCAgentsProviderFactory {
         Spending spending = new Spending(accounts, platforms, operators);
         ServerAccess server = new ServerAccess(accounts, platforms, logger);
         server.refresh().join();
+        OpenRouterClient client = new OpenRouterClient();
         return new MCAgentsProvider(settings, tools, categories,
-                new SavedPrompts(serverPrompts, new AccountPrompts(database)), platforms, accounts, server,
-                new AgentRunner(settings, new OpenRouterClient(), platforms, accounts, spending, server, tools, categories, guard),
+                new SavedPrompts(serverPrompts, new AccountPrompts(database)), platforms, accounts,
+                new ModelChoice(accounts, platforms, new TextModels(client)), server,
+                new AgentRunner(settings, client, platforms, accounts, spending, server, tools, categories, guard),
                 new GlobalQuestions(storage.globalAgent(), platforms, spending), database);
     }
 }

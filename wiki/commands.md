@@ -10,8 +10,7 @@ MCAgents connects other plugins to the AI. It has no conversation of its own: `/
 | Command | What it does |
 |---|---|
 | `/agents token set [provider]` | Stores your API key for a provider, OpenRouter without a name. |
-| `/agents model set <model>` | Chooses the model that answers you. Without a model it lists what is on offer. |
-| `/agents model add <model>` | Registers a model for the whole server. |
+| `/agents model set <model>` | Chooses the model that answers you: any text model, see [Your model](#your-model). |
 | `/agents server token set [provider]` | Stores the API key of the server, which every operator uses. |
 | `/agents server model set <model>` | Chooses the model of the server and its operators. |
 | `/agents provider list` | Lists the AI providers. |
@@ -32,7 +31,20 @@ After `/agents token set` your next chat message is taken as the key: it reaches
 log: delete such a key and make a new one. `/agents server token set` asks in the same way for the key of the server. An
 operator uses that key and the model of the server while the server has a key, see [API key resolution](keys.md).
 
-Without a selected model you run on the server default, the `agents.text` setting of MCLibs.
+## Your model
+
+Choose any text model with `/agents model set <model>`. An operator does not have to add it first. Write a model of OpenRouter as on
+openrouter.ai, such as `deepseek/deepseek-v4-flash`, and one of another provider as `{provider}:{model}`.
+
+The model is checked before it is stored, and your earlier choice stays when it is refused:
+
+- **OpenRouter** is asked what the model makes. A name that does not exist is refused, and so is a model for pictures, videos, sound or
+  anything else than text, also when it writes text beside it.
+- **Another provider** does not say what a model makes. The model has to answer one short message, which your own key pays for.
+  So store the key first.
+
+Without a selected model you run on the server default, the `agents.text` setting of MCLibs. That is `openrouter/free` unless somebody
+changed it.
 
 ## Agent mode
 
@@ -74,11 +86,10 @@ The console has no slaves, and `max_workflow_iterations` of the [settings](confi
 
 ## Other AI providers
 
-An operator adds a service that speaks chat completions as OpenAI does, and then its models:
+An operator adds a service that speaks chat completions as OpenAI does, once:
 
 ```text
 /agents provider add openai https://api.openai.com/v1
-/agents model add openai:gpt-5
 ```
 
 Each player stores a key for it with `/agents token set openai` and chooses `/agents model set openai:gpt-5`. A model of
@@ -102,7 +113,7 @@ Both need `mcpaimon.mcagents.command.log`, which operators have. Whoever has it 
 | `conversation.saved` | event | An exchange with the AI was saved: the model and the tokens, never what was said. |
 | `key.saved` | audit | A player or the server got an API key. The key is never written. |
 | `key.removed` | audit | A key was removed. |
-| `model.added` | audit | A model was added to the list. |
+| `model.added` | audit | A model was used for the first time on this server. |
 | `model.selected` | audit | A player chose a model. |
 | `mode.changed` | audit | A player chose another agent mode. |
 | `limit.changed` | audit | A limit of a player changed. |
@@ -149,13 +160,12 @@ who is not one. Anything running as the server is always allowed.
 
 | Node | Grants | Default |
 |---|---|---|
-| `mcpaimon.mcagents.admin.model` | `/agents model add` and `remove`, and the `create_model` and `delete_model` tools: the models every account on the server can select. | `op` |
 | `mcpaimon.mcagents.admin.provider` | `/agents provider add` and the `add_provider` tool: add an AI provider. Keys are sent to its address. | `op` |
 | `mcpaimon.mcagents.admin.token` | The `get_token`, `set_token`, `change_token`, and `delete_token` tools on another account's key. A player's own key needs no node. | `op` |
 | `mcpaimon.mcagents.admin` | All admin nodes above. | `op` |
 | `mcpaimon.mcagents.*` | Every node on this page. | `op` |
 
-Tab completes the subcommands, the modes, the limits, the registered models and the names of the providers. The usage listing and
+Tab completes the subcommands, the modes, the limits, suggested models and the names of the providers. The usage listing and
 tab completion show only the subcommands the sender holds
 a node for, so revoking one hides it as well as blocking it.
 

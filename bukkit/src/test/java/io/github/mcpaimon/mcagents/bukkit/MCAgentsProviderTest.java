@@ -179,10 +179,10 @@ class MCAgentsProviderTest {
         assertEquals(Optional.of(new AgentCredential("a/default", false)), this.provider.resolveCredential(this.player).join());
         assertEquals(Optional.of(new AgentCredential("a/default", true)), this.provider.resolveCredential(ToolCaller.SERVER).join());
 
-        this.provider.addModel("b/chosen").join();
         this.provider.saveKey(this.player, "", "player-key").join();
         this.provider.selectModel(this.player, "b/chosen").join();
         assertEquals(Optional.of(new AgentCredential("b/chosen", true)), this.provider.resolveCredential(this.player).join());
+        assertTrue(this.provider.models().join().contains("b/chosen"));
     }
 
     @Test
@@ -294,7 +294,6 @@ class MCAgentsProviderTest {
 
     @Test
     void anOperatorUsesTheKeyAndTheModelOfTheServer() {
-        this.provider.addModel("b/server").join();
         this.provider.selectModel(ToolCaller.SERVER, "b/server").join();
         this.provider.saveKey(this.player, "", "player-key").join();
         assertEquals("b/server", this.provider.model(Modality.TEXT));

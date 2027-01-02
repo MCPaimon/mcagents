@@ -5,7 +5,6 @@ import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcpaimon.mcagents.common.ProviderSettings;
 import org.bukkit.configuration.ConfigurationSection;
 
-import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Locale;
@@ -25,13 +24,13 @@ public final class ProviderConfig {
     }
 
     /**
-     * Reads the models that can be chosen beside those of {@link #read}, from the block {@code modalities}.
+     * Reads the models that are suggested beside those of {@link #read}.
      *
      * @param config The plugin configuration.
      * @return The models, each once.
      */
-    public static List<String> alternatives(ConfigurationSection config) {
-        return Arrays.stream(Modality.values()).flatMap(modality -> config.getStringList("modalities." + modality.key()).stream())
+    public static List<String> suggested(ConfigurationSection config) {
+        return config.getStringList("suggested_models").stream()
                 .map(ProviderConfig::model).filter(model -> !model.isEmpty()).distinct().toList();
     }
 

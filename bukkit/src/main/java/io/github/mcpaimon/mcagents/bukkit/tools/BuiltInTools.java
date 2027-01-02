@@ -30,8 +30,6 @@ public final class BuiltInTools {
                 SaveTokenTool.set(question),
                 new DeleteTokenTool(provider),
                 new GetTokenTool(provider),
-                new CreateModelTool(provider),
-                new DeleteModelTool(provider),
                 new CreatePromptTool(provider),
                 new AddPromptToolsTool(provider)));
         tools.addAll(PromptEntryTools.create(provider));

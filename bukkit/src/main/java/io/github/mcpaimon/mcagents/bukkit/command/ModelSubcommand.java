@@ -2,14 +2,13 @@ package io.github.mcpaimon.mcagents.bukkit.command;
 
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.text.ErrorText;
-import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import org.bukkit.ChatColor;
 import org.bukkit.command.CommandSender;
 
 import java.util.List;
 
-/** {@code model set <model>} chooses the model that answers the sender or the server, and {@code add} and {@code remove} change the list. */
+/** {@code model set <model>} chooses the text model that answers the sender or the server. */
 final class ModelSubcommand {
 
     private final MCAgentsProvider provider;
@@ -20,44 +19,27 @@ final class ModelSubcommand {
         refresh();
     }
 
-    /** {@return the registered models as last read, so completing never waits for the database} */
+    /** {@return the models to suggest as last read, so completing never waits for the database} */
     List<String> models() {
         return this.models;
     }
 
     void run(CommandSender sender, ToolCaller caller, String[] args) {
-        if (args.length == 3 && args[1].equalsIgnoreCase("add")) {
-            if (Permissions.check(sender, Permissions.ADMIN_MODEL)) {
-                add(sender, args[2]);
-            }
-            return;
-        }
-        if (args.length == 3 && args[1].equalsIgnoreCase("remove")) {
-            if (Permissions.check(sender, Permissions.ADMIN_MODEL)) {
-                remove(sender, args[2]);
-            }
-            return;
-        }
         if (args.length < 3 || !args[1].equalsIgnoreCase("set")) {
             sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents " + (caller.isServer() ? "server " : "")
-                    + "model " + (sender.hasPermission(Permissions.ADMIN_MODEL) ? "<set|add|remove>" : "set") + " <model>");
+                    + "model set <model>, such as openrouter/free or <provider>:<model>");
             listModels(sender);
             return;
         }
-        String model = registered(args[2]);
-        if (model == null) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Model '" + args[2] + "' is not registered.");
-            listModels(sender);
-            return;
-        }
-        this.provider.selectModel(caller, model).whenComplete((selected, error) -> {
+        sender.sendMessage(ChatColor.GRAY + "[MCAgents] Checking the model...");
+        this.provider.selectModel(caller, args[2]).whenComplete((model, error) -> {
             if (error == null) {
                 sender.sendMessage(ChatColor.GREEN + "[MCAgents] Active model successfully set to: " + model + "."
                         + (caller.isServer() ? " The server and its operators use it now." : sender.isOp() ? TokenSubcommand.OPERATOR_NOTE : ""));
                 warnWithoutKey(sender, caller);
                 refresh();
             } else {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Failed to set the model. " + ErrorText.of(error));
+                sender.sendMessage(ChatColor.RED + "[MCAgents] The model stays as it was. " + ErrorText.of(error));
             }
         });
     }
@@ -72,44 +54,9 @@ final class ModelSubcommand {
         });
     }
 
-    private void add(CommandSender sender, String model) {
-        this.provider.addModel(model).whenComplete((added, error) -> {
-            if (error == null) {
-                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Model registered: " + model);
-                refresh();
-            } else {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Could not register the model. " + ErrorText.of(error));
-            }
-        });
-    }
-
-    private void remove(CommandSender sender, String typed) {
-        String model = registered(typed);
-        if (model == null) {
-            sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Model '" + typed + "' is not registered.");
-            listModels(sender);
-            return;
-        }
-        this.provider.removeModel(model).whenComplete((removed, error) -> {
-            if (error != null) {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Could not remove the model. " + ErrorText.of(error));
-            } else if (!removed) {
-                sender.sendMessage(ChatColor.RED + "[MCAgents] " + model + " stays, because saved conversations were held with it.");
-            } else {
-                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Model removed: " + model);
-                refresh();
-            }
-        });
-    }
-
-    /** The database only knows the model as it was registered, whatever case was typed. */
-    private String registered(String typed) {
-        return this.models.stream().filter(typed::equalsIgnoreCase).findFirst().orElse(null);
-    }
-
     private void listModels(CommandSender sender) {
         if (!this.models.isEmpty()) {
-            sender.sendMessage(ChatColor.GRAY + "[MCAgents] Available models: " + String.join(", ", this.models));
+            sender.sendMessage(ChatColor.GRAY + "[MCAgents] Some models: " + String.join(", ", this.models));
         }
     }
 

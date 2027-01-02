@@ -89,8 +89,8 @@ For using the plugin from another one (published, public contract only):
 - [mcagents-add-tool](skills/mcagents-add-tool/SKILL.md): give the AI agents a tool, with its permission node
 - [mcagents-ask-agent](skills/mcagents-ask-agent/SKILL.md): send a prompt or a conversation and show the answer
 - [mcagents-ask-central-agent](skills/mcagents-ask-central-agent/SKILL.md): ask the agent of the central server
-- [mcagents-choose-model](skills/mcagents-choose-model/SKILL.md): list, register and choose models
-- [mcagents-guard-key-tools](skills/mcagents-guard-key-tools/SKILL.md): watch or stop the key and model tools with events
+- [mcagents-choose-model](skills/mcagents-choose-model/SKILL.md): choose any text model for a player
+- [mcagents-guard-key-tools](skills/mcagents-guard-key-tools/SKILL.md): watch or stop the key tools with events
 - [mcagents-read-prompts](skills/mcagents-read-prompts/SKILL.md): read the saved prompts
 - [mcagents-read-settings](skills/mcagents-read-settings/SKILL.md): use the models, address and key of the server
 - [mcagents-resolve-credential](skills/mcagents-resolve-credential/SKILL.md): check the model and key of a player

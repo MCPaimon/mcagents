@@ -16,7 +16,7 @@ import org.bukkit.command.CommandSender;
  * still needs the permission of the tool.</p>
  *
  * <p>The {@code admin} nodes default to {@code op}. They guard what the
- * built-in AI tools can do beyond the caller's own account: registering a model
+ * built-in AI tools can do beyond the caller's own account: adding a provider
  * for the whole server, and reading or changing another account's key. An
  * operator passes without them, so granting a node is how a server opens one
  * of those actions to a player who is not an operator.</p>
@@ -88,12 +88,6 @@ public final class Permissions {
      * Parent of every administrative node. Granting it grants each child below.
      */
     public static final String ADMIN = PREFIX + "admin";
-
-    /**
-     * Grants {@code /agents model add} and {@code remove} and the tools {@code create_model} and
-     * {@code delete_model}, changing the models every account on the server can select.
-     */
-    public static final String ADMIN_MODEL = ADMIN + ".model";
 
     /**
      * Grants {@code /agents provider add} and the {@code add_provider} tool, adding an AI provider keys are sent to.

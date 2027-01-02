@@ -130,19 +130,6 @@ class DatabaseContractTest {
     }
 
     @Test
-    void aModelGoesWithTheChoicesOfItButNotWithItsConversations() {
-        this.database.addModel(this.platform, "a/typo").join();
-        this.database.addModel(this.platform, "a/used").join();
-        this.database.selectModel(this.account, this.platform, "a/typo").join();
-        this.database.addLog(this.account, this.platform, "a/used", "User: hi", 7).join();
-        assertTrue(this.database.removeModel(this.platform, "a/typo").join());
-        assertFalse(this.database.removeModel(this.platform, "a/typo").join());
-        assertTrue(this.database.selectedModel(this.account).join().isEmpty());
-        assertFalse(this.database.removeModel(this.platform, "a/used").join());
-        assertTrue(this.database.models(this.platform).join().contains("a/used"));
-    }
-
-    @Test
     void aLogOfAnAccountWithAKeyIsSaved() throws SQLException {
         this.database.addModel(this.platform, "a/one").join();
         this.database.saveKey(this.account, this.platform, "key").join();

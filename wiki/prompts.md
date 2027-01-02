@@ -14,8 +14,8 @@ prompts:
     prompt: "What is the weather like in Bangkok right now, and what time is it on the server?"
     tools: []
   example_two_tools:
-    prompt: "Register the OpenRouter model deepseek/deepseek-v4-flash, then tell me my current AI token status."
-    tools: [create_model, get_token]
+    prompt: "Show my AI settings, then tell me my current AI token status."
+    tools: [get_ai_settings, get_token]
 ```
 
 Anything running as the server can ask the AI to save one with the built-in `create_prompt` tool. A prompt that was changed by

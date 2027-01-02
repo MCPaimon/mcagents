@@ -103,7 +103,7 @@ final class UniversalCustomTool implements AgentTool {
     public String getPermission() {
         // Declare the node in plugin.yml with default: op, and name it in Permissions.
         // A tool every player may use returns ToolAccess.defaultPermission(getName()) instead.
-        return Permissions.ADMIN_MODEL;
+        return Permissions.ADMIN_PROVIDER;
     }
 
     @Override
@@ -112,7 +112,7 @@ final class UniversalCustomTool implements AgentTool {
         // Permission Workflow:
         // "check if player is op if not then check if player have permission if not then denied it"
         // ========================================================================
-        Optional<String> denial = AdminAccess.denial(caller, Permissions.ADMIN_MODEL, "register new models");
+        Optional<String> denial = AdminAccess.denial(caller, Permissions.ADMIN_PROVIDER, "add AI providers");
         if (denial.isPresent()) {
             return CompletableFuture.completedFuture(denial.get());
         }
