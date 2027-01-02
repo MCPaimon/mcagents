@@ -9,6 +9,9 @@ import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.entity.Player;
 
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,12 +30,15 @@ final class PlayerTools {
     /** More names than this are not worth their tokens. */
     private static final int MAX_LISTED = 200;
 
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm z").withZone(ZoneId.systemDefault());
+
     private PlayerTools() {
     }
 
     static List<AgentTool> create(Executor gameThread) {
         return List.of(
-                new Lookup("find_player", "Finds a player by name or UUID and tells their name, UUID and whether they are online.",
+                new Lookup("find_player", "Finds a player by name or UUID and tells their name, UUID, whether they are online, and when they joined first and "
+                        + "were last here. Use it whenever a name or a UUID of another player is missing.",
                         "{\"type\":\"object\",\"properties\":{\"player\":{\"type\":\"string\",\"description\":\"A name or a UUID\"}},"
                                 + "\"required\":[\"player\"]}",
                         gameThread, (request) -> find(ToolArguments.text(request.arguments(), "player"), request.caller())),
@@ -47,12 +53,12 @@ final class PlayerTools {
         UUID id = uuidOf(wanted);
         Player online = id == null ? Bukkit.getPlayerExact(wanted) : Bukkit.getPlayer(id);
         if (online != null && sees(caller, online)) {
-            return describe(online.getName(), online.getUniqueId(), true);
+            return describe(online, true);
         }
         OfflinePlayer known = id == null ? cached(wanted) : Bukkit.getOfflinePlayer(id);
         return known == null || known.getName() == null || (id != null && online == null && !known.hasPlayedBefore())
                 ? "Error: No player '" + wanted + "' is known to this server."
-                : describe(known.getName(), known.getUniqueId(), false);
+                : describe(known, false);
     }
 
     private static String online(ToolCaller caller) {
@@ -65,8 +71,14 @@ final class PlayerTools {
                 : text.toString();
     }
 
-    private static String describe(String name, UUID id, boolean online) {
-        return "Name: " + name + "\nUUID: " + id + "\nOnline: " + (online ? "yes" : "no");
+    private static String describe(OfflinePlayer player, boolean online) {
+        return "Name: " + player.getName() + "\nUUID: " + player.getUniqueId() + "\nOnline: " + (online ? "yes" : "no")
+                + time("First joined", player.getFirstPlayed()) + (online ? "" : time("Last here", player.getLastPlayed()));
+    }
+
+    /** Nothing for a time the server does not know. */
+    private static String time(String label, long millis) {
+        return millis <= 0 ? "" : "\n" + label + ": " + TIME.format(Instant.ofEpochMilli(millis));
     }
 
     private static boolean sees(ToolCaller caller, Player player) {
