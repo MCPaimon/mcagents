@@ -24,7 +24,7 @@ public final class PromptSettings {
      * Points at the settings.
      *
      * @param settings Reads the settings of MCAgents again.
-     * @param save     Changes a setting: its path and value.
+     * @param save     Changes a setting: its path and value, null to remove it.
      * @param logger   Where a failure is reported.
      */
     public PromptSettings(Supplier<ConfigurationSection> settings, BiConsumer<String, Object> save, Logger logger) {
@@ -53,5 +53,14 @@ public final class PromptSettings {
      */
     public void save(SavedPrompt prompt) {
         this.save.accept(BLOCK + '.' + prompt.id(), Map.of("prompt", prompt.prompt(), "tools", prompt.tools()));
+    }
+
+    /**
+     * Removes a prompt, also one of the defaults.
+     *
+     * @param id Its id.
+     */
+    public void delete(String id) {
+        this.save.accept(BLOCK + '.' + id, null);
     }
 }

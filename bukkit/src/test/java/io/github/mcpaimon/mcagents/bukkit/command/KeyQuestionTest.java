@@ -60,7 +60,7 @@ class KeyQuestionTest {
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
-                new PromptRegistry(logger, Optional::empty, prompt -> { }), caller -> "", caller -> false, logger, PluginLog.to(entry -> { }));
+                new PromptRegistry(logger, Optional::empty, prompt -> { }, id -> { }), caller -> "", caller -> false, logger, PluginLog.to(entry -> { }));
         this.question = new KeyQuestion(this.provider);
     }
 

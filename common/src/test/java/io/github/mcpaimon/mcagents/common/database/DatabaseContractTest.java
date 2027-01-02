@@ -118,6 +118,31 @@ class DatabaseContractTest {
     }
 
     @Test
+    void aPromptCanBeChangedAndDeleted() {
+        SavedPrompt changed = new SavedPrompt("b", "new", List.of("one"));
+        assertFalse(this.database.updatePrompt(this.account, changed).join());
+        this.database.addPrompt(this.account, new SavedPrompt("b", "text", List.of())).join();
+        assertTrue(this.database.updatePrompt(this.account, changed).join());
+        assertEquals(changed, this.database.prompt(this.account, "b").join().orElseThrow());
+        assertFalse(this.database.deletePrompt(new Account("player", UUID.randomUUID()), "b").join());
+        assertTrue(this.database.deletePrompt(this.account, "b").join());
+        assertFalse(this.database.deletePrompt(this.account, "b").join());
+    }
+
+    @Test
+    void aModelGoesWithTheChoicesOfItButNotWithItsConversations() {
+        this.database.addModel(this.platform, "a/typo").join();
+        this.database.addModel(this.platform, "a/used").join();
+        this.database.selectModel(this.account, this.platform, "a/typo").join();
+        this.database.addLog(this.account, this.platform, "a/used", "User: hi", 7).join();
+        assertTrue(this.database.removeModel(this.platform, "a/typo").join());
+        assertFalse(this.database.removeModel(this.platform, "a/typo").join());
+        assertTrue(this.database.selectedModel(this.account).join().isEmpty());
+        assertFalse(this.database.removeModel(this.platform, "a/used").join());
+        assertTrue(this.database.models(this.platform).join().contains("a/used"));
+    }
+
+    @Test
     void aLogOfAnAccountWithAKeyIsSaved() throws SQLException {
         this.database.addModel(this.platform, "a/one").join();
         this.database.saveKey(this.account, this.platform, "key").join();

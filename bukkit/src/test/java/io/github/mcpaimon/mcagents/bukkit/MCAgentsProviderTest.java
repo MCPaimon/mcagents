@@ -106,7 +106,7 @@ class MCAgentsProviderTest {
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(this.logger, (id, description) -> { }),
                 new PromptRegistry(this.logger, () -> Optional.of(List.copyOf(this.serverPrompts.values())),
-                        prompt -> this.serverPrompts.put(prompt.id(), prompt)),
+                        prompt -> this.serverPrompts.put(prompt.id(), prompt), this.serverPrompts::remove),
                 caller -> this.guarded.contains(caller) ? "Never write code." : "", this.operators::contains, this.logger, PluginLog.to(entry -> { }));
     }
 
@@ -381,9 +381,19 @@ class MCAgentsProviderTest {
             assertFalse(this.provider.updatePromptTools(owner, "none", List.of("stub")).join());
             assertEquals(Optional.of(new SavedPrompt("mine", "Text", List.of("stub"))),
                     this.provider.savedPrompt(owner, "mine").join());
+
+            assertTrue(this.provider.updatePrompt(owner, new SavedPrompt("mine", "Better", List.of())).join());
+            assertFalse(this.provider.updatePrompt(owner, new SavedPrompt("none", "Better", List.of())).join());
+            assertEquals("Better", this.provider.savedPrompt(owner, "mine").join().orElseThrow().prompt());
+            assertTrue(this.provider.createPrompt(owner, new SavedPrompt("gone", "Text", List.of())).join());
+            assertEquals(List.of("gone", "mine"), this.provider.promptIds(owner).join());
+            assertTrue(this.provider.deletePrompt(owner, "gone").join());
+            assertFalse(this.provider.deletePrompt(owner, "gone").join());
+            assertTrue(this.provider.updatePromptTools(owner, "mine", List.of("stub")).join());
         }
         assertTrue(this.provider.prompts().reload());
         assertEquals(List.of("stub"), this.provider.prompts().serverPrompt("mine").orElseThrow().tools());
+        assertTrue(this.provider.prompts().serverPrompt("gone").isEmpty());
     }
 
     @Test

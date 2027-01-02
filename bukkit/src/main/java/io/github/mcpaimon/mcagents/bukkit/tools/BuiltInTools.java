@@ -31,8 +31,10 @@ public final class BuiltInTools {
                 new DeleteTokenTool(provider),
                 new GetTokenTool(provider),
                 new CreateModelTool(provider),
+                new DeleteModelTool(provider),
                 new CreatePromptTool(provider),
                 new AddPromptToolsTool(provider)));
+        tools.addAll(PromptEntryTools.create(provider));
         tools.addAll(AgentSettingTools.create(provider));
         provider.registerCategory(ToolRegistry.GENERAL, PlayerTools.CATEGORY_DESCRIPTION);
         tools.addAll(PlayerTools.create(gameThread));

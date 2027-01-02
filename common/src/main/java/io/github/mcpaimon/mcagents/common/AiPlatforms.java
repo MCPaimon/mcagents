@@ -147,6 +147,16 @@ public final class AiPlatforms {
         return resolve(name).thenCompose(target -> this.database.addModel(target.platform().id(), target.model()));
     }
 
+    /**
+     * Removes a model, so nobody can choose it any more.
+     *
+     * @param name The model, as {@link #resolve} reads it.
+     * @return A future holding false when it is not registered, or a saved conversation names it.
+     */
+    public CompletableFuture<Boolean> removeModel(String name) {
+        return resolve(name).thenCompose(target -> this.database.removeModel(target.platform().id(), target.model()));
+    }
+
     /** {@return a future holding the name of every registered model} */
     public CompletableFuture<List<String>> models() {
         return all().thenCompose(platforms -> {

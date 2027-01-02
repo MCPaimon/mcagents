@@ -317,6 +317,39 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
+     * Replaces the text and the tools of a saved prompt.
+     *
+     * @param caller Whose prompt it is.
+     * @param prompt The prompt as it shall be, with the id of the one to change.
+     * @return A future holding false when the caller has no prompt of that id.
+     *         It fails when the text of an account's prompt is too long.
+     */
+    public CompletableFuture<Boolean> updatePrompt(ToolCaller caller, SavedPrompt prompt) {
+        return this.prompts.update(caller, prompt);
+    }
+
+    /**
+     * Deletes a saved prompt.
+     *
+     * @param caller Whose prompt it is.
+     * @param id     The prompt id.
+     * @return A future holding false when the caller has no such prompt.
+     */
+    public CompletableFuture<Boolean> deletePrompt(ToolCaller caller, String id) {
+        return this.prompts.delete(caller, id);
+    }
+
+    /**
+     * Names the saved prompts of the server or of an account.
+     *
+     * @param caller Whose prompts they are.
+     * @return A future holding the ids in order.
+     */
+    public CompletableFuture<List<String>> promptIds(ToolCaller caller) {
+        return this.prompts.ids(caller);
+    }
+
+    /**
      * Asks the AI which registered tools a prompt may need besides its own, on
      * the caller's key. Nothing is changed.
      *
@@ -402,6 +435,19 @@ public final class MCAgentsProvider implements AgentService {
      */
     public CompletableFuture<Void> addModel(String model) {
         return this.platforms.addModel(model);
+    }
+
+    /**
+     * Removes a model for every account of the server. Who chose it has the
+     * default model again. One that the settings name is registered again at
+     * the next start.
+     *
+     * @param model A model exactly as {@link #models} lists it.
+     * @return A future holding false when it is not registered, or a saved
+     *         conversation names it, which keeps it.
+     */
+    public CompletableFuture<Boolean> removeModel(String model) {
+        return this.platforms.removeModel(model);
     }
 
     /**

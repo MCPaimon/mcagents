@@ -10,6 +10,8 @@
 - `set_slaves`, `set_iterations`: Set your [limits](commands.md#limits-of-your-agents).
 - `select_model`: Chooses the model that answers you.
 - `create_model`: Registers a model for the whole server (requires OP or `mcpaimon.mcagents.admin.model`).
+- `delete_model`: Removes a model for the whole server (same node). One that saved conversations were held with stays, and one
+  that the settings name is registered again at the next start.
 - `add_provider`: Adds an AI provider for the whole server (requires OP or `mcpaimon.mcagents.admin.provider`).
 
 The token tools take a `provider`, OpenRouter without one. Operators also get the tools that read and change the settings, see
@@ -25,9 +27,12 @@ another account requires OP or `mcpaimon.mcagents.admin.token`. See
 
   These two are in the category `general`. Every conversation gets them, also one that is about a single plugin.
 - `add_prompt_tools`: Adds tools to an existing prompt: one of the server for the server, one of their own for players. Tools are only added, never removed.
+- `read_prompt`, `edit_prompt`, `delete_prompt`: List and show, change, and delete a saved prompt: one of the server for the
+  server, one of their own for players.
 - `ask_global`: Asks the central server's own agent a question (see [Two brains](#two-brains-ask_global)). Registered only when `database.type` is `central`.
 
-`delete_token`, `set_agent_mode`, `set_slaves`, `set_iterations`, `create_model`, `add_provider`, `create_prompt` and `add_prompt_tools`
+`delete_token`, `set_agent_mode`, `set_slaves`, `set_iterations`, `create_model`, `delete_model`,
+`add_provider`, `create_prompt`, `edit_prompt`, `delete_prompt` and `add_prompt_tools`
 [wait for you](#tools-that-wait-for-you).
 
 See [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the rules and template for
@@ -73,7 +78,7 @@ refused with `Error: Access Denied`.
 - A tool names its node with `AgentTool#getPermission()`. If that is blank, the
   node is `mcpaimon.mcagents.tool.<tool_name>`.
 - The built-in tools use `mcpaimon.mcagents.tool.<name>` (`default: true`,
-  children of `mcpaimon.mcagents.tool.*`), except `create_model` and `add_provider`, which use the
+  children of `mcpaimon.mcagents.tool.*`), except `create_model`, `delete_model` and `add_provider`, which use the
   [admin nodes](commands.md#admin-nodes), and `set_agent_mode` and `select_model`, which use the nodes of `/agents mode` and
   `/agents model`.
 - A plugin chooses who gets its tools by declaring their nodes in its

@@ -110,6 +110,7 @@ On `io.github.mcpaimon.mcagents.common.MCAgentsProvider`:
 - `CompletableFuture<List<String>> models()`: the ids of the registered models, such as `openrouter/free`. One of another AI provider than OpenRouter is `{provider}:{model}`, such as `openai:gpt-5`.
 - `CompletableFuture<Void> selectModel(ToolCaller caller, String model)`: stores the choice. The model must be written exactly as `models()` lists it. It fails when the model is not registered.
 - `CompletableFuture<Void> addModel(String model)`: registers a model for every account: an OpenRouter id in lower case, or `{provider}:{model}`. One that is there already is left as it is. Nothing checks that the provider has the model.
+- `CompletableFuture<Boolean> removeModel(String model)`, since 10.5.0: removes a model for every account; who chose it has the default again. It answers false for a model that is not there or that a saved conversation names.
 - `CompletableFuture<List<AiPlatform>> providers()`: the AI providers. `AiPlatform(int id, String name, String url)` is in `io.github.mcpaimon.mcagents.api.database`.
 - `CompletableFuture<Void> addProvider(String name, String url)`: adds one whose API speaks chat completions as OpenAI does, such as `https://api.openai.com/v1`. It fails when the name is taken or has other characters than `a-z`, `0-9` and `-`, or the address is not https.
 

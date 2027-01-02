@@ -138,6 +138,7 @@ public final class AgentsCommand implements TabExecutor {
         }
         if (sender.hasPermission(Permissions.ADMIN_MODEL)) {
             sender.sendMessage(ChatColor.WHITE + "/agents model add <model> - Register an OpenRouter model, or <provider>:<model>");
+            sender.sendMessage(ChatColor.WHITE + "/agents model remove <model> - Remove a model from the list");
         }
         if (sender.hasPermission(Permissions.COMMAND_PROVIDER)) {
             sender.sendMessage(ChatColor.WHITE + "/agents provider list - Show the AI providers");
@@ -215,8 +216,9 @@ public final class AgentsCommand implements TabExecutor {
                         : sender.hasPermission(Permissions.ADMIN_PROVIDER) ? List.of("list", "add") : List.of("list");
             } else if (args.length == 2) {
                 suggestions = args[0].equalsIgnoreCase("model") && sender.hasPermission(Permissions.ADMIN_MODEL)
-                        ? List.of("set", "add") : List.of("set");
-            } else if (args.length == 3 && args[0].equalsIgnoreCase("model") && args[1].equalsIgnoreCase("set")) {
+                        ? List.of("set", "add", "remove") : List.of("set");
+            } else if (args.length == 3 && args[0].equalsIgnoreCase("model") && (args[1].equalsIgnoreCase("set")
+                    || args[1].equalsIgnoreCase("remove") && sender.hasPermission(Permissions.ADMIN_MODEL))) {
                 suggestions = this.model.models();
             } else if (args.length == 3 && args[0].equalsIgnoreCase("token") && args[1].equalsIgnoreCase("set")) {
                 suggestions = this.provider.names();

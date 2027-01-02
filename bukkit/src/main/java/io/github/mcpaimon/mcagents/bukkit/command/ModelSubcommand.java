@@ -9,7 +9,7 @@ import org.bukkit.command.CommandSender;
 
 import java.util.List;
 
-/** {@code model set <model>} chooses the model that answers the sender or the server, and {@code add} registers one. */
+/** {@code model set <model>} chooses the model that answers the sender or the server, and {@code add} and {@code remove} change the list. */
 final class ModelSubcommand {
 
     private final MCAgentsProvider provider;
@@ -32,14 +32,19 @@ final class ModelSubcommand {
             }
             return;
         }
+        if (args.length == 3 && args[1].equalsIgnoreCase("remove")) {
+            if (Permissions.check(sender, Permissions.ADMIN_MODEL)) {
+                remove(sender, args[2]);
+            }
+            return;
+        }
         if (args.length < 3 || !args[1].equalsIgnoreCase("set")) {
             sender.sendMessage(ChatColor.RED + "[MCAgents] Usage: /agents " + (caller.isServer() ? "server " : "")
-                    + "model " + (sender.hasPermission(Permissions.ADMIN_MODEL) ? "<set|add>" : "set") + " <model>");
+                    + "model " + (sender.hasPermission(Permissions.ADMIN_MODEL) ? "<set|add|remove>" : "set") + " <model>");
             listModels(sender);
             return;
         }
-        // The database only knows the model as it was registered, whatever case was typed.
-        String model = this.models.stream().filter(args[2]::equalsIgnoreCase).findFirst().orElse(null);
+        String model = registered(args[2]);
         if (model == null) {
             sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Model '" + args[2] + "' is not registered.");
             listModels(sender);
@@ -76,6 +81,30 @@ final class ModelSubcommand {
                 sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Could not register the model. " + ErrorText.of(error));
             }
         });
+    }
+
+    private void remove(CommandSender sender, String typed) {
+        String model = registered(typed);
+        if (model == null) {
+            sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Model '" + typed + "' is not registered.");
+            listModels(sender);
+            return;
+        }
+        this.provider.removeModel(model).whenComplete((removed, error) -> {
+            if (error != null) {
+                sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Could not remove the model. " + ErrorText.of(error));
+            } else if (!removed) {
+                sender.sendMessage(ChatColor.RED + "[MCAgents] " + model + " stays, because saved conversations were held with it.");
+            } else {
+                sender.sendMessage(ChatColor.GREEN + "[MCAgents] Model removed: " + model);
+                refresh();
+            }
+        });
+    }
+
+    /** The database only knows the model as it was registered, whatever case was typed. */
+    private String registered(String typed) {
+        return this.models.stream().filter(typed::equalsIgnoreCase).findFirst().orElse(null);
     }
 
     private void listModels(CommandSender sender) {

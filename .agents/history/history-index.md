@@ -10,6 +10,7 @@ updated: 2027-01-02
 
 ## 2027
 
+- 2027-01-02: [[2027-01-02-prompt-and-model-tools|Prompt and Model Tools]]
 - 2027-01-02: [[2027-01-02-plain-answers|Answers in Plain Words]]
 - 2027-01-02: [[2027-01-02-changes-run-once|Changes Run Once]]
 - 2027-01-02: [[2027-01-02-confirm-buttons-and-player-tools|Confirm Buttons and Player Tools]]

@@ -30,6 +30,7 @@ public final class CentralAgentDatabase implements AgentDatabase {
 
     private static final String ROOT = "/api/mcagents";
     private static final int NOT_FOUND = 404;
+    private static final int CONFLICT = 409;
 
     private final CentralHttpClient http;
 
@@ -183,18 +184,47 @@ public final class CentralAgentDatabase implements AgentDatabase {
         JsonObject body = body(account);
         body.addProperty("prompt_id", id);
         body.addProperty("tools", ToolNames.join(tools));
-        return this.http.write("PUT", ROOT + "/prompts/tools", body).handle((done, error) -> {
+        return changed(this.http.write("PUT", ROOT + "/prompts/tools", body));
+    }
+
+    @Override
+    public CompletableFuture<Boolean> updatePrompt(Account account, SavedPrompt prompt) {
+        JsonObject body = body(account);
+        body.addProperty("prompt_id", prompt.id());
+        body.addProperty("prompt", prompt.prompt());
+        body.addProperty("tools", ToolNames.join(prompt.tools()));
+        return changed(this.http.write("PUT", ROOT + "/prompts", body));
+    }
+
+    @Override
+    public CompletableFuture<Boolean> deletePrompt(Account account, String id) {
+        return prompt(account, id).thenCompose(found -> found.isEmpty() ? CompletableFuture.completedFuture(false)
+                : this.http.write("DELETE", ROOT + "/prompts" + query(account) + "&prompt_id=" + encoded(id), null)
+                        .thenApply(deleted -> true));
+    }
+
+    @Override
+    public CompletableFuture<Boolean> removeModel(int platformId, String model) {
+        return changed(this.http.write("DELETE", ROOT + "/models?platform_id=" + platformId + "&model_id=" + encoded(model), null));
+    }
+
+    private static String encoded(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
+    }
+
+    /** Whether a change found what it was for, and the server allowed it. */
+    private static CompletableFuture<Boolean> changed(CompletableFuture<Void> write) {
+        return write.handle((done, error) -> {
             if (error == null) {
                 return true;
             }
             Throwable cause = error instanceof CompletionException ? error.getCause() : error;
-            if (cause instanceof CentralServerException refused && refused.status() == NOT_FOUND) {
+            if (cause instanceof CentralServerException refused && (refused.status() == NOT_FOUND || refused.status() == CONFLICT)) {
                 return false;
             }
             throw new CompletionException(cause);
         });
     }
-
     private <T> CompletableFuture<Optional<T>> find(String path, Function<JsonObject, T> row) {
         return this.http.read(ROOT + path, Optional.empty(), json -> Optional.of(row.apply(json.getAsJsonObject())));
     }

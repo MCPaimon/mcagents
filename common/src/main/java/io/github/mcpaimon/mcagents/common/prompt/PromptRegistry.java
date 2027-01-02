@@ -17,6 +17,7 @@ public final class PromptRegistry {
     private final Logger logger;
     private final Supplier<Optional<List<SavedPrompt>>> read;
     private final Consumer<SavedPrompt> save;
+    private final Consumer<String> delete;
 
     /**
      * Creates an empty registry.
@@ -24,11 +25,14 @@ public final class PromptRegistry {
      * @param logger Where a skipped duplicate is reported.
      * @param read   Reads the prompts that are kept, empty when it cannot.
      * @param save   Keeps a new or changed prompt.
+     * @param delete Forgets the prompt of an id.
      */
-    public PromptRegistry(Logger logger, Supplier<Optional<List<SavedPrompt>>> read, Consumer<SavedPrompt> save) {
+    public PromptRegistry(Logger logger, Supplier<Optional<List<SavedPrompt>>> read, Consumer<SavedPrompt> save,
+                          Consumer<String> delete) {
         this.logger = logger;
         this.read = read;
         this.save = save;
+        this.delete = delete;
     }
 
     /**
@@ -74,12 +78,34 @@ public final class PromptRegistry {
      * @return False when there is no such prompt.
      */
     public boolean updateTools(String id, List<String> tools) {
-        SavedPrompt updated = this.prompts.computeIfPresent(id,
-                (key, prompt) -> new SavedPrompt(id, prompt.prompt(), tools));
-        if (updated == null) {
+        return find(id).map(prompt -> update(new SavedPrompt(id, prompt.prompt(), tools))).orElse(false);
+    }
+
+    /**
+     * Replaces the text and the tools of a prompt and keeps it.
+     *
+     * @param prompt The prompt as it shall be.
+     * @return False when there is no prompt of its id.
+     */
+    public boolean update(SavedPrompt prompt) {
+        if (this.prompts.computeIfPresent(prompt.id(), (id, old) -> prompt) == null) {
             return false;
         }
-        this.save.accept(updated);
+        this.save.accept(prompt);
+        return true;
+    }
+
+    /**
+     * Deletes a prompt, also one of the defaults.
+     *
+     * @param id The prompt id.
+     * @return False when there is no such prompt.
+     */
+    public boolean delete(String id) {
+        if (this.prompts.remove(id) == null) {
+            return false;
+        }
+        this.delete.accept(id);
         return true;
     }
 

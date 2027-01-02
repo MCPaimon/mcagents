@@ -31,7 +31,8 @@ one when the AI picks the wrong ones. Another plugin adds a category with `regis
 ## Prompts of a player
 
 Players create their own prompts by
-asking the AI to save one with the `create_prompt` tool. Player prompts use
+asking the AI to save one with the `create_prompt` tool, and read, change and
+delete them with `read_prompt`, `edit_prompt` and `delete_prompt`. Player prompts use
 the same structure — a prompt text plus an optional comma-separated `tools`
 list — but are stored per account in the `ai_prompts` table of the configured
 database backend (SQLite, MySQL, PostgreSQL, MongoDB, or the central API

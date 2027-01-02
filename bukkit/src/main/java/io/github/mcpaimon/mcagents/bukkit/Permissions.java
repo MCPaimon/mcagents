@@ -90,8 +90,8 @@ public final class Permissions {
     public static final String ADMIN = PREFIX + "admin";
 
     /**
-     * Grants {@code /agents model add} and the {@code create_model} tool, registering a model every account on
-     * the server can then select.
+     * Grants {@code /agents model add} and {@code remove} and the tools {@code create_model} and
+     * {@code delete_model}, changing the models every account on the server can select.
      */
     public static final String ADMIN_MODEL = ADMIN + ".model";
 

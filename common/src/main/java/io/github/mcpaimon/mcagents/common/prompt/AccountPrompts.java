@@ -66,4 +66,26 @@ public final class AccountPrompts {
     public CompletableFuture<Boolean> updateTools(ToolCaller caller, String id, List<String> tools) {
         return Accounts.with(caller, account -> this.database.updatePromptTools(account, id, tools));
     }
+
+    /**
+     * Replaces the text and the tools of a prompt.
+     *
+     * @param caller The account.
+     * @param prompt The prompt as it shall be.
+     * @return A future holding whether the prompt exists.
+     */
+    public CompletableFuture<Boolean> update(ToolCaller caller, SavedPrompt prompt) {
+        return Accounts.with(caller, account -> this.database.updatePrompt(account, prompt));
+    }
+
+    /**
+     * Deletes a prompt.
+     *
+     * @param caller The account.
+     * @param id     The prompt id.
+     * @return A future holding whether there was one.
+     */
+    public CompletableFuture<Boolean> delete(ToolCaller caller, String id) {
+        return Accounts.with(caller, account -> this.database.deletePrompt(account, id));
+    }
 }

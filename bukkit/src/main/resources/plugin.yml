@@ -56,7 +56,7 @@ permissions:
     description: Add an AI provider for the whole server with /agents provider add or the add_provider tool.
     default: op
   mcpaimon.mcagents.admin.model:
-    description: Register a new AI model for the whole server with /agents model add or the create_model tool.
+    description: Register or remove an AI model for the whole server with /agents model add and remove or the create_model and delete_model tools.
     default: op
   mcpaimon.mcagents.admin.token:
     description: Check, set, change, or delete another account's API key through the token tools.
@@ -109,7 +109,7 @@ permissions:
     children:
       mcpaimon.mcagents.command: true
   mcpaimon.mcagents.tool.*:
-    description: Every built-in MCAgents AI tool. A player is only offered the tools they are OP for or hold the node of; create_model and add_provider use the admin nodes.
+    description: Every built-in MCAgents AI tool. A player is only offered the tools they are OP for or hold the node of; create_model, delete_model and add_provider use the admin nodes.
     default: true
     children:
       mcpaimon.mcagents.tool.change_token: true
@@ -119,6 +119,9 @@ permissions:
       mcpaimon.mcagents.tool.delete_token: true
       mcpaimon.mcagents.tool.create_prompt: true
       mcpaimon.mcagents.tool.add_prompt_tools: true
+      mcpaimon.mcagents.tool.read_prompt: true
+      mcpaimon.mcagents.tool.edit_prompt: true
+      mcpaimon.mcagents.tool.delete_prompt: true
       mcpaimon.mcagents.tool.ask_global: true
       mcpaimon.mcagents.tool.find_player: true
       mcpaimon.mcagents.tool.list_online_players: true
@@ -148,6 +151,15 @@ permissions:
     default: true
   mcpaimon.mcagents.tool.add_prompt_tools:
     description: Let the AI add tools to one of your saved prompts.
+    default: true
+  mcpaimon.mcagents.tool.read_prompt:
+    description: Let the AI list and show your saved prompts.
+    default: true
+  mcpaimon.mcagents.tool.edit_prompt:
+    description: Let the AI change the text or the tools of one of your saved prompts.
+    default: true
+  mcpaimon.mcagents.tool.delete_prompt:
+    description: Let the AI delete one of your saved prompts.
     default: true
   mcpaimon.mcagents.tool.ask_global:
     description: Let the AI ask the central server's agent (database.type central only). It searches the MCLog log only for players with mcvassago.mclog.search.
