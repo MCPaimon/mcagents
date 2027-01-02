@@ -199,6 +199,16 @@ class ToolAccessFilteringTest {
     }
 
     @Test
+    void aRequestThatNamesItsToolsGetsTheGeneralOnesToo() {
+        AgentTool find = new StubTool("find_player", ToolRegistry.GENERAL, null);
+        ToolRegistry registry = registry((caller, tool) -> true, BALANCE, find);
+
+        assertEquals(List.of(INSTALL, find), registry.withGeneral(List.of(INSTALL)));
+        assertEquals(List.of(), registry.withGeneral(List.of()));
+        assertEquals(null, registry.withGeneral(null));
+    }
+
+    @Test
     void aStoppedAgentRunsNoToolButReportsItsTokens() {
         AtomicBoolean stopped = new AtomicBoolean();
         RecordingClient client = new RecordingClient(new ToolCall("get_balance", Map.of())) {

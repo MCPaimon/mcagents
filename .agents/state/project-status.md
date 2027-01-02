@@ -43,7 +43,7 @@ updated: 2027-01-01
 - Gradle 9.9.4: `gradle/wrapper/gradle-wrapper.properties`.
 - Java 25 toolchain from `io.github.mcengine.build-logic` `0.6.0`: `build.gradle`.
 - foojay resolver `1.0.0`: `settings.gradle`.
-- MCLibs `mclibs-*` `0.15.0` (compileOnly): the module `build.gradle` files.
+- MCLibs `mclibs-*` `0.16.0` (compileOnly): the module `build.gradle` files.
 - Spigot API `26.4-R0.1-SNAPSHOT` (compileOnly), HikariCP `7.1.0`, MongoDB driver `5.17.0`: `common/build.gradle`.
 - `api-version: '1.20'` in `bukkit/src/main/resources/plugin.yml`.
 

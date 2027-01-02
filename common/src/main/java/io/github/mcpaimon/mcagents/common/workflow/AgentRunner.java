@@ -122,7 +122,7 @@ public final class AgentRunner {
         AtomicBoolean over = new AtomicBoolean();
         CompletableFuture<AgentReply> answer = terms(request).thenCompose(terms -> {
             AgentTask session = new AgentTask(terms.access(), request.caller(), terms.mode(),
-                    ConversationComposer.compose(request.history(), request.prompt()), request.tools(), List.of(),
+                    ConversationComposer.compose(request.history(), request.prompt()), this.tools.withGeneral(request.tools()), List.of(),
                     terms.limits().get(AgentLimit.ITERATIONS), request.followUps(), over::get);
             int slaves = terms.limits().get(AgentLimit.SLAVES);
             CompletableFuture<ModelReply<String>> written = slaves == 0 ? this.workflow.run(session)
