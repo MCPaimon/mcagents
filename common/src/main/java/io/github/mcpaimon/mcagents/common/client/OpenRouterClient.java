@@ -39,7 +39,7 @@ public final class OpenRouterClient implements ModelClient {
 
     @Override
     public CompletableFuture<ModelReply<List<ToolCall>>> decideTools(ModelAccess access, String prompt, List<AgentTool> tools) {
-        ChatRequest request = new ChatRequest(access, "You are a Minecraft AI assistant. CRITICAL INSTRUCTION: If the user asks for multiple distinct pieces of information (e.g., name AND UUID, or date AND time), you MUST invoke ALL necessary tools simultaneously in parallel. Do not wait for one tool's response to call another.",
+        ChatRequest request = new ChatRequest(access, "You are a Minecraft AI assistant. CRITICAL INSTRUCTION: If the user asks for multiple distinct pieces of information (e.g., name AND UUID, or date AND time), you MUST invoke ALL necessary tools simultaneously in parallel. Do not wait for one tool's response to call another. If the user wants the same change several times, make all of those calls in this one answer: the same change is not run again later.",
                 prompt).offer(tools);
         return call(access, request, "Failed to call AI to decide tools", ChatResponse::toolCalls);
     }
