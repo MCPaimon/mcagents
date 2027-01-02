@@ -53,8 +53,8 @@ tool of those plugins too.
 > The AI reads what other players write. In `agentic` mode such a text can make it use a dangerous tool in your name, and
 > nobody asks you. Operators should think twice.
 
-When the AI wants a tool you must confirm, you see the tool and all its arguments. Click or type `/agents confirm <code>`
-or `/agents deny <code>`. The AI waits up to two minutes and then goes on with your answer.
+When the AI wants a tool you must confirm, you see the tool and all its arguments. Click `[Run]` or `[Refuse]`, or type `/agents confirm <code>`
+or `/agents deny <code>`. A click on the command in the message puts it in your chat line. The AI waits up to two minutes and then goes on with your answer.
 
 ## Limits of your agents
 

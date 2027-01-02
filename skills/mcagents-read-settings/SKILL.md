@@ -33,13 +33,13 @@ repositories {
 }
 
 dependencies {
-    compileOnly 'io.github.mcengine:mclibs-api:0.15.0'
-    compileOnly 'io.github.mcengine:mclibs-bukkit:0.15.0'
+    compileOnly 'io.github.mcengine:mclibs-api:0.16.0'
+    compileOnly 'io.github.mcengine:mclibs-bukkit:0.16.0'
 }
 ```
 
 - `compileOnly` matters: the server loads these classes from the plugins, so never put them into your jar.
-- MCLibs 0.15.0 or newer on the server.
+- MCLibs 0.16.0 or newer on the server.
 - `plugin.yml`, with these exact names:
 
 ```yaml

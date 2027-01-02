@@ -8,6 +8,7 @@ import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.client.ToolCall;
 import io.github.mcpaimon.mcagents.tools.ToolAccess;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -24,6 +25,9 @@ import java.util.logging.Logger;
  * refused when the AI asks for it anyway.
  */
 public final class ToolRegistry {
+
+    /** The category of the read-only tools that every conversation gets. */
+    public static final String GENERAL = "general";
 
     private final Map<String, AgentTool> tools = new ConcurrentHashMap<>();
     private final Logger logger;
@@ -80,6 +84,29 @@ public final class ToolRegistry {
         return List.copyOf(this.tools.values());
     }
 
+    /** {@return a snapshot of the registered tools of one category} */
+    public List<AgentTool> ofCategory(String category) {
+        return this.tools.values().stream()
+                .filter(tool -> tool.getCategories() != null && tool.getCategories().contains(category)).toList();
+    }
+
+    /**
+     * Adds the {@link #GENERAL} tools to the tools of a request that names its own.
+     *
+     * @param chosen The tools of the request; null and empty stay as they are.
+     * @return The tools the request gets.
+     */
+    public List<AgentTool> withGeneral(List<AgentTool> chosen) {
+        if (chosen == null || chosen.isEmpty()) {
+            return chosen;
+        }
+        List<AgentTool> all = new ArrayList<>(chosen);
+        ofCategory(GENERAL).stream()
+                .filter(tool -> chosen.stream().noneMatch(named -> named.getName().equals(tool.getName())))
+                .forEach(all::add);
+        return List.copyOf(all);
+    }
+
     /**
      * Keeps the tools a caller may use, in their order.
      *
@@ -131,7 +158,10 @@ public final class ToolRegistry {
                 // The command that confirms runs on a game thread, where no tool may work.
                 ? CompletableFuture.supplyAsync(() -> run(call.tool(), call.arguments(), caller), Workers.POOL)
                         .thenCompose(Function.identity())
-                : denied(call.tool())).thenApply(call::answerAi))
+                : denied(call.tool())).thenApply(text -> {
+                    this.confirmations.record("confirmed", caller, call.tool(), text.startsWith("Error") ? "failed" : "ran");
+                    return call.answerAi(text);
+                }))
                 .orElseGet(() -> CompletableFuture.completedFuture(
                         "Error: No call of yours waits under this code. It may be older than 2 minutes."));
     }
@@ -144,8 +174,10 @@ public final class ToolRegistry {
      * @return False when no call of the caller waits under the code.
      */
     public boolean refuse(ToolCaller caller, String code) {
-        return this.confirmations.take(caller, code).map(call -> call.answerAi("Error: The person refused this call of '"
-                + call.tool().getName() + "'. Do not call it again.")).isPresent();
+        return this.confirmations.take(caller, code).map(call -> {
+            this.confirmations.record("denied", caller, call.tool(), null);
+            return call.answerAi("Error: The person refused this call of '" + call.tool().getName() + "'. Do not call it again.");
+        }).isPresent();
     }
 
     private static CompletableFuture<String> denied(AgentTool tool) {

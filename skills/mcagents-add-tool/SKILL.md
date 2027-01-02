@@ -172,6 +172,8 @@ The functions that register, on `io.github.mcengine.mclibs.api.agent.AgentServic
 - `void registerTool(AgentTool tool)`: a tool with the same name is replaced.
 - `void registerCategory(String id, String description)`: saved in the settings of MCAgents. An existing id keeps its description.
 - `Optional<AgentTool> tool(String name)`: finds a registered tool.
+- `List<AgentTool> tools(String category)`: the tools of one category, such as `AgentTool.REWARD_CATEGORY`. `execute` on one asks nobody to confirm it.
+- The category `general` is added to every request that names its tools. Keep it for read-only tools.
 
 `static boolean AgentServices.register(Plugin plugin, List<? extends AgentTool> tools)` registers them all and logs the result.
 

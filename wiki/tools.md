@@ -37,7 +37,8 @@ tools wait: the dangerous ones, every tool, or none.
 
 MCAgents shows the player, or the console for the server, the tool and all its arguments, with a code that works once and for
 2 minutes. `/agents confirm <code>` runs it, after the permission was checked again, and `/agents deny <code>` refuses it. The
-AI waits, and goes on with the result or with your refusal.
+AI waits, and goes on with the result or with your refusal. Each request, answer and expiry is in the log of MCLibs, with the
+tool name and the result only.
 
 Only the caller the AI acted for can confirm. At most 5 calls wait for one person, and a call whose
 arguments are too long to show is refused. API keys in the arguments are shown shortened. If you did
