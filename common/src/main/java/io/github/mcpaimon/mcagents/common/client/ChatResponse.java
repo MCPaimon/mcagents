@@ -11,6 +11,7 @@ import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Reads one chat completions reply.
@@ -54,9 +55,19 @@ record ChatResponse(JsonObject json) {
         return values;
     }
 
-    /** {@return the tools the AI asked to run} */
-    List<ToolCall> toolCalls() {
-        return calls().stream()
+    /**
+     * Reads the tools the AI asked to run. Some models write a call as text, and it counts too.
+     *
+     * @param offered The names of the tools it was shown.
+     * @return The calls.
+     */
+    List<ToolCall> toolCalls(Set<String> offered) {
+        List<JsonObject> calls = calls();
+        JsonElement content = message().get("content");
+        if (calls.isEmpty() && content != null && content.isJsonPrimitive()) {
+            return WrittenCalls.in(content.getAsString(), offered);
+        }
+        return calls.stream()
                 .map(call -> new ToolCall(call.get("name").getAsString(),
                         GSON.fromJson(call.get("arguments").getAsString(), ARGUMENTS)))
                 .toList();

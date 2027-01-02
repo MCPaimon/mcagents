@@ -8,6 +8,7 @@ import io.github.mcengine.mclibs.common.log.LogDraft;
 import io.github.mcengine.mclibs.common.log.PluginLog;
 import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.account.ApiKeys;
+import io.github.mcpaimon.mcagents.common.client.JsonWords;
 
 import java.security.SecureRandom;
 import java.time.Duration;
@@ -35,7 +36,8 @@ public final class ToolConfirmations {
     private static final int MAX_ARGUMENTS = 4000;
     private static final String CODE_CHARACTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     private static final int CODE_LENGTH = 8;
-    private static final Gson GSON = new GsonBuilder().disableHtmlEscaping().serializeNulls().create();
+    private static final int MAX_PURPOSE = 200;
+    private static final Gson GSON = new GsonBuilder().serializeNulls().create();
 
     private final ConfirmationScreen screen;
     private final LongSupplier nanos;
@@ -186,16 +188,23 @@ public final class ToolConfirmations {
 
     private static List<String> describe(AgentTool tool, Map<String, Object> arguments) {
         List<String> lines = new ArrayList<>();
-        lines.add("Tool: " + printable(tool.getName()));
-        arguments.forEach((name, value) ->
-                lines.add("  " + printable(name) + ": " + printable(ApiKeys.mask(GSON.toJson(value)))));
+        lines.add(printable(purpose(tool)));
+        JsonWords.lines(GSON.toJsonTree(arguments)).forEach(line -> lines.add("  " + printable(ApiKeys.mask(line))));
         return lines;
     }
 
-    /** Writes colors, line breaks and invisible characters out, so an argument cannot look like something else. */
+    /** {@return the first sentence of the description, or the name as words when there is none} */
+    private static String purpose(AgentTool tool) {
+        String text = tool.getDescription() == null ? "" : tool.getDescription().strip();
+        int end = text.indexOf(". ");
+        String sentence = end < 0 ? text : text.substring(0, end + 1);
+        return sentence.isEmpty() || sentence.length() > MAX_PURPOSE ? JsonWords.label(tool.getName()) : sentence;
+    }
+
+    /** Keeps a value on its line, and writes colors and invisible characters out, so an argument cannot look like something else. */
     private static String printable(String text) {
         StringBuilder safe = new StringBuilder();
-        text.codePoints().forEach(point -> {
+        text.replaceAll("[\\n\\r\\t]+", " ").codePoints().forEach(point -> {
             boolean hidden = point == '§' || Character.isISOControl(point) || switch (Character.getType(point)) {
                 case Character.FORMAT, Character.LINE_SEPARATOR, Character.PARAGRAPH_SEPARATOR, Character.SURROGATE,
                      Character.PRIVATE_USE, Character.UNASSIGNED -> true;

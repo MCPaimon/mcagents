@@ -19,6 +19,7 @@ import io.github.mcpaimon.mcagents.common.client.CodeBlocks;
 import io.github.mcpaimon.mcagents.common.client.ModelAccess;
 import io.github.mcpaimon.mcagents.common.client.ModelClient;
 import io.github.mcpaimon.mcagents.common.client.ModelReply;
+import io.github.mcpaimon.mcagents.common.client.PlainAnswer;
 import io.github.mcpaimon.mcagents.common.tool.CategoryRegistry;
 import io.github.mcpaimon.mcagents.common.tool.ToolRegistry;
 
@@ -127,12 +128,17 @@ public final class AgentRunner {
             int slaves = terms.limits().get(AgentLimit.SLAVES);
             CompletableFuture<ModelReply<String>> written = slaves == 0 ? this.workflow.run(session)
                     : new MasterAgent(this.client, this.workflow, terms.settings(), session, slaves, safe(request.progress())).run();
-            return terms.access().isGuarded()
-                    ? written.thenApply(reply -> new ModelReply<>(CodeBlocks.remove(reply.data()), reply.usage())) : written;
+            return written.thenApply(reply -> new ModelReply<>(readable(reply.data(), terms, request.caller()), reply.usage()));
         }).thenApply(reply -> new AgentReply(reply.data(), reply.usage().prompt(), reply.usage().completion(),
                 reply.usage().total()));
         answer.whenComplete((reply, error) -> over.set(true));
         return answer;
+    }
+
+    /** The server may have asked for JSON, a player never wants any. */
+    private static String readable(String answer, Terms terms, ToolCaller caller) {
+        String plain = caller.isServer() ? answer : PlainAnswer.of(answer);
+        return terms.access().isGuarded() ? CodeBlocks.remove(plain) : plain;
     }
 
     private CompletableFuture<Terms> terms(AgentRequest request) {

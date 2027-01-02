@@ -43,7 +43,7 @@ class ToolConfirmationsTest {
 
     private final AgentTool install = new AgentTool() {
         @Override public String getName() { return "install"; }
-        @Override public String getDescription() { return ""; }
+        @Override public String getDescription() { return "Install a project. Ask first."; }
         @Override public String getParametersJsonSchema() { return "{}"; }
         @Override public List<String> getCategories() { return List.of(); }
         @Override public String getPermission() { return "example.install"; }
@@ -66,7 +66,7 @@ class ToolConfirmationsTest {
     void aCallWaitsAndRunsOnceForItsCaller() {
         CompletableFuture<String> told = call(Map.of("project", "evil-lib"));
         assertFalse(told.isDone());
-        assertEquals(List.of("Tool: install", "  project: \"evil-lib\""), this.shown);
+        assertEquals(List.of("Install a project.", "  Project: evil-lib"), this.shown);
         assertTrue(this.runs.isEmpty());
 
         assertEquals(UNKNOWN, confirm(ToolCaller.SERVER));
@@ -159,7 +159,14 @@ class ToolConfirmationsTest {
     @Test
     void anArgumentCannotImitateAnotherLineOrShowAKey() {
         call(Map.of("a", "x\n§a[Server]\u202E sk-or-v1-0123456789abcdef"));
-        assertEquals("  a: \"x\\n\\u00a7a[Server]\\u202e sk-...cdef\"", this.shown.get(1));
+        assertEquals("  A: x \\u00a7a[Server]\\u202e sk-...cdef", this.shown.get(1));
+    }
+
+    @Test
+    void valuesAreShownInWords() {
+        call(Map.of("rewards", List.of(Map.of("display_name", "Zombie Slayer"), Map.of("amount", 2.0))));
+        assertEquals(List.of("Install a project.", "  Rewards:", "    -", "      Display name: Zombie Slayer", "    -", "      Amount: 2"),
+                this.shown);
     }
 
     @Test
