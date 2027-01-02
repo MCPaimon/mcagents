@@ -3,13 +3,13 @@ name: Project Status
 description: Current state of the mcagents repository, including implemented capabilities, build and test health, and versions, as last verified.
 tags:
   - agents/state
-updated: 2027-01-01
+updated: 2027-01-02
 ---
 
 # Project Status
 
 > [!abstract] Snapshot
-> `project-version` is `10.3.0`. `MCAgentsProvider` is the one API file; it implements the MCLibs `AgentService`.
+> `project-version` is `10.4.0`. `MCAgentsProvider` is the one API file; it implements the MCLibs `AgentService`.
 
 ## Implemented Capabilities
 
@@ -27,6 +27,7 @@ updated: 2027-01-01
 - One key and model of the server for the console and every operator: complete, see [[0016-server-key-for-operators]].
 - No files, and `DiskAccess` for every plugin: complete, see [[0015-no-files-and-disk-access]].
 - Tab completion of every `/agents` subcommand, registered by `AgentsCommand#register`: complete, see [[2026-12-26-tab-completion]].
+- The read-only tools `find_player` and `list_online_players` in every conversation: complete, see [[2027-01-02-confirm-buttons-and-player-tools]].
 - `/agents version check` and one check after every server start, through `PluginVersions` of MCLibs.
 - `/agents log`, and every change in the event and audit log of MCLibs: complete, see [[2026-12-28-event-and-audit-log]]
 
@@ -39,7 +40,7 @@ updated: 2027-01-01
 
 ## Versions and Environment
 
-- Project version `10.3.0`: `gradle.properties` (`project-version`).
+- Project version `10.4.0`: `gradle.properties` (`project-version`).
 - Gradle 9.9.4: `gradle/wrapper/gradle-wrapper.properties`.
 - Java 25 toolchain from `io.github.mcengine.build-logic` `0.6.0`: `build.gradle`.
 - foojay resolver `1.0.0`: `settings.gradle`.
@@ -49,4 +50,4 @@ updated: 2027-01-01
 
 ## Last Change
 
-- [[2026-12-28-event-and-audit-log|Event and Audit Log]]
+- [[2027-01-02-confirm-buttons-and-player-tools|Confirm Buttons and Player Tools]]
