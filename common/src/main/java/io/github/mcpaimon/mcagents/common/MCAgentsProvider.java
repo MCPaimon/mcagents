@@ -142,6 +142,18 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
+     * Lists the registered tools of one category, as they registered: a plugin that runs one with
+     * {@link AgentTool#execute} asks nobody to confirm it, so it checks the right to do so itself.
+     *
+     * @param category The category id.
+     * @return The tools.
+     */
+    @Override
+    public List<AgentTool> tools(String category) {
+        return this.tools.ofCategory(category);
+    }
+
+    /**
      * Gets how often a caller is asked before the AI uses a tool. Every request
      * a plugin sends follows it, so a plugin needs no setting of its own.
      *

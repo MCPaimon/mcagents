@@ -53,6 +53,7 @@ instead of keeping it.
 | `registerTool(tool)` | One `AgentTool`. A tool with the same name is replaced. |
 | `registerCategory(id, description)` | A tool category the workflow can select. An existing id is kept. |
 | `tool(name)` | Finds a registered tool. |
+| `tools(category)` | The tools of one category, such as `reward`. Running one with `execute` asks nobody to confirm it, so check the right to do so first. |
 
 A tool is offered to a player only when the player is OP or holds the node its
 `getPermission()` returns. Declare that node in your `plugin.yml` with the default
@@ -158,7 +159,7 @@ one reason to compile against `io.github.mcpaimon:mcagents-bukkit`.
 ## Migration notes
 
 > **As of 10.3.0 MCAgents has no `agents` settings of its own.** The models are the `agents` settings of MCLibs, shared by
-> every plugin. MCAgents needs MCLibs 0.15.0.
+> every plugin. MCAgents needs MCLibs 0.16.0.
 
 > **As of 10.1.0 the key of the server is no setting.** An operator sets it with `/agents server token set`, and `agents.token` is
 > no longer read. `resolveCredential` and `send` give an operator the model and the key of the server.

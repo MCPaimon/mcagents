@@ -120,6 +120,14 @@ permissions:
       mcpaimon.mcagents.tool.create_prompt: true
       mcpaimon.mcagents.tool.add_prompt_tools: true
       mcpaimon.mcagents.tool.ask_global: true
+      mcpaimon.mcagents.tool.find_player: true
+      mcpaimon.mcagents.tool.list_online_players: true
+  mcpaimon.mcagents.tool.find_player:
+    description: Let the AI look up the name, UUID and online state of a player.
+    default: true
+  mcpaimon.mcagents.tool.list_online_players:
+    description: Let the AI list the online players you can see.
+    default: true
   mcpaimon.mcagents.tool.get_ai_settings:
     description: Let the AI see your agent mode, limits and model, and which models you can choose.
     default: true

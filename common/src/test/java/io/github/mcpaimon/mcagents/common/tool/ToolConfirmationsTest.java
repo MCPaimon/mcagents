@@ -2,6 +2,8 @@ package io.github.mcpaimon.mcagents.common.tool;
 
 import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.api.log.LogEntry;
+import io.github.mcengine.mclibs.common.log.PluginLog;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.common.client.ToolCall;
 import org.junit.jupiter.api.Test;
@@ -81,6 +83,18 @@ class ToolConfirmationsTest {
         this.nanos.set(Duration.ofMinutes(2).toNanos());
         assertEquals(UNKNOWN, confirm(this.operator));
         assertTrue(told.join().startsWith("Error: 'install' did not run."));
+    }
+
+    @Test
+    void eachStepIsRecordedWithoutArguments() {
+        List<LogEntry> entries = new ArrayList<>();
+        ToolRegistry logged = new ToolRegistry(Logger.getLogger("test"), (caller, tool) -> true, tool -> { },
+                new ToolConfirmations((caller, code, lines) -> this.codes.add(code), PluginLog.to(entries::add)));
+        logged.execute(new ToolCall("install", Map.of("project", "x")), this.operator, AgentMode.FILTER, List.of(this.install));
+        logged.confirm(this.operator, this.codes.getLast()).join();
+        assertEquals(List.of("tool.confirmation_requested", "tool.confirmation_confirmed"),
+                entries.stream().map(LogEntry::type).toList());
+        assertEquals(Map.of("tool", "install", "result", "ran"), entries.getLast().attributes());
     }
 
     @Test

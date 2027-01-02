@@ -20,6 +20,10 @@ another account requires OP or `mcpaimon.mcagents.admin.token`. See
 [Commands and permissions](commands.md#admin-nodes).
 
 - `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The server saves prompts of the server; players save personal ones. After saving, fitting tools may be suggested (see [Prompts](prompts.md)) but are never added automatically. An account has at most 50 prompts of 4000 characters, with ids of 1 to 64 lower case letters, digits, `_` or `-`.
+- `find_player`: Finds a player by name or UUID: name, UUID and whether they are online. A hidden player counts as offline. By name, an offline player is found on Paper only.
+- `list_online_players`: Lists the online players you can see.
+
+  These two are in the category `general`. Every conversation gets them, also one that is about a single plugin.
 - `add_prompt_tools`: Adds tools to an existing prompt: one of the server for the server, one of their own for players. Tools are only added, never removed.
 - `ask_global`: Asks the central server's own agent a question (see [Two brains](#two-brains-ask_global)). Registered only when `database.type` is `central`.
 
@@ -37,7 +41,8 @@ tools wait: the dangerous ones, every tool, or none.
 
 MCAgents shows the player, or the console for the server, the tool and all its arguments, with a code that works once and for
 2 minutes. `/agents confirm <code>` runs it, after the permission was checked again, and `/agents deny <code>` refuses it. The
-AI waits, and goes on with the result or with your refusal.
+AI waits, and goes on with the result or with your refusal. Each request, answer and expiry is in the log of MCLibs, with the
+tool name and the result only.
 
 Only the caller the AI acted for can confirm. At most 5 calls wait for one person, and a call whose
 arguments are too long to show is refused. API keys in the arguments are shown shortened. If you did

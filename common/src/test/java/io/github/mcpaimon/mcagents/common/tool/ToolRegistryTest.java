@@ -24,11 +24,15 @@ class ToolRegistryTest {
             new ToolRegistry(Logger.getLogger("test"), (caller, tool) -> true, this.declared::add,
                     new ToolConfirmations((asked, code, lines) -> false));
 
-    private record StubTool(Supplier<CompletableFuture<String>> work) implements AgentTool {
+    private record StubTool(Supplier<CompletableFuture<String>> work, List<String> categories) implements AgentTool {
+        StubTool(Supplier<CompletableFuture<String>> work) {
+            this(work, List.of());
+        }
+
         @Override public String getName() { return "stub"; }
         @Override public String getDescription() { return ""; }
         @Override public String getParametersJsonSchema() { return "{}"; }
-        @Override public List<String> getCategories() { return List.of(); }
+        @Override public List<String> getCategories() { return this.categories; }
         @Override public String getPermission() { return "example.stub"; }
         @Override public CompletableFuture<String> execute(Map<String, Object> arguments, ToolCaller caller) { return this.work.get(); }
     }
@@ -47,6 +51,14 @@ class ToolRegistryTest {
                 run(() -> CompletableFuture.supplyAsync(() -> { throw new IllegalStateException("down"); })));
         assertEquals("Error: Tool 'stub' returned nothing.", run(() -> null));
         assertEquals("Error: Tool 'stub' returned nothing.", run(() -> CompletableFuture.completedFuture(null)));
+    }
+
+    @Test
+    void toolsAreListedByCategoryAsTheyRegistered() {
+        AgentTool reward = new StubTool(() -> null, List.of(AgentTool.REWARD_CATEGORY));
+        this.registry.register(reward);
+        assertEquals(List.of(reward), this.registry.ofCategory(AgentTool.REWARD_CATEGORY));
+        assertEquals(List.of(), this.registry.ofCategory("other"));
     }
 
     @Test

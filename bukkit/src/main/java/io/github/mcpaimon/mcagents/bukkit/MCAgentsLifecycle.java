@@ -6,6 +6,7 @@ import io.github.mcengine.mclibs.bukkit.agent.AgentsConfig;
 import io.github.mcengine.mclibs.bukkit.agent.AgentCommands;
 import io.github.mcengine.mclibs.bukkit.agent.AgentServices;
 import io.github.mcengine.mclibs.bukkit.log.PluginLogs;
+import io.github.mcengine.mclibs.bukkit.scheduler.PlatformSchedulers;
 import io.github.mcengine.mclibs.bukkit.settings.PluginSettings;
 import io.github.mcengine.mclibs.bukkit.version.PluginVersions;
 import io.github.mcengine.mclibs.common.text.ErrorText;
@@ -62,7 +63,7 @@ final class MCAgentsLifecycle {
         categorySettings.load().forEach(categories::load);
         BukkitToolAccess access = new BukkitToolAccess();
         ToolRegistry tools = new ToolRegistry(plugin.getLogger(), access, access::declare,
-                new ToolConfirmations(new ConfirmationMessage()));
+                new ToolConfirmations(new ConfirmationMessage(), PluginLogs.of(plugin)));
 
         PromptSettings promptSettings = new PromptSettings(() -> {
             PluginSettings.load(plugin, DefaultSettings.YAML);
@@ -91,7 +92,8 @@ final class MCAgentsLifecycle {
         plugin.getServer().getServicesManager().register(MCAgentsProvider.class, this.provider, plugin, ServicePriority.Normal);
         plugin.getServer().getServicesManager().register(DiskAccess.class, new PluginDiskAccess(), plugin, ServicePriority.Normal);
         // After the service: these go through it, so the AI of /agents ask and chat gets them.
-        AgentServices.register(plugin, BuiltInTools.create(this.provider, question));
+        AgentServices.register(plugin, BuiltInTools.create(this.provider, question,
+                PlatformSchedulers.create(plugin)::runGlobal));
         AgentCommands.enable(plugin, "agents", Permissions.COMMAND);
         PluginLogs.enable(plugin, "agents", Permissions.COMMAND);
         plugin.getLogger().info("MCAgents Plugin has been successfully enabled!");

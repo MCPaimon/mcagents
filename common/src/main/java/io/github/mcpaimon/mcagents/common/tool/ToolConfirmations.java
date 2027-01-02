@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import io.github.mcengine.mclibs.api.agent.AgentTool;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
+import io.github.mcengine.mclibs.common.log.LogDraft;
+import io.github.mcengine.mclibs.common.log.PluginLog;
 import io.github.mcpaimon.mcagents.common.Workers;
 import io.github.mcpaimon.mcagents.common.account.ApiKeys;
 
@@ -37,6 +39,7 @@ public final class ToolConfirmations {
 
     private final ConfirmationScreen screen;
     private final LongSupplier nanos;
+    private final PluginLog log;
     private final SecureRandom random = new SecureRandom();
     private final Map<String, WaitingCall> waiting = new HashMap<>();
 
@@ -75,12 +78,33 @@ public final class ToolConfirmations {
      * @param screen Shows each call to its caller.
      */
     public ToolConfirmations(ConfirmationScreen screen) {
-        this(screen, System::nanoTime);
+        this(screen, PluginLog.to(entry -> { }));
+    }
+
+    /**
+     * Creates an empty list that records what happens to each call.
+     *
+     * @param screen Shows each call to its caller.
+     * @param log    Gets the tool name and how it ended, never the arguments.
+     */
+    public ToolConfirmations(ConfirmationScreen screen, PluginLog log) {
+        this(screen, System::nanoTime, log);
     }
 
     ToolConfirmations(ConfirmationScreen screen, LongSupplier nanos) {
+        this(screen, nanos, PluginLog.to(entry -> { }));
+    }
+
+    ToolConfirmations(ConfirmationScreen screen, LongSupplier nanos, PluginLog log) {
         this.screen = screen;
         this.nanos = nanos;
+        this.log = log;
+    }
+
+    /** Records {@code tool.confirmation_<event>}; the result is null when there is none yet. */
+    void record(String event, ToolCaller caller, AgentTool tool, String result) {
+        this.log.record(LogDraft.activity("tool.confirmation_" + event).source("agent")
+                .player(caller.playerUuid().orElse(null)).with("tool", tool.getName()).with("result", result));
     }
 
     /**
@@ -112,6 +136,7 @@ public final class ToolConfirmations {
             this.waiting.remove(code);
             return refused(tool, "A person has to confirm it, and nobody is there.");
         }
+        record("requested", caller, tool, null);
         CompletableFuture.delayedExecutor(LIFETIME.toSeconds(), TimeUnit.SECONDS, Workers.POOL).execute(this::dropExpired);
         return call.answer();
     }
@@ -141,7 +166,10 @@ public final class ToolConfirmations {
         long now = this.nanos.getAsLong();
         List<WaitingCall> expired = this.waiting.values().stream().filter(call -> now - call.since() >= LIFETIME.toNanos()).toList();
         this.waiting.values().removeAll(expired);
-        expired.forEach(WaitingCall::expire);
+        expired.forEach(call -> {
+            record("expired", call.caller(), call.tool(), null);
+            call.expire();
+        });
     }
 
     private String newCode() {
