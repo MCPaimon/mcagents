@@ -9,7 +9,7 @@ updated: 2027-01-02
 # Project Status
 
 > [!abstract] Snapshot
-> `project-version` is `10.4.2`. `MCAgentsProvider` is the one API file; it implements the MCLibs `AgentService`.
+> `project-version` is `10.5.0`. `MCAgentsProvider` is the one API file; it implements the MCLibs `AgentService`.
 
 ## Implemented Capabilities
 
@@ -40,7 +40,7 @@ updated: 2027-01-02
 
 ## Versions and Environment
 
-- Project version `10.4.2`: `gradle.properties` (`project-version`).
+- Project version `10.5.0`: `gradle.properties` (`project-version`).
 - Gradle 9.9.4: `gradle/wrapper/gradle-wrapper.properties`.
 - Java 25 toolchain from `io.github.mcengine.build-logic` `0.6.0`: `build.gradle`.
 - foojay resolver `1.0.0`: `settings.gradle`.
@@ -50,5 +50,5 @@ updated: 2027-01-02
 
 ## Last Change
 
+- [[2027-01-02-prompt-and-model-tools|Prompt and Model Tools]]
 - [[2027-01-02-plain-answers|Answers in Plain Words]]
-- [[2027-01-02-changes-run-once|Changes Run Once]]
