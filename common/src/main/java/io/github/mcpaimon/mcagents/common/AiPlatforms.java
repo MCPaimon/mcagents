@@ -133,28 +133,25 @@ public final class AiPlatforms {
         return platforms.stream().filter(platform -> platform.id() == selected.platformId()).findFirst();
     }
 
-    private static String name(AiPlatform platform, String model) {
+    /**
+     * Names a model.
+     *
+     * @param platform Its provider.
+     * @param model    The model as the provider names it.
+     * @return The name {@link #resolve} reads.
+     */
+    public static String name(AiPlatform platform, String model) {
         return platform.isOpenRouter() ? model : platform.name() + ":" + model;
     }
 
     /**
-     * Registers a model, so accounts can choose it.
+     * Registers a model, so it can be chosen and is suggested. Nothing checks it.
      *
      * @param name The model, as {@link #resolve} reads it.
      * @return A future that completes once it is stored.
      */
     public CompletableFuture<Void> addModel(String name) {
         return resolve(name).thenCompose(target -> this.database.addModel(target.platform().id(), target.model()));
-    }
-
-    /**
-     * Removes a model, so nobody can choose it any more.
-     *
-     * @param name The model, as {@link #resolve} reads it.
-     * @return A future holding false when it is not registered, or a saved conversation names it.
-     */
-    public CompletableFuture<Boolean> removeModel(String name) {
-        return resolve(name).thenCompose(target -> this.database.removeModel(target.platform().id(), target.model()));
     }
 
     /** {@return a future holding the name of every registered model} */

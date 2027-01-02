@@ -52,7 +52,7 @@ final class ProviderSubcommand {
         this.provider.addProvider(name, url).whenComplete((added, error) -> {
             if (error == null) {
                 sender.sendMessage(ChatColor.GREEN + "[MCAgents] Provider " + name + " added. Next: /agents token set " + name
-                        + " and /agents model add " + name + ":<model>");
+                        + " and /agents model set " + name + ":<model>");
                 refresh();
             } else {
                 sender.sendMessage(ChatColor.RED + "[MCAgents] Error: Could not add the provider. " + ErrorText.of(error));

@@ -183,13 +183,4 @@ public interface AgentDatabase {
      * @return A future holding whether there was one.
      */
     CompletableFuture<Boolean> deletePrompt(Account account, String id);
-
-    /**
-     * Removes a model. Who chose it has the default model again.
-     *
-     * @param platformId The platform id.
-     * @param model      The model.
-     * @return A future holding false when a saved conversation names the model, or there is none.
-     */
-    CompletableFuture<Boolean> removeModel(int platformId, String model);
 }

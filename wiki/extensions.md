@@ -149,14 +149,17 @@ uses". A plugin reads them with `AgentsConfig` of MCLibs and has no `agents` set
 
 ## Events
 
-MCAgents fires a cancellable event before one of its own tools touches a key or adds a
-model: `SetTokenEvent`, `ChangeTokenEvent`, `GetTokenEvent`, `DeleteTokenEvent` and
-`CreateModelEvent`, in `io.github.mcpaimon.mcagents.bukkit.event`. They are
+MCAgents fires a cancellable event before one of its own tools touches a key: `SetTokenEvent`, `ChangeTokenEvent`,
+`GetTokenEvent` and `DeleteTokenEvent`, in `io.github.mcpaimon.mcagents.bukkit.event`. They are
 asynchronous. `getCaller()` is who the AI acts for, `getTarget()` is the account whose
 key it is, and `setCancelReason(text)` is what the AI is told. No event holds a key. Listening to them is the
 one reason to compile against `io.github.mcpaimon:mcagents-bukkit`.
 
 ## Migration notes
+
+> **As of 11.0.0 nobody adds a model before it is chosen.** `selectModel` takes any text model, checks it and answers with the name
+> it stored. `removeModel`, `CreateModelEvent`, the tools `create_model` and `delete_model`, `/agents model add` and `remove`, and the
+> node `mcpaimon.mcagents.admin.model` are gone. The setting `modalities` is now the list `suggested_models`.
 
 > **As of 10.3.0 MCAgents has no `agents` settings of its own.** The models are the `agents` settings of MCLibs, shared by
 > every plugin. MCAgents needs MCLibs 0.16.0.

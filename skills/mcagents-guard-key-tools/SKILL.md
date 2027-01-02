@@ -1,6 +1,6 @@
 ---
 name: mcagents-guard-key-tools
-description: Lets another plugin watch or stop the AI when it is about to read, store, change or delete an API key or register a model in MCAgents, through cancellable Bukkit events. Use it for your own rules, an audit log or protected accounts.
+description: Lets another plugin watch or stop the AI when it is about to read, store, change or delete an API key in MCAgents, through cancellable Bukkit events. Use it for your own rules, an audit log or protected accounts.
 metadata:
   tags: agents/skill plugin/mcagents
   updated: "2026-12-26"
@@ -8,7 +8,7 @@ metadata:
 
 # Guard the Key Tools of MCAgents
 
-MCAgents fires an event before one of its own AI tools touches a key or adds a model. The events about storing a key are fired before the person is asked for it. Your listener can cancel it and tell them why.
+MCAgents fires an event before one of its own AI tools touches a key. The events about storing a key are fired before the person is asked for it. Your listener can cancel it and tell them why.
 
 ## When to Use
 
@@ -62,13 +62,12 @@ package com.example.guard;
 
 import io.github.mcpaimon.mcagents.bukkit.event.AgentActionEvent;
 import io.github.mcpaimon.mcagents.bukkit.event.ChangeTokenEvent;
-import io.github.mcpaimon.mcagents.bukkit.event.CreateModelEvent;
 import io.github.mcpaimon.mcagents.bukkit.event.DeleteTokenEvent;
 import io.github.mcpaimon.mcagents.bukkit.event.TokenActionEvent;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 
-/** Keeps the keys of guilds and the list of models out of the reach of the AI. */
+/** Keeps the keys of guilds out of the reach of the AI. */
 public final class KeyGuard implements Listener {
 
     @EventHandler(ignoreCancelled = true)
@@ -79,13 +78,6 @@ public final class KeyGuard implements Listener {
     @EventHandler(ignoreCancelled = true)
     public void onDelete(DeleteTokenEvent event) {
         protectGuild(event);
-    }
-
-    @EventHandler(ignoreCancelled = true)
-    public void onModel(CreateModelEvent event) {
-        if (!event.getCaller().isServer()) {
-            refuse(event, "Only the server may register a model.");
-        }
     }
 
     private static void protectGuild(TokenActionEvent event) {
@@ -121,7 +113,7 @@ public final class GuardPlugin extends JavaPlugin {
 
 ## The Events
 
-They are in `io.github.mcpaimon.mcagents.bukkit.event`. Listen to the five concrete classes: Bukkit cannot listen to the abstract ones.
+They are in `io.github.mcpaimon.mcagents.bukkit.event`. Listen to the four concrete classes: Bukkit cannot listen to the abstract ones.
 
 | Event | Fired before the AI | Own function |
 |---|---|---|
@@ -129,10 +121,9 @@ They are in `io.github.mcpaimon.mcagents.bukkit.event`. Listen to the five concr
 | `ChangeTokenEvent` | Has a person type a key to replace one | None |
 | `GetTokenEvent` | Checks whether a key is stored | None |
 | `DeleteTokenEvent` | Removes a key | None |
-| `CreateModelEvent` | Registers a model | `String getModelId()` |
 
 - Every event extends `AgentActionEvent`: `ToolCaller getCaller()` is who the AI works for, `setCancelled(boolean cancel)` stops it, and `setCancelReason(String cancelReason)` is what the AI is told.
-- The four about keys extend `TokenActionEvent`: `ToolCaller getTarget()` is the account the key belongs to.
+- All of them extend `TokenActionEvent`: `ToolCaller getTarget()` is the account the key belongs to.
 - `ToolCaller(String accountType, String accountUuid)` is in `io.github.mcengine.mclibs.api.agent`. `isPlayer()` and `isServer()` tell the kind, and `Optional<UUID> playerUuid()` is the player.
 
 ## Rules

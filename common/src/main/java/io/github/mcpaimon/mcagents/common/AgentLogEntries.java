@@ -24,7 +24,6 @@ public final class AgentLogEntries {
     public static LogDraft describe(String method, Object[] arguments, Object answer) {
         return switch (method) {
             case "addModel" -> LogDraft.audit("model.added").with("model", arguments[1]);
-            case "removeModel" -> LogDraft.audit("model.removed").with("model", arguments[1]).with("result", refused(answer));
             // Never the key itself, not even encrypted.
             case "saveKey" -> of(arguments[2] == null || arguments[2].toString().isBlank() ? "key.removed" : "key.saved", arguments);
             case "selectModel" -> of("model.selected", arguments).with("model", arguments[2]);

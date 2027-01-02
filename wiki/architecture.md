@@ -14,7 +14,7 @@ the work.
 | `saveKey`, `hasKey` | The API key an account stored for a provider. It is never handed out. |
 | `providers`, `addProvider` | The AI providers. |
 | `mode`, `selectMode` | How often a player is asked before the AI uses a tool. |
-| `models`, `addModel`, `selectModel` | The models accounts can choose. |
+| `models`, `addModel`, `selectModel` | The model that answers an account, and the models to suggest. |
 | `confirmTool`, `refuseTool` | A tool call that waits for a person. |
 | `hasGlobalAgent`, `askGlobalAgent` | The central server's own agent, with `database.type: central` only. |
 | `model`, `token`, `url` | What the settings say. |
@@ -64,7 +64,7 @@ unchanged on SpigotMC, PaperMC and Folia.
 - **`/agents` command** — key, model, providers, mode, limits and confirmations. See [Commands](commands.md).
 - **Caller-type API key resolution** — one rule deciding whose key a request spends. See [API key resolution](keys.md).
 - **Account management tools** — setting, changing, getting, and deleting API keys per caller type and provider.
-- **System configuration tools** — registering new models and providers.
+- **System configuration tools** — adding providers.
 - **Master and slaves** — a master per message that works alone or hands the work to slaves, each in a scope of its own. See [Tools](tools.md#master-and-slaves).
 - **The staged tool workflow** — category selection, tool selection, execution, and prompt caching, run by every agent and shared by every plugin that uses MCAgents.
 - **Guard** — rules in front of the system prompt when a normal player talks to the AI. See [Configuration](configuration.md#the-guard-for-normal-players).

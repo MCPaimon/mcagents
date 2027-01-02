@@ -14,6 +14,7 @@ import io.github.mcpaimon.mcagents.api.database.AgentLimit;
 import io.github.mcpaimon.mcagents.api.database.AgentMode;
 import io.github.mcpaimon.mcagents.api.database.AiPlatform;
 import io.github.mcpaimon.mcagents.common.account.AccountStore;
+import io.github.mcpaimon.mcagents.common.account.ModelChoice;
 import io.github.mcpaimon.mcagents.common.account.ServerAccess;
 import io.github.mcpaimon.mcagents.common.central.GlobalQuestions;
 import io.github.mcpaimon.mcagents.common.prompt.SavedPrompts;
@@ -50,20 +51,22 @@ public final class MCAgentsProvider implements AgentService {
     private final SavedPrompts prompts;
     private final AiPlatforms platforms;
     private final AccountStore accounts;
+    private final ModelChoice choice;
     private final ServerAccess server;
     private final AgentRunner runner;
     private final GlobalQuestions globalQuestions;
     private final AgentDatabase database;
 
     MCAgentsProvider(ProviderSettings settings, ToolRegistry tools, CategoryRegistry categories, SavedPrompts prompts,
-                     AiPlatforms platforms, AccountStore accounts, ServerAccess server, AgentRunner runner,
-                     GlobalQuestions globalQuestions, AgentDatabase database) {
+                     AiPlatforms platforms, AccountStore accounts, ModelChoice choice, ServerAccess server,
+                     AgentRunner runner, GlobalQuestions globalQuestions, AgentDatabase database) {
         this.settings = Objects.requireNonNull(settings, "settings");
         this.tools = Objects.requireNonNull(tools, "tools");
         this.categories = Objects.requireNonNull(categories, "categories");
         this.prompts = Objects.requireNonNull(prompts, "prompts");
         this.platforms = Objects.requireNonNull(platforms, "platforms");
         this.accounts = Objects.requireNonNull(accounts, "accounts");
+        this.choice = Objects.requireNonNull(choice, "choice");
         this.server = Objects.requireNonNull(server, "server");
         this.runner = Objects.requireNonNull(runner, "runner");
         this.globalQuestions = Objects.requireNonNull(globalQuestions, "globalQuestions");
@@ -416,7 +419,8 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
-     * Lists the models accounts can choose.
+     * Lists the models to suggest: those of the settings and every one somebody
+     * chose. An account can choose any other text model too.
      *
      * @return A future holding the registered models, those of another provider
      *         than OpenRouter as {@code {provider}:{model}}.
@@ -426,7 +430,7 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
-     * Registers a model for every account of the server.
+     * Adds a model to the ones that are suggested. Nothing checks it.
      *
      * @param model The OpenRouter model id, in lower case, or
      *              {@code {provider}:{model}} for a model of another provider. One
@@ -438,28 +442,18 @@ public final class MCAgentsProvider implements AgentService {
     }
 
     /**
-     * Removes a model for every account of the server. Who chose it has the
-     * default model again. One that the settings name is registered again at
-     * the next start.
-     *
-     * @param model A model exactly as {@link #models} lists it.
-     * @return A future holding false when it is not registered, or a saved
-     *         conversation names it, which keeps it.
-     */
-    public CompletableFuture<Boolean> removeModel(String model) {
-        return this.platforms.removeModel(model);
-    }
-
-    /**
      * Chooses the model that answers an account.
      *
      * @param caller The account.
-     * @param model  A model exactly as {@link #models} lists it.
-     * @return A future that completes once it is stored. It fails when the
-     *         model is not registered.
+     * @param model  Any text model, as {@link #addModel} reads it. OpenRouter is
+     *               asked what it makes; a model of another provider has to answer
+     *               a short message on the caller's own key.
+     * @return A future holding the name as it is stored. It fails, with a reason
+     *         for the person, when the model does not exist or does not write
+     *         text, and the earlier choice stays.
      */
-    public CompletableFuture<Void> selectModel(ToolCaller caller, String model) {
-        return this.accounts.selectModel(caller, model);
+    public CompletableFuture<String> selectModel(ToolCaller caller, String model) {
+        return this.choice.choose(caller, model);
     }
 
     /**

@@ -11,6 +11,8 @@ related:
 
 # 0003 Gate Admin Tool Actions by OP or Permission Node
 
+> The node `mcpaimon.mcagents.admin.model` and `create_model` are gone since 11.0.0: [[2027-01-02-player-model]].
+
 ## Context
 
 Admin tool actions (`create_model`, and token actions on another account) were OP-only with no node, so a server could not grant them to a non-operator.

@@ -130,15 +130,11 @@ public final class AgentsCommand implements TabExecutor {
             sender.sendMessage(ChatColor.WHITE + "/agents token set [provider] - Store your own API key");
         }
         if (sender.hasPermission(Permissions.COMMAND_MODEL)) {
-            sender.sendMessage(ChatColor.WHITE + "/agents model set <model> - Choose the model that answers you");
+            sender.sendMessage(ChatColor.WHITE + "/agents model set <model> - Choose any text model that answers you");
         }
         if (sender.hasPermission(Permissions.COMMAND_SERVER)) {
             sender.sendMessage(ChatColor.WHITE + "/agents server token set [provider] - Store the API key of the server, which every operator uses");
             sender.sendMessage(ChatColor.WHITE + "/agents server model set <model> - Choose the model of the server and its operators");
-        }
-        if (sender.hasPermission(Permissions.ADMIN_MODEL)) {
-            sender.sendMessage(ChatColor.WHITE + "/agents model add <model> - Register an OpenRouter model, or <provider>:<model>");
-            sender.sendMessage(ChatColor.WHITE + "/agents model remove <model> - Remove a model from the list");
         }
         if (sender.hasPermission(Permissions.COMMAND_PROVIDER)) {
             sender.sendMessage(ChatColor.WHITE + "/agents provider list - Show the AI providers");
@@ -215,10 +211,8 @@ public final class AgentsCommand implements TabExecutor {
                 suggestions = args.length != 2 ? List.of()
                         : sender.hasPermission(Permissions.ADMIN_PROVIDER) ? List.of("list", "add") : List.of("list");
             } else if (args.length == 2) {
-                suggestions = args[0].equalsIgnoreCase("model") && sender.hasPermission(Permissions.ADMIN_MODEL)
-                        ? List.of("set", "add", "remove") : List.of("set");
-            } else if (args.length == 3 && args[0].equalsIgnoreCase("model") && (args[1].equalsIgnoreCase("set")
-                    || args[1].equalsIgnoreCase("remove") && sender.hasPermission(Permissions.ADMIN_MODEL))) {
+                suggestions = List.of("set");
+            } else if (args.length == 3 && args[0].equalsIgnoreCase("model") && args[1].equalsIgnoreCase("set")) {
                 suggestions = this.model.models();
             } else if (args.length == 3 && args[0].equalsIgnoreCase("token") && args[1].equalsIgnoreCase("set")) {
                 suggestions = this.provider.names();

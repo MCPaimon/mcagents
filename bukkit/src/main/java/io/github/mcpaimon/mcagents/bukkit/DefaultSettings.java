@@ -56,25 +56,15 @@ public final class DefaultSettings {
         # The model of each modality is the setting agents.{modality} of MCLibs, which every plugin shares.
         # 'global' there means 'openrouter/free' here.
 
-        # More models for each modality. Every model named here is registered on start, so it can be
-        # chosen with '/agents model set <model>'.
-        modalities:
-          text: [openrouter/free]
-          image: [openrouter/free]
-          video: [openrouter/free]
-          speech: [openrouter/free]
-          decisions: [openrouter/free]
-          embeddings: [openrouter/free]
-          rerank: [openrouter/free]
-          transcription: [openrouter/free]
-          audio: [openrouter/free]
+        # Models to suggest for '/agents model set <model>'. Players can choose any other text model too.
+        suggested_models: [openrouter/free]
 
         # The categories of the AI tools. The AI picks categories by their description first, and sees only
         # the tools in them. A plugin that brings a new category adds it here; change the description when
         # the AI picks the wrong ones.
         categories:
           account_management: "Tools for managing user API tokens and accounts."
-          system_management: "Tools for managing the AI plugin system, platforms, and models."
+          system_management: "Tools for managing the AI plugin system and its providers."
           admin: "Administrative tools that require operator (OP) permissions."
           time: "Tools related to checking the current time and date."
           climate: "Tools related to checking the weather and climate conditions."
@@ -88,12 +78,9 @@ public final class DefaultSettings {
           mcai_token_get:
             prompt: "What is my current AI token status?"
             tools: [get_token]
-          mcai_model_create:
-            prompt: "Register the OpenRouter model deepseek/deepseek-v4-flash."
-            tools: [create_model]
           example_two_tools:
-            prompt: "Register the OpenRouter model deepseek/deepseek-v4-flash, then tell me my current AI token status."
-            tools: [create_model, get_token]
+            prompt: "Show my AI settings, then tell me my current AI token status."
+            tools: [get_ai_settings, get_token]
 
         # OpenRouter-compatible API every AI request goes to. Point it at your own
         # service, or any other that speaks the same API (chat completions, models,

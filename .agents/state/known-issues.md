@@ -12,13 +12,13 @@ updated: 2026-12-26
 
 - **Where:** `AgentDatabase#addLog` on SQLite, MySQL and PostgreSQL
 - **Symptom:** `ai_log` references `ai_models`, so `AgentService#log` fails for a model that is not registered.
-- **Workaround:** Register the model, in the `agents` settings of MCLibs, under `modalities` in the settings or with the `create_model` tool.
+- **Workaround:** Register the model, in the `agents` settings of MCLibs, under `suggested_models` in the settings, or choose it once.
 - **Evidence:** `common/src/main/resources/schema/mcagents/`.
 
 ## New Models and Providers Show in the Command After a Delay ^model-list-refresh
 
 - **Where:** `ModelSubcommand`, `ProviderSubcommand`
-- **Symptom:** `/agents model set` does not offer a model that `create_model` just registered, because the list is only read when the plugin enables and after `/agents model` changed something. The same holds for `/agents token set` and a provider that the `add_provider` tool added.
+- **Symptom:** `/agents model set` does not offer a model that somebody just chose through the AI, because the list is only read when the plugin enables and after `/agents model` changed something. The same holds for `/agents token set` and a provider that the `add_provider` tool added.
 - **Workaround:** Restart the server.
 - **Evidence:** `bukkit/src/main/java/io/github/mcpaimon/mcagents/bukkit/command/ModelSubcommand.java`.
 

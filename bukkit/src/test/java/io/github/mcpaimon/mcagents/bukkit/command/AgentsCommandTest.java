@@ -4,6 +4,7 @@ import io.github.mcengine.mclibs.api.agent.Modality;
 import io.github.mcengine.mclibs.api.agent.ToolCaller;
 import io.github.mcengine.mclibs.common.log.PluginLog;
 import io.github.mcpaimon.mcagents.api.database.AgentLimit;
+import io.github.mcpaimon.mcagents.bukkit.FakeModel;
 import io.github.mcpaimon.mcagents.bukkit.Permissions;
 import io.github.mcpaimon.mcagents.common.MCAgentsProvider;
 import io.github.mcpaimon.mcagents.common.MCAgentsProviderFactory;
@@ -44,15 +45,17 @@ class AgentsCommandTest {
     Path folder;
 
     private final CommandSender operator = mock(CommandSender.class);
+    private FakeModel service;
     private MCAgentsProvider provider;
     private AgentsCommand command;
 
     @BeforeEach
-    void open() {
+    void open() throws java.io.IOException {
+        this.service = new FakeModel();
         when(this.operator.hasPermission(anyString())).thenReturn(true);
         Logger logger = Logger.getLogger("test");
         this.provider = MCAgentsProviderFactory.create("sqlite", Map.of("file", this.folder.resolve("a.db").toString()),
-                "a secret", new ProviderSettings(null, Map.of(), 1, 1),
+                "a secret", new ProviderSettings(this.service.url(), Map.of(), 1, 1),
                 new ToolRegistry(logger, (caller, tool) -> true, tool -> { },
                         new ToolConfirmations((asked, code, lines) -> false)),
                 new CategoryRegistry(logger, (id, description) -> { }),
@@ -64,6 +67,7 @@ class AgentsCommandTest {
     @AfterEach
     void close() {
         this.provider.close().join();
+        this.service.close();
     }
 
     @Test
@@ -97,7 +101,7 @@ class AgentsCommandTest {
         assertEquals(List.of("token", "model", "server", "mode", "slave", "set", "iterations", "provider", "confirm", "deny"), complete(this.operator, ""));
         assertEquals(List.of("model", "mode"), complete(this.operator, "MO"));
         assertEquals(List.of("set"), complete(this.operator, "token", ""));
-        assertEquals(List.of("set", "add", "remove"), complete(this.operator, "model", ""));
+        assertEquals(List.of("set"), complete(this.operator, "model", ""));
         assertEquals(List.of("agentic", "filter", "manual"), complete(this.operator, "mode", ""));
         assertEquals(List.of("set"), complete(this.operator, "slave", ""));
         assertEquals(List.of("unlimit"), complete(this.operator, "slave", "set", "u"));
@@ -127,12 +131,11 @@ class AgentsCommandTest {
 
     @Test
     void anOperatorChoosesTheModelOfTheServer() {
-        while (complete(this.operator, "server", "model", "set", "").isEmpty()) {
-            Thread.onSpinWait();
-        }
+        this.command.onCommand(this.operator, null, "agents", new String[] {"server", "model", "set", "a/one"});
+        verify(this.operator, timeout(5000)).sendMessage(contains("/agents server token set"));
+        this.provider.saveKey(ToolCaller.SERVER, "", "sk-or-server").join();
         this.command.onCommand(this.operator, null, "agents", new String[] {"server", "model", "set", "a/one"});
         verify(this.operator, timeout(5000)).sendMessage(contains("The server and its operators use it now"));
-        verify(this.operator, timeout(5000)).sendMessage(contains("/agents server token set"));
         assertEquals("a/one", this.provider.model(Modality.TEXT));
 
         this.command.onCommand(this.operator, null, "agents", new String[] {"server", "token", "set", "sk-or-v1-0123456789abcdef0123456789"});

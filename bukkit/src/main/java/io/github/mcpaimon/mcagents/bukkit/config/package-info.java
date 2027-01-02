@@ -1,2 +1,2 @@
-/** Reads the settings and the {@code modalities} folder. */
+/** Reads the settings. */
 package io.github.mcpaimon.mcagents.bukkit.config;

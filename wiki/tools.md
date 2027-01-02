@@ -5,13 +5,10 @@
 - `set_token`, `change_token`: Has you type an API key and stores it for an account. The AI never sees it, only whether it was saved.
 - `get_token`: Tells whether an account has a key set. It never returns the key, because what a tool answers is sent to the AI service.
 - `delete_token`: Removes a key from an account.
-- `get_ai_settings`: Shows your mode, your [limits](commands.md#limits-of-your-agents) and your model, the AI providers, and the models you can choose.
+- `get_ai_settings`: Shows your mode, your [limits](commands.md#limits-of-your-agents) and your model, the AI providers, and some models to choose from.
 - `set_agent_mode`: Sets your [mode](commands.md#agent-mode). It always asks you in the mode `filter`, so a text the AI reads cannot lift the check.
 - `set_slaves`, `set_iterations`: Set your [limits](commands.md#limits-of-your-agents).
-- `select_model`: Chooses the model that answers you.
-- `create_model`: Registers a model for the whole server (requires OP or `mcpaimon.mcagents.admin.model`).
-- `delete_model`: Removes a model for the whole server (same node). One that saved conversations were held with stays, and one
-  that the settings name is registered again at the next start.
+- `select_model`: Chooses the model that answers you, [checked](commands.md#your-model) as the command does.
 - `add_provider`: Adds an AI provider for the whole server (requires OP or `mcpaimon.mcagents.admin.provider`).
 
 The token tools take a `provider`, OpenRouter without one. Operators also get the tools that read and change the settings, see
@@ -22,7 +19,7 @@ another account requires OP or `mcpaimon.mcagents.admin.token`. See
 [Commands and permissions](commands.md#admin-nodes).
 
 - `create_prompt`: Saves a new reusable prompt, optionally limited to specific tools. The server saves prompts of the server; players save personal ones. After saving, fitting tools may be suggested (see [Prompts](prompts.md)) but are never added automatically. An account has at most 50 prompts of 4000 characters, with ids of 1 to 64 lower case letters, digits, `_` or `-`.
-- `find_player`: Finds a player by name or UUID: name, UUID and whether they are online. A hidden player counts as offline. By name, an offline player is found on Paper only.
+- `find_player`: Finds any player by name or UUID: name, UUID, whether they are online, and when they first joined and were last here. For operators (`mcpaimon.mcagents.tool.find_player`). A hidden player counts as offline. By name, an offline player is found on Paper only.
 - `list_online_players`: Lists the online players you can see.
 
   These two are in the category `general`. Every conversation gets them, also one that is about a single plugin.
@@ -31,8 +28,7 @@ another account requires OP or `mcpaimon.mcagents.admin.token`. See
   server, one of their own for players.
 - `ask_global`: Asks the central server's own agent a question (see [Two brains](#two-brains-ask_global)). Registered only when `database.type` is `central`.
 
-`delete_token`, `set_agent_mode`, `set_slaves`, `set_iterations`, `create_model`, `delete_model`,
-`add_provider`, `create_prompt`, `edit_prompt`, `delete_prompt` and `add_prompt_tools`
+`delete_token`, `set_agent_mode`, `set_slaves`, `set_iterations`, `add_provider`, `create_prompt`, `edit_prompt`, `delete_prompt` and `add_prompt_tools`
 [wait for you](#tools-that-wait-for-you).
 
 See [`TOOL_CREATOR.md`](../TOOL_CREATOR.md) for the rules and template for
@@ -78,8 +74,8 @@ refused with `Error: Access Denied`.
 - A tool names its node with `AgentTool#getPermission()`. If that is blank, the
   node is `mcpaimon.mcagents.tool.<tool_name>`.
 - The built-in tools use `mcpaimon.mcagents.tool.<name>` (`default: true`,
-  children of `mcpaimon.mcagents.tool.*`), except `create_model`, `delete_model` and `add_provider`, which use the
-  [admin nodes](commands.md#admin-nodes), and `set_agent_mode` and `select_model`, which use the nodes of `/agents mode` and
+  children of `mcpaimon.mcagents.tool.*`), except `find_player` (`default: op`), `add_provider`, which uses
+  its [admin node](commands.md#admin-nodes), and `set_agent_mode` and `select_model`, which use the nodes of `/agents mode` and
   `/agents model`.
 - A plugin chooses who gets its tools by declaring their nodes in its
   `plugin.yml`. A node nobody declared is registered by MCAgents: with

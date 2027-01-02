@@ -110,11 +110,11 @@ final class MCAgentsLifecycle {
                 new ServerOperators(), plugin.getLogger(), PluginLogs.of(plugin));
     }
 
-    /** Stores the models the owner named, so accounts can choose them from the first moment. */
+    /** Stores the models the owner named, so they are suggested from the first moment. */
     private void registerModels(ProviderSettings settings) {
         try {
             List<String> existing = this.provider.models().join();
-            Stream.concat(settings.models().values().stream(), ProviderConfig.alternatives(plugin.getConfig()).stream())
+            Stream.concat(settings.models().values().stream(), ProviderConfig.suggested(plugin.getConfig()).stream())
                     .distinct().filter(model -> existing.stream().noneMatch(model::equalsIgnoreCase))
                     .forEach(model -> {
                         this.provider.addModel(model).join();
